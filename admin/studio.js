@@ -16,7 +16,7 @@ async function run(job){
  const buttons=[...document.querySelectorAll('button')];
  buttons.forEach(b=>b.disabled=true);
  try{await job()}catch(e){notify(e.message||'Request failed. Check the connection and try again.',true)}
- finally{locked=false;buttons.forEach(b=>b.disabled=false)}
+ finally{locked=false;buttons.forEach(b=>b.disabled=false);updatePublish()}
 }
 async function checked(request){
  const {data,error}=await request;
@@ -60,9 +60,78 @@ function preview(el,url){
  el.hidden=!url;
  if(url)el.src=url;else el.removeAttribute('src');
 }
-for(const [field,el] of [[fields.cover,$('.previews img')],[fields.movie,$('video')]]){
- field.onchange=()=>preview(el,field.files.length?URL.createObjectURL(field.files[0]):null);
+fields.cover.onchange=()=>preview($('.previews img'),fields.cover.files.length?URL.createObjectURL(fields.cover.files[0]):null);
+const sizeText=$('#size'),meter=$('#processing progress');
+const mb=bytes=>(bytes/1000000).toFixed(2)+' MB';
+const target=()=>Number(fields.sizeMB.value)*1000000;
+let pending=null,prepared=null;
+function updatePublish(){
+ const source=fields.movie.files[0];
+ $('#upload [type=submit]').disabled=locked||!!(source&&(prepared?.source!==source||prepared.limit!==target()));
 }
+function discardVideo(){
+ pending?.abort();
+ pending=null;prepared=null;
+ preview($('video'),null);
+ $('#processing').hidden=true;
+ meter.hidden=$('#cancel').hidden=$('#retry').hidden=true;
+ sizeText.classList.remove('error');
+}
+async function prepare(){
+ discardVideo();
+ const source=fields.movie.files[0],limit=target();
+ updatePublish();
+ if(!source){
+  if(editing?.movie)preview($('video'),storage.getPublicUrl(editing.movie).data.publicUrl);
+  return;
+ }
+ $('#processing').hidden=false;
+ const job=new AbortController();
+ pending=job;
+ try{
+  if(!source.size)throw Error('The video is empty.');
+  let file=source;
+  const convert=source.size>limit||source.type!=='video/mp4'||/\.mov$/i.test(source.name);
+  if(convert){
+   if(!window.compressReel)throw Error('Compression did not load. Refresh the page or use a YouTube link.');
+   meter.value=0;meter.hidden=$('#cancel').hidden=false;
+   sizeText.textContent=mb(source.size)+' · Preparing video…';
+   file=await window.compressReel(source,{
+    targetBytes:limit,signal:job.signal,
+    onProgress(fraction,pass){
+     if(pending!==job)return;
+     meter.value=Math.max(0,Math.min(1,fraction));
+     const label=pass>1?'Pass '+pass:'Compressing';
+     const text=mb(source.size)+' · '+label+' '+Math.floor(meter.value*100)+'%';
+     if(sizeText.textContent!==text)sizeText.textContent=text;
+    }
+   });
+  }
+  if(pending!==job)return;
+  if(!file?.size||file.type!=='video/mp4'||file.size>limit)throw Error('The file could not fit this target. Choose a larger size or use a YouTube link.');
+  preview($('video'),URL.createObjectURL(file));
+  prepared={source,limit,file};
+  sizeText.textContent=(convert?mb(source.size)+' → '+mb(file.size):mb(file.size)+' · Already within target')+' · Ready to preview';
+ }catch(e){
+  if(pending!==job)return;
+  sizeText.classList.add('error');
+  sizeText.textContent=e.message||'Compression failed. Try a larger target or use YouTube.';
+  $('#retry').hidden=false;
+ }finally{
+  if(pending===job){
+   pending=null;
+   meter.hidden=$('#cancel').hidden=true;
+   updatePublish();
+  }
+ }
+}
+fields.movie.onchange=fields.sizeMB.onchange=$('#retry').onclick=prepare;
+$('#cancel').onclick=()=>{
+ discardVideo();updatePublish();
+ $('#processing').hidden=$('#retry').hidden=false;
+ sizeText.textContent='Compression cancelled. Retry or remove this video.';
+};
+$('#clearVideo').onclick=()=>{fields.movie.value='';prepare()};
 function edit(row){
  form.reset();
  editing=row;
@@ -75,10 +144,16 @@ function edit(row){
 }
 form.onreset=()=>{
  editing=null;
- preview($('.previews img'),null);preview($('video'),null);
+ preview($('.previews img'),null);discardVideo();
+ queueMicrotask(updatePublish);
  $('#upload h2').textContent='New reel';
  $('#upload [type=submit]').textContent='Publish reel ↗';
 };
+// A different device may have replaced the media since this form was opened.
+function matching(request,row){
+ let q=request.eq('id',row.id).eq('cover',row.cover).eq('title',row.title).eq('section',row.section);
+ return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
+}
 async function refresh(){
  const rows=await checked(api.from('reels').select('*').order('created_at',{ascending:false}));
  const sections=new Set(['Wedding','Haldi','Mehandi','Events','Birthday','Baby Shower',...rows.map(r=>r.section)]);
@@ -95,7 +170,7 @@ async function refresh(){
   remove.textContent='Remove';
   remove.onclick=()=>run(async()=>{
    if(!confirm('Remove “'+row.title+'” from the site and delete its uploaded files?'))return;
-   await checked(api.from('reels').delete().eq('id',row.id).select().single());
+   await checked(matching(api.from('reels').delete(),row).select().single());
    if(editing?.id===row.id)form.reset();
    await refresh();
    await cleanup([row.movie,row.cover]);notify('Reel removed.');
@@ -123,7 +198,9 @@ form.onsubmit=e=>{
  run(async()=>{
   const prior=editing;
   const title=fields.title.value.trim(),section=fields.section.value.trim();
-  const file=fields.movie.files[0],image=fields.cover.files[0];
+  const source=fields.movie.files[0],image=fields.cover.files[0];
+  if(source&&(prepared?.source!==source||prepared.limit!==target()))throw Error('Finish preparing the video or remove it first.');
+  const file=source?prepared.file:null;
   const youtube=youtubeID(fields.youtube.value.trim());
   if(!title||!section)throw Error('Enter a title and section.');
   if(!image&&!prior)throw Error('Choose a thumbnail.');
@@ -147,7 +224,7 @@ form.onsubmit=e=>{
    const movie=youtube?null:file?await upload(file,'mp4'):prior.movie;
    row={title,section,youtube,cover,movie};
    const db=api.from('reels');
-   const result=await (prior?db.update(row).eq('id',prior.id):db.insert(row)).select().single();
+   const result=await (prior?matching(db.update(row),prior):db.insert(row)).select().single();
    if(result.error)throw result.error;
   }catch(error){
    // Only remove files confirmed to be unreferenced after a failed request.

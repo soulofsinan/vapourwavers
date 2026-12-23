@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#152b23">
 <title>Studio — Vapourwavers</title>
 <link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="studio.css">
-<script defer src="../data.js"></script><script defer src="auth.js"></script><script defer src="studio.js"></script>
+<script defer src="../data.js"></script><script defer src="auth.js"></script><script defer src="compressor.js"></script><script defer src="studio.js"></script>
 </head>
 <body>
 <header><a href="../index.html" class="logo"><span></span>Vapourwavers</a><a href="../work.html" target="_blank" rel="noopener">View site ↗</a><button id="out" hidden>Sign out</button></header>
@@ -20,8 +20,17 @@
 <label>Title<input name="title" required maxlength="80" placeholder="Enter a title"></label>
 <label>Section<input name="section" required maxlength="40" list="sections" placeholder="Choose or type a new section"></label>
 <datalist id="sections"></datalist>
-<label>Video<input name="movie" type="file" accept="video/mp4,.mp4"></label>
-<p id="limit">MP4 up to 50 MB. For larger films use YouTube instead.</p><label>YouTube link<input name="youtube" type="url" placeholder="https://youtu.be/…"></label>
+<label>Video<input name="movie" type="file" accept="video/mp4,video/quicktime,.mp4,.mov"></label>
+<div class="compress">
+<label>Target size<select name="sizeMB"><option value="10">10 MB · Compact</option><option value="25">25 MB · Balanced</option><option value="49">49 MB · Higher quality</option></select></label>
+<p>MP4 and MOV videos are prepared on this device. Keep this tab open. Smaller files may lose detail.</p>
+<div id="processing" hidden>
+<output id="size" aria-live="polite"></output>
+<progress aria-label="Video compression" max="1" value="0" hidden></progress>
+<div><button id="cancel" type="button" hidden>Cancel compression</button><button id="retry" type="button" hidden>Try again</button><button id="clearVideo" type="button">Remove video</button></div>
+</div>
+</div>
+<label>YouTube link instead<input name="youtube" type="url" placeholder="https://youtu.be/…"></label>
 <label>Thumbnail<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <div class="previews"><video hidden playsinline controls preload="metadata"></video><img hidden alt="Thumbnail preview"></div>
 <p>Only publish media you have permission to share publicly.</p>
