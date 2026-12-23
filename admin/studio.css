@@ -449,3 +449,20 @@ nav{max-width:440px}
 #r2StorageBar{height:16px;accent-color:var(--blue);margin-top:16px}
 #r2StorageBar.near-limit{accent-color:var(--red)}
 @media(max-width:380px){.storage-heading{gap:8px}.storage-heading button{font-size:13px}}
+
+/* Step 2 storage provider choice — separate from source and file picking. */
+#upload .video-storage-choice{border:0;padding:12px 0 0;margin:10px 0 0;min-width:0}
+#upload .video-storage-choice legend{font-size:15px;font-weight:650;color:var(--ink);padding:0;margin:0 0 9px}
+.storage-provider-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#upload .storage-provider-options label{position:relative;min-width:0;margin:0;cursor:pointer}
+.storage-provider-options input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;margin:0}
+.storage-provider-options label>span{height:100%;min-height:76px;display:flex;align-items:center;gap:9px;padding:11px;border:1px solid var(--line);border-radius:13px;background:var(--bg);color:var(--ink)}
+.storage-provider-options label>span svg{width:23px;height:23px;flex:none;color:var(--blue)}
+.storage-provider-options strong,.storage-provider-options small{display:block;overflow-wrap:anywhere}
+.storage-provider-options strong{font-size:14px;font-weight:650}
+.storage-provider-options small{font-size:11px;color:var(--secondary);line-height:1.3;margin-top:4px}
+.storage-provider-options input:checked+span{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--surface));box-shadow:inset 0 0 0 1px var(--blue)}
+.storage-provider-options input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.storage-provider-options input:disabled+span{opacity:.55;cursor:default}
+#storageChoiceHint{font-size:12px;margin:7px 0 0;color:var(--secondary)}
+@media(max-width:350px){.storage-provider-options{grid-template-columns:1fr}.storage-provider-options label>span{min-height:58px}}

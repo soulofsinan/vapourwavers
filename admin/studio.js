@@ -197,6 +197,25 @@ function preview(el,url){
 }
 const thumbStatus=$('#thumbnailStatus'),thumbnailMode=fields.thumbnail_mode;
 const isUpload=()=>fields.source_mode.value==='upload';
+const providerRadios=[...form.querySelectorAll('input[name=storage_provider]')];
+const providerName=provider=>provider==='r2'?'Cloudflare R2':'Supabase';
+const defaultProvider=()=>window.VW_R2_ENDPOINT?'r2':'supabase';
+function resetStorageChoice(){fields.storage_provider.value=editing?.movie?movieProvider(editing):defaultProvider()}
+function syncStorageChoice(){
+ const upload=isUpload(),keep=upload&&editing?.movie&&!fields.movie.files[0],configured=!!window.VW_R2_ENDPOINT;
+ $('#storageChoice').hidden=!upload;
+ if(keep)fields.storage_provider.value=movieProvider(editing);
+ else if(!configured&&fields.storage_provider.value==='r2')fields.storage_provider.value='supabase';
+ for(const radio of providerRadios)radio.disabled=!upload||!!keep||locked||(radio.value==='r2'&&!configured);
+ $('#storageChoiceHint').textContent=keep?'Existing video stays in '+providerName(movieProvider(editing))+'. Select a replacement file to choose storage.':!configured?'R2 is not connected. Supabase is available. Thumbnail stays in Supabase.':'Thumbnail is always saved in Supabase.';
+}
+function selectedVideoProvider(){
+ const choice=fields.storage_provider.value;
+ if(choice!=='supabase'&&choice!=='r2')throw Error('Choose video storage.');
+ if(choice==='r2'&&!window.VW_R2_ENDPOINT)throw Error('Cloudflare R2 is not connected. Choose Supabase or refresh.');
+ return choice;
+}
+for(const radio of providerRadios)radio.onchange=()=>updatePublish();
 let thumbJob=null,automaticCover=null,automaticSource=null,lastVideoSource=null;
 function stopAutomaticThumbnail(){
  thumbJob?.controller.abort();thumbJob=null;automaticCover=null;automaticSource=null;
@@ -300,7 +319,7 @@ function syncFileCards(){
  $('#coverFileDetail').textContent=cover?mb(cover.size)+' · Tap to replace':'JPG, PNG or WebP · up to 5 MB';
 }
 function updatePublish(){
- syncFileCards();
+ syncFileCards();syncStorageChoice();
  const source=isUpload()?fields.movie.files[0]:null;
  const ready=!!source&&prepared?.source===source&&prepared.limit===target();
  $('#clearVideo').hidden=!source;
@@ -435,7 +454,8 @@ function showWizardStep(step,scroll=true){
  $('#videoHeading').textContent=isUpload()?'Choose video':'Add YouTube link';
  if(step===4){
   const packageName=fields.package_id.selectedOptions[0]?.textContent||'No package';
-  $('#reviewSummary').textContent=[fields.title.value.trim(),packageName,selectedPlace()].filter(Boolean).join(' · ');
+  const provider=isUpload()?providerName(fields.movie.files[0]?selectedVideoProvider():movieProvider(editing))+' storage':'YouTube link';
+  $('#reviewSummary').textContent=[fields.title.value.trim(),packageName,selectedPlace(),provider].filter(Boolean).join(' · ');
   $('#reviewPreview').append(videoPreview,thumbState,coverPreview);
  }else{
   filePanel.append(videoPreview);thumbPanel.append(thumbState,coverPreview);
@@ -449,6 +469,7 @@ function validWizardStep(step){
   if(isUpload()){
    if(!fields.movie.files[0]&&!editing?.movie){notify('Choose a video first.',true);return false}
    if(fields.movie.files[0]&&!fields.movie.files[0].size){notify('The selected video is empty.',true);return false}
+   if(fields.movie.files[0])try{selectedVideoProvider()}catch(error){notify(error.message,true);return false}
   }else{try{if(!youtubeID(fields.youtube.value.trim()))throw Error('Enter a YouTube link.')}catch(e){notify(e.message||'Enter a valid YouTube link.',true);return false}}
  }
  if(step===2){
@@ -477,7 +498,7 @@ function edit(row){
  form.reset();
  editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
  fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
- fields.source_mode.value=row.youtube?'youtube':'upload';lastSourceMode=fields.source_mode.value;
+ fields.source_mode.value=row.youtube?'youtube':'upload';lastSourceMode=fields.source_mode.value;resetStorageChoice();
  syncSourceMode();setThumbnailMode('keep');
  preview($('video'),movieURL(row));
  $('#editorTitle').textContent='Edit Reel';
@@ -489,7 +510,7 @@ function edit(row){
 form.onreset=()=>{
  $('#notice').hidden=true;editing=null;lastVideoSource=null;
  preview($('.previews img'),null);discardVideo();
- queueMicrotask(()=>{lastSourceMode=fields.source_mode.value;updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(0,false)});
+ queueMicrotask(()=>{resetStorageChoice();lastSourceMode=fields.source_mode.value;updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(0,false)});
  $('#editorTitle').textContent='New Reel';$('#clearReel').textContent='Clear';
  $('#upload [type=submit]').textContent='Publish reel →';
  publicationBox.hidden=true;$('#wizardResult').hidden=true;
@@ -1310,6 +1331,7 @@ form.onsubmit=e=>{
   if(file&&(!file.size||file.size>50000000||file.type!=='video/mp4'))throw Error('Choose an MP4 up to 50 MB.');
   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image?.type];
   if(image&&(!ext||!image.size||image.size>5000000))throw Error('Choose a JPG, PNG or WebP thumbnail up to 5 MB.');
+  const chosenProvider=file?selectedVideoProvider():null;
   const added=[];
   async function upload(blob,suffix,provider='supabase'){
    const path=crypto.randomUUID()+'.'+suffix;
@@ -1338,7 +1360,7 @@ form.onsubmit=e=>{
     cover=await upload(image,ext);publicationStepDone();
    }
    if(file){
-    movie_provider=window.VW_R2_ENDPOINT?'r2':'supabase';
+    movie_provider=chosenProvider;
     publicationPhase('Uploading video…',mb(file.size)+' · '+(movie_provider==='r2'?'Cloudflare R2':'Supabase')+' · Keep this tab open.');
     movie=await upload(file,'mp4',movie_provider);publicationStepDone();
    }
@@ -1365,4 +1387,4 @@ form.onsubmit=e=>{
 };
 
 // Restore only after all Studio functions and controls are initialized.
-syncSourceMode();setThumbnailMode('auto');showWizardStep(0,false);restoreSession();
+resetStorageChoice();syncSourceMode();setThumbnailMode('auto');showWizardStep(0,false);restoreSession();
