@@ -3,39 +3,11 @@ const $=s=>document.querySelector(s);
 const api=window.studioClient(vapour.url,vapour.key);
 const storage=api.storage.from('films');
 const form=$('#upload'), access=$('#access'), fields=form.elements;
-// A section is limited to 40 characters in Supabase, so this reserved choice cannot collide with a real section.
 const NEW_PLACE='__vapourwavers_create_new_place_in_catalog__'+String('x').repeat(121);
-const NEW_SECTION='__vapourwavers_create_a_brand_new_section_option__';
-let availableSections=[];
-function updateSectionMode(focus=false){
- const isNew=fields.section.value===NEW_SECTION;
- $('#newSectionField').hidden=!isNew;
- fields.new_section.disabled=!isNew;
- fields.new_section.required=isNew;
- if(isNew&&focus)fields.new_section.focus();
-}
-fields.section.onchange=()=>updateSectionMode(true);
-function selectedSection(){
- if(fields.section.value!==NEW_SECTION)return fields.section.value.trim();
- const value=fields.new_section.value.trim();
- return availableSections.find(section=>section.toLowerCase()===value.toLowerCase())||value;
-}
-function updateSectionChoices(rows,offers){
- const selected=fields.section.value;
- const existing=[...new Set(rows.map(r=>r.section).filter(Boolean))];
- // Keep exact saved spelling; suggestions do not add duplicate case variants.
- const suggestions=offers.filter(availablePackage).map(p=>p.name);
- const seen=new Set(existing.map(section=>section.toLowerCase()));
- for(const suggestion of suggestions){if(typeof suggestion==='string'&&suggestion.trim()&&!seen.has(suggestion.toLowerCase())){existing.push(suggestion);seen.add(suggestion.toLowerCase())}}
- if(selected&&selected!==NEW_SECTION&&!existing.includes(selected))existing.push(selected);
- availableSections=existing.sort((a,b)=>a.localeCompare(b));
- options(fields.section,[['Select a section…',''],...availableSections.map(section=>[section,section]),['＋ New Section…',NEW_SECTION]]);
- updateSectionMode();
-}
-function setSection(value){
- if(value&&!availableSections.includes(value)){availableSections.push(value);fields.section.add(new Option(value,value),fields.section.options[fields.section.options.length-1]);}
- fields.section.value=value||'';
- updateSectionMode();
+// Keep the existing database section for compatibility, derived automatically from the selected package.
+function selectedSection(prior,packageId){
+ const selected=packages.find(p=>p.id===packageId);
+ return (selected?.name||prior?.section||'General').trim().slice(0,40);
 }
 let editing=null,locked=false,timer,wizardStep=0;
 function notify(message,error=false){
@@ -421,8 +393,8 @@ function validWizardStep(step){
   }else{try{if(!youtubeID(fields.youtube.value.trim()))throw Error('Enter a YouTube link.')}catch(e){notify(e.message||'Enter a valid YouTube link.',true);return false}}
  }
  if(step===2){
-  for(const f of [fields.title,fields.section,fields.new_section,fields.package_id,fields.place,fields.new_place,fields.description])if(!f.disabled&&!f.checkValidity()){f.reportValidity();return false}
-  if(!fields.title.value.trim()||!selectedSection().trim()||((!editing||editing.place!=null)&&!selectedPlace())){notify('Complete the required reel details.',true);return false}
+  for(const f of [fields.title,fields.package_id,fields.place,fields.new_place,fields.description])if(!f.disabled&&!f.checkValidity()){f.reportValidity();return false}
+  if(!fields.title.value.trim()||((!editing||editing.place!=null)&&!selectedPlace())){notify('Complete the required reel details.',true);return false}
  }
  if(step===3){
   if(thumbnailMode.value==='custom'){
@@ -445,7 +417,7 @@ $('#wizardBack').onclick=()=>{
 function edit(row){
  form.reset();
  editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
- fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
+ fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
  fields.source_mode.value=row.youtube?'youtube':'upload';lastSourceMode=fields.source_mode.value;
  syncSourceMode();setThumbnailMode('keep');
  preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
@@ -458,7 +430,7 @@ function edit(row){
 form.onreset=()=>{
  $('#notice').hidden=true;editing=null;lastVideoSource=null;
  preview($('.previews img'),null);discardVideo();
- queueMicrotask(()=>{lastSourceMode=fields.source_mode.value;updateSectionMode();updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(0,false)});
+ queueMicrotask(()=>{lastSourceMode=fields.source_mode.value;updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(0,false)});
  $('#editorTitle').textContent='New Reel';$('#clearReel').textContent='Clear';
  $('#upload [type=submit]').textContent='Publish reel →';
  publicationBox.hidden=true;$('#wizardResult').hidden=true;
@@ -491,7 +463,7 @@ const packageForm=$('#packageForm'),homeForm=$('#homeForm');
 let currentView='reels',priorView='reels';
 function showView(id){
  if(id==='settings'&&!['settings','home','content'].includes(currentView))priorView=currentView;
- if(id!=='packages'&&$('#packageEditor').open)$('#packageEditor').close();
+ if($('#packageEditor').open&&id!==currentView)$('#packageEditor').close();
  currentView=id;
  $('#accountToggle').setAttribute('aria-pressed',String(id==='settings'));
  for(const view of document.querySelectorAll('.view'))view.hidden=view.id!==id;
@@ -701,6 +673,7 @@ function packageFormMode(){
  $('#featuredFields').hidden=creating;
  packageForm.elements.featured.disabled=creating;
  $('#newPackageHelp').hidden=!creating;
+ $('#newPackageHelp').textContent=packageEditorFromUpload?'Your new package will be automatically selected for this reel.':'Once created, choose this package when uploading a reel, or assign an existing featured reel.';
  $('#savePackage').textContent=creating?'Create package':'Save package';
  $('#clearPackage').textContent=creating?'Cancel':'Done';
 }
@@ -713,7 +686,9 @@ function clearPackage(focus=false){
  if(focus){packageForm.scrollIntoView({block:'center'});f.packageName.focus({preventScroll:true})}
 }
 const packageEditor=$('#packageEditor');
-function openPackageEditor(row=null){
+let packageEditorFromUpload=false;
+function openPackageEditor(row=null,fromUpload=false){
+ packageEditorFromUpload=fromUpload;
  if(row)choosePackage(row);else clearPackage();
  const notice=$('#notice');notice.hidden=true;packageEditor.append(notice);
  if(!packageEditor.open)packageEditor.showModal();
@@ -721,9 +696,13 @@ function openPackageEditor(row=null){
 }
 function closePackageEditor(){if(!locked&&packageEditor.open)packageEditor.close()}
 $('#newPackage').onclick=()=>openPackageEditor();
+$('#newUploadPackage').onclick=()=>openPackageEditor(null,true);
 $('#clearPackage').onclick=$('#closePackageEditor').onclick=closePackageEditor;
 packageEditor.addEventListener('cancel',e=>{if(locked)e.preventDefault()});
-packageEditor.addEventListener('close',()=>{document.querySelector('main').append($('#notice'))});
+packageEditor.addEventListener('close',()=>{
+ document.querySelector('main').append($('#notice'));
+ packageEditorFromUpload=false;
+});
 
 function choosePackage(p){
  if(!p){clearPackage();return}
@@ -776,6 +755,13 @@ packageForm.onsubmit=e=>{
    const result=await checked(api.rpc(linked?'create_linked_seasonal_offer':special?'create_seasonal_package':'create_package',args));
    const row=Array.isArray(result)?result[0]:result;
    await refresh();
+   if(packageEditorFromUpload){
+    const created=packages.find(p=>String(p.id)===String(row?.id)&&availablePackage(p));
+    if(!created){packageEditor.close();throw Error('Package was created but is not available for this reel. Select it after refreshing the list.')}
+    fields.package_id.value=String(created.id);
+    $('#uploadPackageHelp').textContent='';
+    packageEditor.close();notify('Package created and selected.');return;
+   }
    if(row?.id!=null)choosePackage(packages.find(p=>p.id===row.id));else clearPackage();
    notify(linked?'Separate discount offer created. Original package is unchanged.':special?'Special package created. It will expire automatically.':'Package created. You can now assign reels to it.');return;
   }
@@ -923,7 +909,7 @@ function refreshSeasonClock(){
  if($('#studio').hidden||locked)return;
  const availability=packages.map(p=>availablePackage(p)).join(',');
  if(availability!==lastAvailability){
-  updateSectionChoices(reels,packages);updateUploadPackageChoices();
+  updateUploadPackageChoices();
   options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[packageLabel(p),p.id])]);
   packageFormMode();drawPackages();drawReels();
  }else{
@@ -998,7 +984,7 @@ function updateUploadPackageChoices(){
  updateReelDetailsMode();
  options(fields.package_id,[[fields.package_id.required?'Select a package…':'No package',''],...choices.map(p=>[packageLabel(p),p.id])]);
  const unavailable=previous&&!choices.some(p=>String(p.id)===previous);
- $('#uploadPackageHelp').textContent=unavailable?'The selected package is no longer available. Choose another package.':choices.length?'':(fields.package_id.required?'No active packages yet. Create one in Packages before uploading.':'No active packages yet. This existing reel may remain unassigned.');
+ $('#uploadPackageHelp').textContent=unavailable?'The selected package is no longer available. Choose another package.':choices.length?'':(fields.package_id.required?'No active packages yet. Tap New package to continue.':'No active packages yet. This existing reel may remain unassigned.');
 }
 async function refresh(){
  const initial=!homeLoaded;
@@ -1016,7 +1002,6 @@ async function refresh(){
   for(const key of ['headline','intro','cta'])homeForm.elements[key].value=home[key];
   previewHome();homeLoaded=true;
  }
- updateSectionChoices(rows,offers);
  options($('#filter'),[['All sections',''],...[...new Set(rows.map(r=>r.section))].sort().map(s=>[s,s])]);
  options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[packageLabel(p),p.id])]);
  updateUploadPackageChoices();
@@ -1054,7 +1039,7 @@ function drawReels(){
   const article=document.createElement('article'),img=new Image(),info=document.createElement('div');
   img.alt='';img.src=storage.getPublicUrl(row.cover).data.publicUrl;
   const name=document.createElement('b'),tag=document.createElement('small');
-  name.textContent=row.title;tag.textContent=[row.section,packages.find(p=>p.id===row.package_id)?packageLabel(packages.find(p=>p.id===row.package_id)):null].filter(Boolean).join(' · ');
+  name.textContent=row.title;const assignedPackage=packages.find(p=>p.id===row.package_id);tag.textContent=assignedPackage?packageLabel(assignedPackage):row.section;
   const details=document.createElement('div');details.className='reel-meta';
   const place=document.createElement('span');place.textContent=row.place||'Place not set';details.append(place);
   const pricePackage=packages.find(p=>p.id===row.package_id&&availablePackage(p));
@@ -1205,9 +1190,10 @@ form.onsubmit=e=>{
  if(wizardStep!==4){nextWizard();return}
  run(async()=>{
   const prior=editing;
-  const title=fields.title.value.trim(),section=selectedSection();
+  const title=fields.title.value.trim();
   const place=selectedPlace(),description=fields.description.value.trim();
   const package_id=fields.package_id.value===''?null:Number(fields.package_id.value);
+  const section=selectedSection(prior,package_id);
   if((!prior||prior.place!=null)&&!place)throw Error('Enter a place.');
   if(place&&place.length>120)throw Error('Place must be 120 characters or fewer.');
   if(description.length>1000)throw Error('Description must be 1000 characters or fewer.');
@@ -1219,7 +1205,6 @@ form.onsubmit=e=>{
   const file=source?prepared.file:null;
   const youtube=uploadMode?null:youtubeID(fields.youtube.value.trim());
   if(!title)throw Error('Enter a title.');
-  if(!section||section.length>40)throw Error('Choose a section or enter a new section of up to 40 characters.');
   if(!image&&(thumbnailMode.value!=='keep'||!prior))throw Error('Choose or generate a thumbnail before publishing.');
   if(uploadMode&&!file&&!prior?.movie)throw Error('Choose a video to upload.');
   if(!uploadMode&&!youtube)throw Error('Enter a YouTube video or Shorts link.');
@@ -1262,7 +1247,7 @@ form.onsubmit=e=>{
    const {data}=await api.from('reels').select('cover,movie');
    if(data)await cleanup(added.filter(path=>!data.some(r=>r.cover===path||r.movie===path)));
    throw error;
-  }finally{editable.forEach(el=>el.disabled=false);updateSectionMode();updatePlaceMode();syncSourceMode()}
+  }finally{editable.forEach(el=>el.disabled=false);updatePlaceMode();syncSourceMode()}
   form.reset();
   publicationFinished(true,prior?'Reel updated':'Reel published',publishTotal+' of '+publishTotal+' steps confirmed. Your changes are saved.');
   $('#wizardResult').append(publicationBox);$('#wizardResult').hidden=false;

@@ -428,3 +428,9 @@ body:has(#packageEditor[open]){overflow:hidden}
 .storage-info summary{cursor:pointer;color:var(--blue);font-size:13px;min-height:32px}
 nav{max-width:440px}
 @media(max-width:850px){nav{max-width:none}nav button{font-size:12px}}
+
+/* Create a package from Reel Details without leaving the upload draft. */
+.package-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px}
+#upload .package-picker-heading label{margin:0;font-size:14px}
+#newUploadPackage{min-height:40px;color:var(--blue);padding:0 10px;font-size:13px;flex:none}
+#uploadPackage{margin-top:7px}
