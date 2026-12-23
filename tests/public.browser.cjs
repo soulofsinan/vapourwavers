@@ -33,7 +33,8 @@ const rows=[
  });
  await context.route('https://www.youtube-nocookie.com/**',r=>r.fulfill({status:200,body:'test'}));
  const wait=()=>page.waitForFunction(()=>document.querySelector('.deck')?.getAttribute('aria-busy')==='false');
- await page.goto(base);await wait();assert.equal(await page.locator('.deck button:not([hidden])').count(),2);assert.equal(await page.locator('.dots button:not([hidden])').count(),2);
+ await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
+ assert.equal(await page.locator('.deck button:not([hidden])').count(),2);assert.equal(await page.locator('.dots button:not([hidden])').count(),2);
  assert.equal(await page.locator('.intro > p').textContent(),homepage[0].intro);
  assert.equal(await page.locator('.light.split').count(),0);
  assert.equal(await page.locator('a[href="services.html"]').count(),0);
@@ -56,6 +57,30 @@ const rows=[
  if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-home-'+(webgl?'gl':'css')+'-phone.png')});
  await page.setViewportSize({width:1280,height:800});
  if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-home-'+(webgl?'gl':'css')+'-desktop.png')});
+ // Footer keeps its visual columns, without clipping at phone, tablet or desktop sizes.
+ for(const width of [320,390,768,1024,1280]){
+  await page.setViewportSize({width,height:width===1024?1366:844});
+  const stageFirst=await page.evaluate(()=>{
+   const show=document.querySelector('.showcase').getBoundingClientRect(),intro=document.querySelector('.intro').getBoundingClientRect();
+   return innerWidth<=760||matchMedia('(orientation:portrait)').matches?show.bottom<=intro.top+2:show.right<=intro.left+2;
+  });
+  assert(stageFirst,'Homepage slideshow should appear before text at width '+width);
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await page.waitForTimeout(50);
+  const footer=await page.evaluate(()=>{
+   const f=document.querySelector('footer'), [brand,tagline,whatsapp]=f.children,cta=document.querySelector('header .cta'),rect=e=>e.getBoundingClientRect().toJSON();
+   return {footer:rect(f),brand:rect(brand),tagline:rect(tagline),whatsapp:rect(whatsapp),book:rect(cta),bookingColor:getComputedStyle(cta).backgroundColor,bookText:getComputedStyle(cta).color,tab:rect(document.querySelector('.mobile-nav')),width:innerWidth};
+  });
+  assert(footer.brand.left>=0&&footer.whatsapp.right<=width+1&&footer.tagline.right<=width+1);
+  assert(footer.brand.right<=footer.whatsapp.left,'Footer brand and action overlap');
+  assert(Math.abs((footer.brand.top+footer.brand.bottom)-(footer.whatsapp.top+footer.whatsapp.bottom))<2,'Brand and WhatsApp should align');
+  if(width<=760){assert(footer.tagline.top>=footer.brand.bottom-1);assert(Math.abs(footer.tagline.left-footer.brand.left)<1);assert(footer.footer.bottom<=footer.tab.top+1)}
+  else assert(footer.tagline.left>=footer.brand.right&&footer.tagline.right<=footer.whatsapp.left);
+  assert(footer.footer.height<120);
+  assert.equal(footer.bookingColor,'rgb(113, 51, 140)');assert.equal(footer.bookText,'rgb(255, 255, 255)');
+  assert(footer.book.right<=width+1,'Booking button off-screen');
+  if(artifactDir&&[390,1024,1280].includes(width)) await page.screenshot({path:path.join(artifactDir,'vw-footer-'+(webgl?'gl':'css')+'-'+width+'.png')});
+ }
  await page.setViewportSize({width:390,height:844});
  data={...data,packages:packages.map(p=>p.id===0?{...p,price:0,name:'Long descriptive forty character package'}:p)};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -116,7 +141,8 @@ const rows=[
  assert.match(await page.locator('.rows a').textContent(),/Custom Highlight.*Two hours of coverage.*₹0/);
  await page.goto(base+'contact.html?package=42');await page.waitForFunction(()=>document.querySelector('.form select').options.length===2);
  assert.equal(await page.locator('.form select').inputValue(),'42');
- await page.goto(base);await wait();assert.equal(await page.locator('.deck button:not([hidden])').count(),2);
+ await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
+ assert.equal(await page.locator('.deck button:not([hidden])').count(),2);
  assert.equal(await page.locator('[data-film="0"] b').textContent(),'Custom Highlight');
  assert.equal(await page.locator('[data-film="1"] b').textContent(),'Zebra Story');assert.equal(await page.locator('[data-film="1"] .card-price').textContent(),'');
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();assert.equal(await page.locator('.gallery button').count(),2);
@@ -209,20 +235,23 @@ const rows=[
  await page.locator('.reel-feed').evaluate(f=>f.scrollTop=0);await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Zebra Story');
  assert.equal(await page.locator('.reel-price').textContent(),'₹450');assert.equal(await page.locator('.reel-place').textContent(),'Kozhikode');
  assert.equal(await page.locator('.reel-description').getAttribute('open'),null);
- await page.goto(base);await wait();assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,250');
+ await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
+ assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,250');
  assert.equal(await page.locator('[data-film="1"] .card-price').textContent(),'₹450');
  // A variable number larger than the feature limit should retain every reel in Gallery.
  const many=Array.from({length:12},(_,i)=>({id:100+i,name:'Film Package '+i,price:500+i,position:i,active:true,reel_id:'many-'+i}));
  const manyFilms=many.map((p,i)=>({...rows[0],id:'many-'+i,title:'Film '+i,sort_order:i,package_id:p.id}));
  data={...data,packages:many,reels:manyFilms};
- await page.goto(base);await wait();assert.equal(await page.locator('.deck button:not([hidden])').count(),9);
+ await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
+ assert.equal(await page.locator('.deck button:not([hidden])').count(),9);
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();assert.equal(await page.locator('.gallery button').count(),12);
  await page.goto(base+'packages.html');await page.locator('.rows a').first().waitFor();assert.equal(await page.locator('.rows a').count(),12);
  data={...data,packages:[]};
  await page.goto(base+'packages.html');await page.locator('.package-empty').waitFor();assert.equal(await page.locator('.rows a').count(),0);
  await page.goto(base+'contact.html?package=100');await page.waitForFunction(()=>document.querySelector('.booking-status').textContent.includes('No listed packages'));
  assert.equal(await page.locator('.form select').inputValue(),'');
- await page.goto(base);await wait();assert.equal(await page.locator('.deck button:not([hidden])').count(),9);assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'');
+ await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
+ assert.equal(await page.locator('.deck button:not([hidden])').count(),9);assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'');
  // Studio copy edits are applied as plain text, and the actual WhatsApp and
  // telephone URLs follow the validated contact number rather than only labels.
  data={...data,packages:custom,site_copy:[{key:'brand',value:'<img src=x onerror=alert(1)>'},{key:'nav_reels',value:'Film Feed'},{key:'gallery_heading',value:'Our edited gallery'},{key:'home_about_button',value:'About the studio'},{key:'home_about_description',value:'Updated description'},{key:'contact_phone',value:'+44 7700 900123'},{key:'contact_general_label',value:'Ask anything'},{key:'packages_heading',value:'Custom offers'},{key:'reels_heading',value:'Film Stream'}]};

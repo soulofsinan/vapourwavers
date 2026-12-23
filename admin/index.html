@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f2f2f7">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=15">
-<script defer src="../data.js?v=13"></script><script defer src="../copy-defaults.js?v=15"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="studio.js?v=15"></script>
+<link rel="stylesheet" href="studio.css?v=16">
+<script defer src="../data.js?v=13"></script><script defer src="../copy-defaults.js?v=15"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="studio.js?v=16"></script>
 </head>
 <body>
 <header><a href="../index.html" class="logo"><span></span>Vapourwavers</a><a href="../index.html" target="_blank" rel="noopener">View site ↗</a><button id="out" hidden>Sign out</button></header>
@@ -15,21 +15,16 @@
 <form id="access"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button class="cta">Sign in →</button><button type="button" id="activate">First sign-in</button><button type="button" id="restoreRetry" hidden>Retry saved session</button><p>You will stay signed in on this device. Sign out when using a shared device. New here? Enter your approved email and a new password, choose First sign-in and confirm your email.</p></form></section>
 <section id="studio" hidden>
 <nav aria-label="Studio">
+<button data-view="new" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7v10M7 12h10"/></svg>New Reel</button>
 <button data-view="reels" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="4"/><path d="M2 10h20M7 5l3 5m3-5 3 5"/></svg>Gallery</button>
 <button data-view="packages" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h10l9 9-9 9-10-10Z"/><circle cx="8" cy="9" r="1"/></svg>Packages</button>
 <button data-view="home" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg>Homepage</button>
 <button data-view="content" aria-label="Website Content" title="Website Content" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Content</button>
 </nav>
-<div id="reels" class="view"><h1>Gallery</h1>
-<section id="storageUsage" class="list" aria-labelledby="storageTitle">
-<div class="storage-heading"><div><h2 id="storageTitle">Media storage</h2><small>Free plan · 1 GB reference</small></div><button type="button" id="refreshStorage" title="Refresh current storage usage">Refresh ↻</button></div>
-<div id="storageValues" hidden><div class="storage-stats"><div><small>Used</small><strong id="storageUsed"></strong></div><div><small>Estimated remaining</small><strong id="storageRemaining"></strong></div></div><progress id="storageBar" aria-label="Percentage of 1 GB reference used" max="100"></progress><p id="storageSummary"></p></div>
-<p id="storageStatus" role="status" aria-live="polite">Checking current media storage…</p>
-<p class="storage-explanation">Current uploaded videos and thumbnails in this project's media bucket. Estimated space is not a billing quota or upload guarantee; the Free plan's storage usage is averaged across the organization over the billing cycle. Video limit: 50 MB per file. Thumbnail limit: 5 MB.</p>
-</section>
-<div class="desk">
-<form id="upload">
-<h2>New reel</h2>
+<div id="new" class="view" hidden><h1 id="editorTitle">New Reel</h1><div class="desk upload-desk"><form id="upload">
+<fieldset class="source-mode"><legend>Video source</legend><div class="source-options"><label><input type="radio" name="source_mode" value="upload" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M3 13v7h18v-7"/></svg> Upload video</span></label><label><input type="radio" name="source_mode" value="youtube"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg> YouTube link</span></label></div></fieldset>
+<div id="uploadSource"><label>Select video<input name="movie" type="file" accept="video/mp4,video/quicktime,.mp4,.mov"></label><p id="existingVideoHelp" hidden>Leave empty to keep your existing uploaded video.</p></div>
+<div id="youtubeSource" hidden><label>YouTube Reel or video link<input name="youtube" type="url" placeholder="https://youtu.be/…" disabled></label><p>Use a YouTube video or Shorts URL. Choose a custom thumbnail for linked videos.</p></div>
 <label>Title<input name="title" required maxlength="80" placeholder="Enter a title"></label>
 <label>Select Section<select name="section" required aria-describedby="sectionHelp"><option value="">Select a section…</option></select></label>
 <div id="newSectionField" hidden><label>New Section<input name="new_section" maxlength="40" placeholder="Enter a section name" disabled></label></div><p id="sectionHelp">Choose an existing section or select New Section to make one.</p>
@@ -39,8 +34,8 @@
 <label>Amount in rupees<input name="amount" required type="number" min="0" max="999999" step="1" inputmode="numeric" placeholder="0"></label>
 <label class="reel-description-field">Description · optional<textarea name="description" maxlength="1000" rows="4" placeholder="Describe this video"></textarea></label>
 </div><p id="reelDetailsHelp">Title, place, amount and package are required for new reels. Description is optional.</p>
-<label>Video<input name="movie" type="file" accept="video/mp4,video/quicktime,.mp4,.mov"></label>
-<div class="compress">
+
+<div class="compress" id="compressionFields">
 <label>Target size<select name="sizeMB"><option value="10">10 MB · Compact</option><option value="25">25 MB · Balanced</option><option value="49">49 MB · Higher quality</option></select></label>
 <p>MP4 and MOV videos are prepared on this device. Keep this tab open. Smaller files may lose detail.</p>
 <div id="processing" hidden>
@@ -49,18 +44,25 @@
 <div><button id="cancel" type="button" hidden>Cancel compression</button><button id="retry" type="button" hidden>Try again</button><button id="clearVideo" type="button">Remove video</button></div>
 </div>
 </div>
-<label>YouTube link instead<input name="youtube" type="url" placeholder="https://youtu.be/…"></label>
+
 <label>Thumbnail<select name="thumbnail_mode" aria-describedby="thumbnailStatus"><option value="auto" selected>Auto from video</option><option value="custom">Custom image</option><option value="keep" disabled hidden>Keep existing</option></select></label>
 <div id="customThumbnailField" hidden><label>Custom thumbnail · JPG, PNG or WebP up to 5 MB<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" disabled></label></div>
 <div class="thumbnail-state"><p id="thumbnailStatus" role="status" aria-live="polite">Choose a local video to create a thumbnail automatically.</p><button type="button" id="retryThumbnail" hidden>Try automatic thumbnail again</button></div>
 <div class="previews"><video hidden playsinline controls preload="metadata"></video><img hidden alt="Thumbnail preview"></div>
 <p>Leave media fields unchanged when editing to keep the existing files. Only publish media you have permission to share publicly.</p>
 <div id="publicationProgress" hidden role="status" aria-live="polite" aria-atomic="true"><output id="publicationStatus"></output><progress id="publicationBar" aria-label="Publication progress" max="1"></progress><p id="publicationDetail"></p></div>
-<button class="cta" type="submit">Publish reel ↗</button> <button type="reset">Clear</button>
+<button class="cta" type="submit">Publish reel ↗</button> <button type="reset" id="clearReel">Clear</button><button type="button" id="viewGallery">View Gallery</button>
 </form>
+<section id="storageUsage" class="list" aria-labelledby="storageTitle">
+<div class="storage-heading"><div><h2 id="storageTitle">Media storage</h2><small>Free plan · 1 GB reference</small></div><button type="button" id="refreshStorage" title="Refresh current storage usage">Refresh ↻</button></div>
+<div id="storageValues" hidden><div class="storage-stats"><div><small>Used</small><strong id="storageUsed"></strong></div><div><small>Estimated remaining</small><strong id="storageRemaining"></strong></div></div><progress id="storageBar" aria-label="Percentage of 1 GB reference used" max="100"></progress><p id="storageSummary"></p></div>
+<p id="storageStatus" role="status" aria-live="polite">Checking current media storage…</p>
+<p class="storage-explanation">Current uploaded videos and thumbnails in this project's media bucket. Estimated space is not a billing quota or upload guarantee; the Free plan's storage usage is averaged across the organization over the billing cycle. Video limit: 50 MB per file. Thumbnail limit: 5 MB.</p>
+</section></div></div>
+<div id="reels" class="view"><h1>Gallery</h1>
 <div class="list"><div class="list-title"><h2>Published reels</h2><span id="reelCount" aria-live="polite"></span></div>
 <div class="tools studio-filters"><label class="wide">Search<input type="search" id="search" placeholder="Search reels"></label><label>Section<select id="filter" aria-label="Filter by section"></select></label><label>Package<select id="packageFilter" aria-label="Filter by package"></select></label><label class="wide">Sort<select id="reelSort"><option value="manual">Gallery order</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></label></div><p id="orderHelp">Use the arrows to change the public gallery order.</p><p id="empty">Your published work will appear here.</p><div id="library"></div></div>
-</div></div>
+</div>
 <div id="packages" class="view" hidden><h1>Packages</h1>
 <div class="desk">
 <form id="packageForm">

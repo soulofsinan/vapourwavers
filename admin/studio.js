@@ -161,6 +161,7 @@ function preview(el,url){
  if(url)el.src=url;else el.removeAttribute('src');
 }
 const thumbStatus=$('#thumbnailStatus'),thumbnailMode=fields.thumbnail_mode;
+const isUpload=()=>fields.source_mode.value==='upload';
 let thumbJob=null,automaticCover=null,automaticSource=null,lastVideoSource=null;
 function stopAutomaticThumbnail(){
  thumbJob?.controller.abort();thumbJob=null;automaticCover=null;automaticSource=null;
@@ -224,7 +225,7 @@ function applyThumbnailMode(){
 }
 function setThumbnailMode(mode){
  const keep=thumbnailMode.querySelector('option[value=keep]');keep.hidden=!editing;keep.disabled=!editing;
- thumbnailMode.value=mode==='keep'&&!editing?'auto':mode;applyThumbnailMode();
+ thumbnailMode.value=mode==='keep'&&!editing?(isUpload()?'auto':'custom'):mode==='auto'&&!isUpload()?'custom':mode;applyThumbnailMode();
 }
 thumbnailMode.onchange=fields.cover.onchange=applyThumbnailMode;
 $('#retryThumbnail').onclick=applyThumbnailMode;
@@ -257,7 +258,7 @@ function publicationFinished(ok,status,detail){
 }
 
 function updatePublish(){
- const source=fields.movie.files[0];
+ const source=isUpload()?fields.movie.files[0]:null;
  const hasThumbnail=thumbnailMode.value==='keep'?!!editing:!!chosenThumbnail();
  $('#upload [type=submit]').disabled=locked||!hasThumbnail||!!(source&&(prepared?.source!==source||prepared.limit!==target()));
 }
@@ -270,6 +271,7 @@ function discardVideo(){
  sizeText.classList.remove('error');
 }
 async function prepare(){
+ if(!isUpload())return;
  const source=fields.movie.files[0],limit=target(),changed=source!==lastVideoSource;lastVideoSource=source;
  discardVideo();
  if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
@@ -280,7 +282,6 @@ async function prepare(){
   return;
  }
  $('#processing').hidden=false;
- if(editing?.youtube&&fields.youtube.value==='https://youtu.be/'+editing.youtube)fields.youtube.value='';
  const job=new AbortController();
  pending=job;
  try{
@@ -321,28 +322,55 @@ async function prepare(){
   }
  }
 }
+// The selected media source controls both validation and thumbnail capabilities.
+function syncSourceMode(changed=false){
+ const upload=isUpload();
+ $('#uploadSource').hidden=!upload;$('#youtubeSource').hidden=upload;
+ $('#compressionFields').hidden=!upload;
+ fields.movie.disabled=!upload;fields.movie.required=upload&&!editing?.movie;
+ fields.sizeMB.disabled=!upload;
+ fields.youtube.disabled=upload;fields.youtube.required=!upload;
+ $('#existingVideoHelp').hidden=!(upload&&editing?.movie);
+ const auto=thumbnailMode.querySelector('option[value=auto]');
+ auto.disabled=auto.hidden=!upload;
+ if(!upload){
+  if(changed){fields.movie.value='';lastVideoSource=null;discardVideo()}
+  if(thumbnailMode.value==='auto')setThumbnailMode(editing?'keep':'custom');
+  else applyThumbnailMode();
+  preview($('.previews video'),null);
+ }else{
+  if(changed&&editing?.movie&&!fields.movie.files[0])preview($('.previews video'),storage.getPublicUrl(editing.movie).data.publicUrl);
+  if(changed&&!editing&&thumbnailMode.value==='custom'&&!fields.cover.files[0])setThumbnailMode('auto');
+  else applyThumbnailMode();
+ }
+ updatePublish();
+}
+for(const radio of form.querySelectorAll('input[name=source_mode]'))radio.onchange=()=>syncSourceMode(true);
 fields.movie.onchange=fields.sizeMB.onchange=$('#retry').onclick=prepare;
 $('#cancel').onclick=()=>{
  discardVideo();applyThumbnailMode();
  $('#processing').hidden=$('#retry').hidden=false;
  sizeText.textContent='Compression cancelled. Retry or remove this video.';
 };
-$('#clearVideo').onclick=()=>{fields.movie.value='';if(editing?.youtube&&!fields.youtube.value)fields.youtube.value='https://youtu.be/'+editing.youtube;prepare()};
+$('#clearVideo').onclick=()=>{fields.movie.value='';prepare()};
 function edit(row){
  form.reset();
  editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
  fields.title.value=row.title;fields.place.value=row.place??'';fields.amount.value=row.amount??'';fields.description.value=row.description??'';updateReelDetailsMode();setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
- setThumbnailMode('keep');
+ fields.source_mode.value=row.youtube?'youtube':'upload';
+ syncSourceMode();setThumbnailMode('keep');
  preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
- $('form#upload h2').textContent='Edit reel';
+ $('#editorTitle').textContent='Edit Reel';
+ $('#clearReel').textContent='Cancel edit';
+ showView('new');
  $('#upload [type=submit]').textContent='Save changes';
  form.scrollIntoView({block:'start'});fields.title.focus({preventScroll:true});
 }
 form.onreset=()=>{
  editing=null;lastVideoSource=null;
  preview($('.previews img'),null);discardVideo();
- queueMicrotask(()=>{updateSectionMode();updateUploadPackageChoices();updateReelDetailsMode();setThumbnailMode(editing?'keep':'auto');updatePublish()});
- $('#upload h2').textContent='New reel';
+ queueMicrotask(()=>{updateSectionMode();updateUploadPackageChoices();updateReelDetailsMode();syncSourceMode();setThumbnailMode(editing?'keep':'auto');updatePublish()});
+ $('#editorTitle').textContent='New Reel';$('#clearReel').textContent='Clear';
  $('#upload [type=submit]').textContent='Publish reel ↗';
  publicationBox.hidden=true;
 };
@@ -357,14 +385,15 @@ const activePackage=p=>p.active!==false;
 const packageLabel=p=>p.name+(activePackage(p)?'':' (Archived)');
 const labelPrice=n=>'₹'+Number(n).toLocaleString('en-IN');
 const packageForm=$('#packageForm'),homeForm=$('#homeForm');
-for(const btn of document.querySelectorAll('nav button')){
- btn.onclick=()=>{
-  for(const view of document.querySelectorAll('.view'))view.hidden=view.id!==btn.dataset.view;
-  for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item===btn));
-  window.scrollTo(0,0);
-  if(btn.dataset.view==='content')loadCopy();
- };
+function showView(id){
+ for(const view of document.querySelectorAll('.view'))view.hidden=view.id!==id;
+ for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item.dataset.view===id));
+ window.scrollTo(0,0);
+ if(id==='content')loadCopy();
+ if(id==='new')void refreshStorage();
 }
+for(const btn of document.querySelectorAll('nav button'))btn.onclick=()=>showView(btn.dataset.view);
+$('#viewGallery').onclick=()=>showView('reels');
 function previewHome(){
  const f=homeForm.elements;
  $('#sample h2').textContent=f.headline.value;
@@ -742,14 +771,16 @@ form.onsubmit=e=>{
   if(description.length>1000)throw Error('Description must be 1000 characters or fewer.');
   if((!prior||prior.package_id!=null)&&package_id==null)throw Error('Choose a package.');
   if(package_id!=null&&!packages.some(p=>p.id===package_id&&(activePackage(p)||p.id===prior?.package_id)))throw Error('Choose an available package.');
-  const source=fields.movie.files[0],image=chosenThumbnail();
+  const uploadMode=isUpload();
+  const source=uploadMode?fields.movie.files[0]:null,image=chosenThumbnail();
   if(source&&(prepared?.source!==source||prepared.limit!==target()))throw Error('Finish preparing the video or remove it first.');
   const file=source?prepared.file:null;
-  const youtube=youtubeID(fields.youtube.value.trim());
+  const youtube=uploadMode?null:youtubeID(fields.youtube.value.trim());
   if(!title)throw Error('Enter a title.');
   if(!section||section.length>40)throw Error('Choose a section or enter a new section of up to 40 characters.');
   if(!image&&(thumbnailMode.value!=='keep'||!prior))throw Error('Choose or generate a thumbnail before publishing.');
-  if(!file&&!youtube&&!prior?.movie)throw Error('Choose an MP4 or enter a YouTube link.');
+  if(uploadMode&&!file&&!prior?.movie)throw Error('Choose a video to upload.');
+  if(!uploadMode&&!youtube)throw Error('Enter a YouTube video or Shorts link.');
   if(file&&youtube)throw Error('Use either an MP4 or a YouTube link.');
   if(file&&(!file.size||file.size>50000000||file.type!=='video/mp4'))throw Error('Choose an MP4 up to 50 MB.');
   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image?.type];
@@ -767,7 +798,7 @@ form.onsubmit=e=>{
   const editable=[...form.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];
   editable.forEach(el=>el.disabled=true);
   try{
-   let cover=prior?.cover,movie=youtube?null:prior?.movie;
+   let cover=prior?.cover,movie=uploadMode?prior?.movie:null;
    if(image){
     publicationPhase('Uploading thumbnail…',mb(image.size)+' · Keep this tab open.');
     cover=await upload(image,ext);publicationStepDone();
@@ -789,7 +820,7 @@ form.onsubmit=e=>{
    const {data}=await api.from('reels').select('cover,movie');
    if(data)await cleanup(added.filter(path=>!data.some(r=>r.cover===path||r.movie===path)));
    throw error;
-  }finally{editable.forEach(el=>el.disabled=false);updateSectionMode()}
+  }finally{editable.forEach(el=>el.disabled=false);updateSectionMode();syncSourceMode()}
   form.reset();
   publicationFinished(true,prior?'Reel updated':'Reel published',publishTotal+' of '+publishTotal+' steps confirmed. Your changes are saved.');
   await refresh();
@@ -799,4 +830,4 @@ form.onsubmit=e=>{
 };
 
 // Restore only after all Studio functions and controls are initialized.
-setThumbnailMode('auto');restoreSession();
+syncSourceMode();setThumbnailMode('auto');restoreSession();

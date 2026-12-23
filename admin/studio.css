@@ -184,3 +184,24 @@ article aside{flex:none}
 .reel-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--secondary);margin:5px 0}
 .reel-meta .reel-amount{color:var(--ink);font-weight:600}
 @media(max-width:420px){.reel-details{grid-template-columns:1fr}}
+
+/* Dedicated creation tab; published Gallery is management-only. */
+@media(min-width:851px){nav{max-width:680px}.upload-desk{grid-template-columns:minmax(0,1.4fr) minmax(0,.85fr)}}
+nav button{min-width:0;white-space:nowrap}
+@media(max-width:520px){nav{padding-inline:5px}nav button{font-size:11px;gap:4px}}
+@media(max-width:340px){nav button{font-size:10px}}
+.source-mode{min-width:0;padding:0;margin:0;border:0}
+.source-mode legend{font-size:14px;font-weight:650;margin-bottom:10px}
+.source-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.source-options label{margin:0;position:relative;min-width:0;cursor:pointer}
+.source-options input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0;padding:0}
+.source-options span{display:flex;align-items:center;justify-content:center;gap:7px;min-height:58px;text-align:center;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:14px;color:var(--secondary)}
+.source-options svg{flex:none}
+.source-options input:checked+span{border-color:var(--blue);color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--surface));font-weight:650}
+.source-options input:focus-visible+span{outline:2px solid var(--blue);outline-offset:3px}
+.source-options input:disabled+span{opacity:.55}
+#uploadSource,#youtubeSource{margin-bottom:16px}
+#uploadSource p,#youtubeSource p{font-size:12px;margin:8px 0}
+#viewGallery{display:block;width:100%;border-top:1px solid var(--line);margin-top:3px}
+#reels .list{max-width:900px;margin-inline:auto}
+@media(min-width:700px){#reels .studio-filters{grid-template-columns:2fr 1fr 1fr 1fr;align-items:end}#reels .studio-filters .wide{grid-column:auto}}
