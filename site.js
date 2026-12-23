@@ -1,6 +1,29 @@
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
 
+// Touch-first public navigation; the desktop header remains unchanged.
+const touchLayout=matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1366px)');
+const navIcons={
+ nav_home:'<path d="m3 10 9-7 9 7v10H15v-6H9v6H3z"/>',
+ nav_gallery:'<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
+ nav_reels:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M7 3l4 6m3-6 4 6m-8 4 5 3-5 3z"/>',
+ nav_services:'<path d="M3 8h18v13H3zM3 8l4-5h10l4 5M9 8v4h6V8"/>',
+ nav_packages:'<path d="M3 4h10l8 8-9 9-9-9z"/><circle cx="8" cy="9" r="1"/>',
+ nav_contact:'<path d="M21 11.5a9 9 0 0 1-9 9 9 9 0 0 1-4-.9L3 21l1.4-5a9 9 0 1 1 16.6-4.5z"/><path d="M8 12h8"/>'
+};
+const mobileNav=document.createElement('div');
+mobileNav.className='mobile-nav';mobileNav.setAttribute('role','navigation');mobileNav.setAttribute('aria-label','Website navigation');
+for(const source of all('header #nav a[data-copy]')){
+ const key=source.dataset.copy;if(!navIcons[key])continue;
+ const link=document.createElement('a');link.href=source.href;
+ if(source.getAttribute('aria-current')==='page')link.setAttribute('aria-current','page');
+ link.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+navIcons[key]+'</svg>';
+ const label=document.createElement('span');siteCopy.bind(label,key,source.textContent);link.append(label);mobileNav.append(link);
+}
+document.body.append(mobileNav);
+function markTouchLayout(){document.body.classList.toggle('touch-layout',touchLayout.matches)}
+touchLayout.addEventListener('change',markTouchLayout);markTouchLayout();
+
 function menu(open){
  $('nav').classList.toggle('open',open);
  $('.menu').setAttribute('aria-expanded',String(open));

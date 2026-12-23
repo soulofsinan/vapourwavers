@@ -143,3 +143,74 @@ header .cta>.copy-inline{overflow-wrap:anywhere;min-width:0}
 .reel-enquire svg{width:16px;height:16px}
 @media(min-width:761px){.reel-surface{width:min(calc(100% - 74px),calc((100svh - 220px)*.5625),520px)}}
 @media(min-width:1001px){header nav a[data-copy]{max-width:120px;overflow-wrap:anywhere}}
+
+/* Instagram-style public navigation and native touch-scroll Reel feed. */
+.mobile-nav{display:none}
+.reel-feed,.reel-slide{min-width:0;min-height:0}
+.touch-layout{--tab-height:calc(62px + env(safe-area-inset-bottom,0px));padding-bottom:var(--tab-height)}
+.touch-layout .mobile-nav{position:fixed;inset:auto 0 0;display:flex;align-items:stretch;justify-content:space-around;z-index:20;background:#101b16f6;backdrop-filter:blur(18px);border-top:1px solid #ffffff24;padding:5px max(4px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));height:var(--tab-height);color:#fff5ea}
+.mobile-nav a{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;font-size:10px;font-weight:500;line-height:1.15;text-align:center;overflow:hidden}
+.mobile-nav a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.mobile-nav svg{width:25px;height:25px;flex:none}
+.mobile-nav a[aria-current=page]{color:var(--accent);font-weight:700}
+.mobile-nav a[aria-current=page] svg{stroke-width:2.6}
+.touch-layout.reels-page{background:#080c09;overflow:hidden;padding:0;height:100vh;height:100dvh}
+.touch-layout.reels-page>header,.touch-layout.reels-page>footer,.touch-layout .reels-heading,.touch-layout .reel-nav{display:none}
+.touch-layout .reel-viewer{height:calc(100vh - var(--tab-height));height:calc(100dvh - var(--tab-height));width:100%;overflow:hidden;position:relative}
+.touch-layout.reels-page .reels-shell{padding:0;margin:0;max-width:none;width:100%;height:100%;display:grid;align-content:center}
+.touch-layout .reel-theater{position:absolute;inset:0;display:block;max-width:none;width:100%;height:100%;margin:0}
+.touch-layout .reel-feed{height:100%;width:100%;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.reel-feed::-webkit-scrollbar{display:none}
+.reel-slide{position:relative;height:100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#080c09}
+.reel-slide-poster{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.reel-slide-caption{position:absolute;bottom:22px;left:18px;font-size:23px;font-weight:650;color:white;text-shadow:0 1px 8px black;pointer-events:none}
+.touch-layout .reel-surface{position:absolute;inset:0;width:100%;max-width:none;height:100%;min-height:0;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;touch-action:pan-y}
+.touch-layout .reel-media video,.touch-layout .reel-media iframe{touch-action:pan-y}
+.touch-layout .reel-overlay{padding:64px max(15px,env(safe-area-inset-left)) 8px;gap:6px}
+.touch-layout .reel-top{padding:calc(12px + env(safe-area-inset-top,0px)) max(15px,env(safe-area-inset-right)) 18px max(15px,env(safe-area-inset-left))}
+.touch-layout .reel-top .reel-count{margin-left:auto}
+.touch-layout .reel-title{font-size:clamp(21px,3.3vw,34px);max-width:calc(100% - 65px)}
+.touch-layout .reel-category{font-size:13px;color:#fff}
+.touch-layout .reel-action-stack{right:max(13px,env(safe-area-inset-right));bottom:125px;gap:12px}
+.touch-layout .reel-action-stack button{width:46px;height:46px;background:#0007;border:1px solid #ffffff24}
+.touch-layout .reel-progress{margin-top:3px}
+.touch-layout .reel-progress input{touch-action:pan-x}
+.touch-layout .reel-state{margin-inline:16px}
+@media(max-width:760px) and (orientation:portrait){.touch-layout .portrait-video .reel-media video{object-fit:cover}.touch-layout .reel-slide-poster{object-fit:cover}}
+@media(max-width:360px){.mobile-nav a{font-size:9px}.mobile-nav svg{width:23px;height:23px}}
+@media(orientation:landscape) and (max-height:500px){.touch-layout .reel-action-stack{bottom:70px;gap:5px}.touch-layout .reel-action-stack button{width:38px;height:38px}.touch-layout .reel-overlay{padding-top:22px}.touch-layout .reel-title{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.reel-feed{scroll-behavior:auto}}
+
+.reel-overlay .reel-price{margin:0;font-size:19px;color:var(--accent);font-weight:700;line-height:1.2}
+.touch-layout .reel-overlay .reel-price{font-size:clamp(19px,2.5vw,25px)}
+.touch-layout .reel-action-stack{bottom:155px}
+@media(orientation:landscape) and (max-height:500px){.touch-layout .reel-action-stack{bottom:76px}}
+
+/* Responsive page navigation motion. Cross-document view transitions are
+   progressive enhancement; a small entrance animation is the fallback. */
+@media(prefers-reduced-motion:no-preference){
+ @view-transition{navigation:auto}
+ ::view-transition-group(root){animation-duration:320ms;animation-timing-function:cubic-bezier(.22,.8,.26,1)}
+ ::view-transition-old(root){animation:vw-page-out 250ms ease-in both}
+ ::view-transition-new(root){animation:vw-page-in 320ms cubic-bezier(.22,.8,.26,1) both}
+ @keyframes vw-page-out{to{transform:perspective(1200px) translate3d(-35px,0,-30px) rotateY(-2deg);opacity:0}}
+ @keyframes vw-page-in{from{transform:perspective(1200px) translate3d(35px,0,-30px) rotateY(2deg);opacity:0}to{transform:none;opacity:1}}
+ @supports not (view-transition-name:root){
+  main{animation:vw-main-in 300ms cubic-bezier(.22,.8,.26,1) both}
+ }
+ @keyframes vw-main-in{from{opacity:.5;transform:perspective(1200px) translate3d(14px,0,-18px)}to{opacity:1;transform:none}}
+ .mobile-nav a svg{transition:transform .22s cubic-bezier(.2,.8,.3,1)}
+ .mobile-nav a:active svg{transform:scale(.84)}
+ .reel-surface.reel-enter-next .reel-overlay,.reel-surface.reel-enter-prev .reel-overlay{animation:vw-reel-info 240ms cubic-bezier(.22,.8,.26,1) both}
+ .reels-page:not(.touch-layout) .reel-surface.reel-enter-next .reel-media{animation:vw-reel-next 300ms cubic-bezier(.22,.8,.26,1) both}
+ .reels-page:not(.touch-layout) .reel-surface.reel-enter-prev .reel-media{animation:vw-reel-prev 300ms cubic-bezier(.22,.8,.26,1) both}
+ @keyframes vw-reel-info{from{opacity:.25;transform:translateY(14px)}to{opacity:1;transform:none}}
+ @keyframes vw-reel-next{from{opacity:.5;transform:perspective(900px) translate3d(0,13%,-30px) rotateX(-3deg)}to{opacity:1;transform:none}}
+ @keyframes vw-reel-prev{from{opacity:.5;transform:perspective(900px) translate3d(0,-13%,-30px) rotateX(3deg)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+ @view-transition{navigation:none}
+ ::view-transition-old(root),::view-transition-new(root){animation:none}
+}
+/* The touch tab bar replaces, rather than duplicates, the hamburger. */
+.touch-layout header #nav,.touch-layout header .menu{display:none}

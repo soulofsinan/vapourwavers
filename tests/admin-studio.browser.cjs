@@ -21,7 +21,8 @@ const mock=String.raw`
  const reel2={id:'4ee00000-0000-4000-8000-000000000002',title:'Blue reel',section:'Birthday',movie:null,youtube:'9bZkp7q19f0',cover:'6ee00000-0000-4000-8000-000000000002.jpg',package_id:1,sort_order:1,created_at:'2026-12-23T08:00:00Z'};
  const empty=location.search.includes('empty=1');
  const db={reels:empty?[]:[reel1,reel2],packages:empty?[]:Array.from({length:9},(_,id)=>({id,name:'Package '+(id+1),price:900+id,position:id,reel_id:id===0?reel1.id:null,active:true,description:''})),site_copy:empty?[]:[{key:'footer_tagline',value:'Stored footer tagline'}],homepage:[{id:1,headline:'Your\nMoments,\nOur\nCreativity!',intro:'Make great films.',cta:'Explore gallery'}]};
- const log=[];window.__mock={db,log};
+ const media=empty?{}:{[reel1.movie]:30000000,[reel1.cover]:300000,[reel2.cover]:250000};
+ const log=[];window.__mock={db,log,media};
  const clone=x=>JSON.parse(JSON.stringify(x));
  const ok=data=>({data:clone(data),error:null});
  class Q{
@@ -35,7 +36,7 @@ const mock=String.raw`
    if(this.action==='insert'){const item={...this.value,id:crypto.randomUUID(),created_at:new Date().toISOString()};db[this.table].push(item);rows=[item];log.push(['insert',this.table,clone(item)])}
    if(this.action==='update'){for(const r of rows)Object.assign(r,this.value);log.push(['update',this.table,clone(this.value)])}
    if(this.action==='upsert'){for(const entry of this.value){const existing=db[this.table].find(r=>r.key===entry.key);if(existing)Object.assign(existing,entry);else db[this.table].push(entry);}rows=this.value;log.push(['upsert',this.table,clone(this.value)])}
-   if(this.action==='delete'){db[this.table]=db[this.table].filter(r=>!rows.includes(r));for(const r of rows)for(const p of db.packages)if(p.reel_id===r.id)p.reel_id=null;log.push(['delete',this.table,clone(rows)])}
+   if(this.action==='delete'){db[this.table]=db[this.table].filter(r=>!rows.includes(r));if(this.table==='reels')for(const r of rows)for(const p of db.packages)if(p.reel_id===r.id)p.reel_id=null;if(this.table==='packages')for(const p of rows)for(const r of db.reels)if(r.package_id===p.id)r.package_id=null;log.push(['delete',this.table,clone(rows)])}
    rows.sort((a,b)=>{for(const {k,ascending} of this.orders){const cmp=a[k]<b[k]?-1:a[k]>b[k]?1:0;if(cmp)return ascending?cmp:-cmp}return 0});
    if(this.one&&rows.length!==1)return {data:null,error:{code:'PGRST116',message:'No matching row'}};
    return ok(this.one?rows[0]:rows);
@@ -48,8 +49,8 @@ const mock=String.raw`
    signOut:async()=>{localStorage.removeItem('synthetic-auth');return ok({})},
    signUp:async()=>ok({}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
   },
-  rpc:async(fn,args)=>{if(fn==='is_editor')return ok(localStorage.getItem('synthetic-auth')==='1'&&localStorage.getItem('synthetic-revoked')!=='1');if(fn==='create_package'){const id=Math.max(-1,...db.packages.map(p=>p.id))+1;const row={id,name:args.p_name,price:args.p_price,description:args.p_description,active:true,reel_id:null,position:Math.max(-1,...db.packages.map(p=>p.position))+1};db.packages.push(row);log.push(['rpc',fn,clone(args)]);return ok(id===0?row:[row]);}const kind=fn.slice(6);if(!['packages','reels'].includes(kind))throw Error(fn);const key=kind==='packages'?'position':'sort_order';if(args.ids.length!==db[kind].length)throw Error('Incomplete order');args.ids.forEach((id,i)=>db[kind].find(r=>r.id===id)[key]=i);log.push(['rpc',fn,clone(args.ids)]);return ok(null)},
-  from:table=>new Q(table),storage:{from:()=>({getPublicUrl:name=>({data:{publicUrl:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23cccccc%22/%3E%3C/svg%3E'}}),upload:async(name,blob)=>{await new Promise(r=>setTimeout(r,180));if(window.__mock.failUploadOnce){window.__mock.failUploadOnce=false;return {data:null,error:{message:'Synthetic upload connection lost'}}}log.push(['upload',name,blob.type,blob.size]);return ok({path:name})},remove:async(names)=>{log.push(['remove',clone(names)]);return ok(names)}})}
+  rpc:async(fn,args)=>{if(fn==='is_editor')return ok(localStorage.getItem('synthetic-auth')==='1'&&localStorage.getItem('synthetic-revoked')!=='1');if(fn==='media_storage_usage'){if(window.__mock.failStorageOnce){window.__mock.failStorageOnce=false;return {data:null,error:{message:'Synthetic storage unavailable'}}}return ok({bytes_used:Object.values(media).reduce((a,b)=>a+b,0),object_count:Object.keys(media).length,unknown_count:0})}if(fn==='create_package'){const id=Math.max(-1,...db.packages.map(p=>p.id))+1;const row={id,name:args.p_name,price:args.p_price,description:args.p_description,active:true,reel_id:null,position:Math.max(-1,...db.packages.map(p=>p.position))+1};db.packages.push(row);log.push(['rpc',fn,clone(args)]);return ok(id===0?row:[row]);}const kind=fn.slice(6);if(!['packages','reels'].includes(kind))throw Error(fn);const key=kind==='packages'?'position':'sort_order';if(args.ids.length!==db[kind].length)throw Error('Incomplete order');args.ids.forEach((id,i)=>db[kind].find(r=>r.id===id)[key]=i);log.push(['rpc',fn,clone(args.ids)]);return ok(null)},
+  from:table=>new Q(table),storage:{from:()=>({getPublicUrl:name=>({data:{publicUrl:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23cccccc%22/%3E%3C/svg%3E'}}),upload:async(name,blob)=>{await new Promise(r=>setTimeout(r,180));if(window.__mock.failUploadOnce){window.__mock.failUploadOnce=false;return {data:null,error:{message:'Synthetic upload connection lost'}}}media[name]=blob.size;log.push(['upload',name,blob.type,blob.size]);return ok({path:name})},remove:async(names)=>{names.forEach(name=>delete media[name]);log.push(['remove',clone(names)]);return ok(names)}})}
  });
 })();`;
 (async()=>{
@@ -61,6 +62,15 @@ const mock=String.raw`
   await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   assert.equal(await page.locator('#library article').count(),2);
+  await page.locator('#storageValues').waitFor({state:'visible'});
+  assert.equal(await page.locator('#storageUsed').innerText(),'30.55 MB');
+  assert.equal(await page.locator('#storageRemaining').innerText(),'969.45 MB');
+  await page.evaluate(()=>window.__mock.failStorageOnce=true);
+  await page.locator('#refreshStorage').click();await page.waitForFunction(()=>document.querySelector('#storageStatus').textContent.includes('unavailable'));
+  assert(await page.locator('#storageValues').isHidden());
+  await page.locator('#refreshStorage').click();await page.locator('#storageValues').waitFor({state:'visible'});
+  assert.equal(await page.locator('#storageUsed').innerText(),'30.55 MB');
+
   const section=page.locator('#upload [name=section]'),newSection=page.locator('#upload [name=new_section]'),thumbnailMode=page.locator('#upload [name=thumbnail_mode]'),coverFile=page.locator('#upload [name=cover]');
   assert.equal(await thumbnailMode.inputValue(),'auto');assert(await coverFile.isDisabled());
   assert.equal(await section.inputValue(),'');assert(await newSection.isHidden());
@@ -92,6 +102,32 @@ const mock=String.raw`
   await page.locator('[data-view=reels]').click();assert.equal(await page.locator('#upload [name=package_id] option').filter({hasText:'Brand launch'}).count(),0);assert.equal(await section.locator('option').filter({hasText:'Brand launch'}).count(),0);
   await page.locator('#library article').filter({hasText:'New upload'}).getByRole('button',{name:'Edit',exact:true}).click();assert.equal(await page.locator('#upload [name=package_id]').inputValue(),String(custom.id));assert((await page.locator('#upload [name=package_id] option').allTextContents()).includes('Brand launch (Archived)'));await page.getByRole('button',{name:'Save changes'}).click();await page.waitForFunction(()=>document.querySelector('#publicationStatus').textContent==='Reel updated');assert.equal((await getDB()).reels.find(r=>r.id===uploaded.id).package_id,custom.id);assert.equal(await page.locator('#upload [name=package_id] option').filter({hasText:'Brand launch'}).count(),0);
   await page.locator('[data-view=packages]').click();await page.getByRole('button',{name:'Restore Brand launch',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('#packageList article').length===10);assert.equal((await getDB()).packages.find(p=>p.id===custom.id).active,true);await page.locator('[data-view=reels]').click();assert((await page.locator('#upload [name=package_id] option').allTextContents()).includes('Brand launch'));
+  // Cancel and confirm package-only deletion, including an archived package.
+  const mediaBeforeDelete=(await getLog()).filter(l=>l[0]==='remove').length;
+  await page.locator('#library article').filter({hasText:'New upload'}).getByRole('button',{name:'Edit',exact:true}).click();
+  await page.locator('[data-view=packages]').click();
+  await page.locator('#packageList article').filter({hasText:'Brand launch'}).getByRole('button',{name:'Edit',exact:true}).click();
+  page.once('dialog',d=>{assert.match(d.message(),/published reels, thumbnails and videos will stay/);return d.dismiss()});
+  await page.getByRole('button',{name:'Delete Brand launch',exact:true}).click();
+  assert((await getDB()).packages.some(p=>p.id===custom.id));
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'Delete Brand launch',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('#packageList article').length===9);
+  assert.equal(await page.locator('#packageFormTitle').innerText(),'New package');
+  assert.equal((await getDB()).reels.find(r=>r.id===uploaded.id).package_id,null);
+  assert.equal((await getDB()).reels.find(r=>r.id===uploaded.id).movie,uploaded.movie);
+  await page.getByRole('button',{name:'Archive Package 9',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('#archivedPackageList article').length===1);
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Delete Package 9',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('#archivedPackageList article').length===0);
+  assert.equal((await getDB()).packages.length,8);
+  assert.equal((await getLog()).filter(l=>l[0]==='remove').length,mediaBeforeDelete);
+  await page.locator('[data-view=reels]').click();
+  assert.equal(await page.locator('#upload [name=package_id]').inputValue(),'');
+  assert.equal(await page.locator('#upload [name=package_id] option').filter({hasText:'Brand launch'}).count(),0);
+  await page.getByRole('button',{name:'Save changes'}).click();
+  await page.waitForFunction(()=>document.querySelector('#publicationStatus').textContent==='Reel updated');
+  assert.equal((await getDB()).reels.find(r=>r.id===uploaded.id).package_id,null);
   await page.locator('[data-view=home]').click();await page.locator('#homeForm [name=headline]').fill('Film\nYour\nGreat\nMoments');await page.locator('#homeForm [name=intro]').fill('Your new intro.');await page.locator('#homeForm [name=cta]').fill('Watch our work');assert.match(await page.locator('#sample').innerText(),/Watch our work/);await page.locator('#homeForm button.cta').click();await page.waitForFunction(()=>document.querySelector('#notice')?.textContent==='Homepage saved.');assert.equal((await getDB()).homepage[0].headline,'Film\nYour\nGreat\nMoments');
   // All manifest fields are editable and grouped; stored overrides, search, changed-only upsert, validation and reset work.
   await page.locator('[data-view=content]').click();await page.locator('#copyForm').waitFor({state:'visible'});const manifest=await page.evaluate(()=>window.vwCopyDefaults);assert.equal(await page.locator('[data-copy-key]').count(),Object.keys(manifest).length);assert.equal(await page.locator('[data-copy-key=footer_tagline]').inputValue(),'Stored footer tagline');
@@ -101,6 +137,13 @@ const mock=String.raw`
   await searchCopy.fill('Brand name');await page.getByRole('button',{name:'Reset Brand name to default',exact:true}).click();assert.equal(await page.locator('[data-copy-key=brand]').inputValue(),manifest.brand.value);await saveCopy.click();await page.waitForFunction(()=>window.__mock.db.site_copy.find(r=>r.key==='brand')?.value===window.vwCopyDefaults.brand.value);await searchCopy.fill('');
   // Delete a reference and ensure the synthetic FK clears it and only unreferenced media is removed.
   await page.locator('[data-view=reels]').click();page.once('dialog',d=>d.accept());await page.locator('#library article').filter({hasText:'New upload'}).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('#library article').length===2);await page.waitForFunction(movie=>window.__mock.log.some(l=>l[0]==='remove'&&l[1].includes(movie)),uploaded.movie);assert.equal((await getDB()).packages[0].reel_id,null);assert((await getLog()).some(l=>l[0]==='remove'&&l[1].includes(uploaded.movie)));
+  await page.waitForFunction(()=>Number(document.querySelector('#storageBar').value.toFixed(6))===Number((Object.values(window.__mock.media).reduce((a,b)=>a+b,0)/10000000).toFixed(6)));
+  await page.evaluate(()=>window.__mock.media['large-synthetic-file']=1100000000);
+  await page.locator('#refreshStorage').click();await page.waitForFunction(()=>document.querySelector('#storageBar').value===100);
+  assert.equal(await page.locator('#storageRemaining').innerText(),'0 MB');
+  assert.match(await page.locator('#storageSummary').innerText(),/At or above reference limit/);
+  await page.evaluate(()=>delete window.__mock.media['large-synthetic-file']);
+  await page.locator('#refreshStorage').click();await page.waitForFunction(()=>document.querySelector('#storageBar').value<100);
   for(const viewport of [{width:320,height:700},{width:390,height:844},{width:820,height:1180},{width:1280,height:800}]){await page.setViewportSize(viewport);for(const view of ['reels','packages','home','content']){await page.locator('[data-view='+view+']').click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${view} overflow at ${viewport.width}px`);}}
   if(process.env.VW_SCREENSHOTS){await page.locator('#notice').waitFor({state:'hidden'});fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});for(const viewport of [{width:320,height:700},{width:390,height:844},{width:1280,height:800}]){await page.setViewportSize(viewport);for(const view of ['reels','packages','home','content']){await page.locator('[data-view='+view+']').click();await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,view+'-'+viewport.width+'.png'),fullPage:true});}}await page.emulateMedia({colorScheme:'dark'});await page.setViewportSize({width:390,height:844});for(const view of ['reels','packages','home','content']){await page.locator('[data-view='+view+']').click();await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,view+'-390-dark.png'),fullPage:true});}}
   // A page reload and a new tab in the same browser context restore editor access.
@@ -113,7 +156,7 @@ const mock=String.raw`
   await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   await page.locator('#out').click();await page.locator('#login').waitFor({state:'visible'});await page.reload();await page.locator('#login').waitFor({state:'visible'});assert(await page.locator('#studio').isHidden());
   // Start with zero packages and reels; Studio login and creation must remain available.
-  await page.goto(origin+'/admin/index.html?empty=1');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});assert.equal(await page.locator('#upload [name=package_id] option').count(),1);assert.equal(await section.locator('option').count(),2);await page.locator('[data-view=packages]').click();assert.equal(await page.locator('#packageList article').count(),0);assert(await page.locator('#emptyPackages').isVisible());assert.equal(await page.locator('#packageFormTitle').innerText(),'New package');await page.locator('#packageForm [name=packageName]').fill('First custom package');await page.locator('#packageForm [name=price]').fill('999');await page.getByRole('button',{name:'Create package',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('#packageList article').length===1);await page.locator('[data-view=reels]').click();assert((await page.locator('#upload [name=package_id] option').allTextContents()).includes('First custom package'));assert((await section.locator('option').allTextContents()).includes('First custom package'));
-  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, existing and new section selection/validation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore from 0 and 10 packages, homepage and all manifest website copy, search/validation/reset, and overflow checks.');
+  await page.goto(origin+'/admin/index.html?empty=1');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});await page.locator('#storageValues').waitFor({state:'visible'});assert.equal(await page.locator('#storageUsed').innerText(),'0 MB');assert.equal(await page.locator('#storageRemaining').innerText(),'1 GB');assert.equal(await page.locator('#upload [name=package_id] option').count(),1);assert.equal(await section.locator('option').count(),2);await page.locator('[data-view=packages]').click();assert.equal(await page.locator('#packageList article').count(),0);assert(await page.locator('#emptyPackages').isVisible());assert.equal(await page.locator('#packageFormTitle').innerText(),'New package');await page.locator('#packageForm [name=packageName]').fill('First custom package');await page.locator('#packageForm [name=price]').fill('999');await page.getByRole('button',{name:'Create package',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('#packageList article').length===1);await page.locator('[data-view=reels]').click();assert((await page.locator('#upload [name=package_id] option').allTextContents()).includes('First custom package'));assert((await section.locator('option').allTextContents()).includes('First custom package'));
+  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, existing and new section selection/validation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore/delete from 0 and 10 packages with reel retention, homepage and all manifest website copy, search/validation/reset, live media storage usage, refresh and errors, and overflow checks.');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

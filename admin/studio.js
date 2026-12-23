@@ -84,6 +84,7 @@ async function showStudio(){
   error.code='studio_access_revoked';throw error;
  }
  await refresh();
+ void refreshStorage();
  $('#sessionCheck').hidden=true;$('#login').hidden=true;
  $('#studio').hidden=false;$('#out').hidden=false;
  $('#notice').hidden=true;
@@ -122,6 +123,38 @@ $('#out').onclick=()=>run(async()=>{
 api.auth.onAuthStateChange((event)=>{
  if(event==='SIGNED_OUT'&&!$('#studio').hidden)location.reload();
 });
+// Current files are measured in decimal bytes, separate from the organization's averaged billing usage.
+const FREE_STORAGE_REFERENCE=1000000000;
+let storageRequest=0;
+function storageAmount(bytes){
+ if(bytes===0)return '0 MB';
+ if(bytes<1000000)return (bytes/1000).toLocaleString(undefined,{maximumFractionDigits:1})+' KB';
+ if(bytes>=1000000000)return (bytes/1000000000).toLocaleString(undefined,{maximumFractionDigits:3})+' GB';
+ return (bytes/1000000).toLocaleString(undefined,{maximumFractionDigits:2})+' MB';
+}
+async function refreshStorage(){
+ const request=++storageRequest,status=$('#storageStatus'),button=$('#refreshStorage');
+ button.disabled=true;status.classList.remove('error');status.textContent='Checking current media storage…';
+ try{
+  const data=await checked(api.rpc('media_storage_usage'));
+  if(request!==storageRequest)return;
+  const bytes=Number(data?.bytes_used),count=Number(data?.object_count),unknown=Number(data?.unknown_count);
+  if(!Number.isSafeInteger(bytes)||bytes<0||!Number.isSafeInteger(count)||count<0||unknown!==0)throw Error('Incomplete storage measurement');
+  const remaining=Math.max(0,FREE_STORAGE_REFERENCE-bytes),percent=100*bytes/FREE_STORAGE_REFERENCE;
+  $('#storageUsed').textContent=storageAmount(bytes);
+  $('#storageRemaining').textContent=storageAmount(remaining);
+  const bar=$('#storageBar');bar.value=Math.min(100,percent);bar.classList.toggle('near-limit',percent>=90);
+  $('#storageSummary').textContent=count+' '+(count===1?'file':'files')+' · '+percent.toLocaleString(undefined,{maximumFractionDigits:2})+'% of 1 GB reference'+(bytes>=FREE_STORAGE_REFERENCE?' · At or above reference limit':'');
+  $('#storageValues').hidden=false;
+  status.textContent='Updated '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+ }catch(error){
+  if(request!==storageRequest)return;
+  $('#storageValues').hidden=true;
+  status.classList.add('error');status.textContent='Storage usage unavailable. Try Refresh.';
+ }finally{if(request===storageRequest)button.disabled=false}
+}
+$('#refreshStorage').onclick=refreshStorage;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#studio').hidden)void refreshStorage()});
 function preview(el,url){
  if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src);
  el.hidden=!url;
@@ -538,6 +571,21 @@ async function togglePackage(p){
  await refresh();
  notify(active?'Package restored.':'Package archived. Its reels are unchanged.');
 }
+async function deletePackage(p){
+ if(!confirm('Permanently delete package “'+p.name+'”? This removes only the package. Its published reels, thumbnails and videos will stay in the gallery; assigned reels will become unassigned. This cannot be undone.'))return;
+ let request=api.from('packages').delete().eq('id',p.id).eq('name',p.name).eq('price',p.price).eq('description',p.description||'').eq('active',activePackage(p));
+ request=p.reel_id?request.eq('reel_id',p.reel_id):request.is('reel_id',null);
+ const result=await request.select().single();
+ if(result.error){
+  if(result.error.code==='PGRST116'){await refresh();throw Error('This package changed elsewhere. Review the latest list before deleting.')}
+  throw result.error;
+ }
+ if(selectedPackage===p.id)clearPackage();
+ // Preserve any unsaved reel edits; only the confirmed foreign-key change is known.
+ if(editing?.package_id===p.id)editing={...editing,package_id:null};
+ await refresh();
+ notify('Package deleted. Published reels are unchanged and have no deleted package assignment.');
+}
 $('#packageSearch').oninput=drawPackages;
 function drawPackages(){
  const term=$('#packageSearch').value.trim().toLowerCase();
@@ -569,7 +617,8 @@ function drawPackages(){
   info.append(tag,title);
   if(p.description){const description=document.createElement('p');description.className='package-description';description.textContent=p.description;info.append(description);}
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent=activePackage(p)?'Archive':'Restore';toggle.className=activePackage(p)?'archive-package':'restore-package';toggle.setAttribute('aria-label',toggle.textContent+' '+p.name);toggle.onclick=()=>run(()=>togglePackage(p));
-  const actions=document.createElement('div');actions.className='package-actions';actions.append(button,toggle);info.append(actions);
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Delete';remove.className='delete-package';remove.setAttribute('aria-label','Delete '+p.name);remove.onclick=()=>run(()=>deletePackage(p));
+  const actions=document.createElement('div');actions.className='package-actions';actions.append(button,toggle,remove);info.append(actions);
   article.append(thumb,info);
   if(activePackage(p)&&!term)article.append(orderControls('packages',packages,p,allActive));
   $(activePackage(p)?'#packageList':'#archivedPackageList').append(article);
@@ -647,6 +696,7 @@ async function cleanup(paths){
  const files=paths.filter(Boolean);
  if(files.length){
   const {error}=await storage.remove(files);
+  void refreshStorage();
   if(error)throw Error('Gallery updated. Check Supabase Storage for leftover files.');
  }
 }
@@ -685,7 +735,8 @@ form.onsubmit=e=>{
   const added=[];
   async function upload(blob,suffix){
    const path=crypto.randomUUID()+'.'+suffix;
-   await checked(storage.upload(path,blob,{contentType:blob.type,cacheControl:'31536000',upsert:false}));
+   try{await checked(storage.upload(path,blob,{contentType:blob.type,cacheControl:'31536000',upsert:false}));}
+   finally{void refreshStorage()}
    added.push(path);
    return path;
   }

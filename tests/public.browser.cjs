@@ -114,27 +114,75 @@ const rows=[
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();assert.equal(await page.locator('.gallery button').count(),2);
  await page.getByRole('button',{name:'Watch Alpha Film'}).click();await page.waitForURL('**/reels.html?reel=film-a');await page.locator('.reel-theater').waitFor();
  assert.equal(await page.locator('.reel-title').textContent(),'Alpha Film');
- assert.match(await page.locator('.reel-category').textContent(),/Custom Highlight/);
+ assert.equal(await page.locator('.reel-category').textContent(),'Custom Highlight');
+ assert.equal(await page.locator('.reel-price').textContent(),'₹0');
+ assert(await page.locator('.reel-title + .reel-category + .reel-price').isVisible());
  assert(await page.locator('.reel-media video').evaluate(v=>v.muted));
  assert.equal(await page.locator('.reel-count').textContent(),'02 / 02');
  await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.reel-media video').paused);
  await page.getByRole('button',{name:'Pause',exact:true}).click();assert(await page.locator('.reel-media video').evaluate(v=>v.paused));
  await page.getByRole('button',{name:'Unmute',exact:true}).click();assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),false);
+ // Phone fits exactly one Reel between the top edge and fixed tab bar.
+ const phoneBounds=await page.evaluate(()=>{const f=document.querySelector('.reel-feed'),b=document.querySelector('.mobile-nav'),s=document.querySelector('.reel-surface');return {height:innerHeight,feed:f.getBoundingClientRect().toJSON(),bar:b.getBoundingClientRect().toJSON(),surface:s.getBoundingClientRect().toJSON(),scroll:f.scrollTop}});
+ assert.equal(phoneBounds.feed.top,0);assert.equal(phoneBounds.feed.bottom,phoneBounds.bar.top);
+ assert.equal(phoneBounds.bar.bottom,phoneBounds.height);assert.equal(phoneBounds.surface.width,390);
+ assert.equal(await page.locator('.mobile-nav a[aria-current="page"] span').textContent(),'Reels');
+ assert(await page.locator('.reel-nav').isHidden());
+ assert.equal(await page.locator('.reel-slide').count(),2);
+ await page.locator('.reel-feed').evaluate(f=>f.scrollTop=0);
+ await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Zebra Story');
+ assert.equal(await page.locator('.reel-category').textContent(),'Events');assert(await page.locator('.reel-price').isHidden());assert(await page.locator('.reel-media video').evaluate(v=>v.muted));
+ await page.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight);
+ await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Alpha Film');
+ if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-reels-'+(webgl?'gl':'css')+'-phone.png')});
+ // Desktop restores the original arrow, keyboard and drag controls.
+ await page.setViewportSize({width:1280,height:800});await page.locator('.reel-next').waitFor();
+ assert(await page.locator('.mobile-nav').isHidden());
+ await page.emulateMedia({reducedMotion:'no-preference'});
  await page.getByRole('button',{name:'Next reel',exact:true}).click();assert.equal(await page.locator('.reel-title').textContent(),'Zebra Story');
- assert.equal(await page.locator('.reel-category').textContent(),'Events');assert(await page.locator('.reel-media video').evaluate(v=>v.muted));
+ assert.equal(await page.locator('.reel-media').evaluate(e=>getComputedStyle(e).animationName),'vw-reel-prev');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await page.locator('.reel-media').evaluate(e=>getComputedStyle(e).animationName),'none');
  await page.keyboard.press('ArrowDown');assert.equal(await page.locator('.reel-title').textContent(),'Alpha Film');
  const rect=await page.locator('.reel-surface').boundingBox(),x=rect.x+rect.width*.45,y=rect.y+rect.height*.55;
  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y-120,{steps:5});await page.mouse.up();assert.equal(await page.locator('.reel-title').textContent(),'Zebra Story');
- if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-reels-'+(webgl?'gl':'css')+'-phone.png')});
- await page.setViewportSize({width:1280,height:800});
  if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-reels-'+(webgl?'gl':'css')+'-desktop.png')});
+ // Coarse-pointer iPad in both orientations uses the same native feed.
+ const cdp=await context.newCDPSession(page);
+ await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+ await page.setViewportSize({width:1024,height:1366});
+ await page.locator('.mobile-nav').waitFor();
+ await page.waitForFunction(()=>document.querySelector('.reel-feed')?.clientHeight>0);
+ const swipe=async()=>{
+  const f=await page.locator('.reel-feed').boundingBox(),x=Math.round(f.width*.4),y=Math.round(f.height*.78);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for(let i=1;i<=10;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:Math.round(y-f.height*.65*i/10)}]});await page.waitForTimeout(18)}
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ };
+ await swipe();await page.waitForFunction(()=>document.querySelector('.reel-title')?.textContent==='Alpha Film');
+ await page.waitForFunction(()=>Math.abs(document.querySelector('.reel-feed').scrollTop-document.querySelector('.reel-feed').clientHeight)<2);
+ if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-reels-'+(webgl?'gl':'css')+'-ipad.png')});
+ await page.setViewportSize({width:1366,height:1024});await page.waitForFunction(()=>Math.abs(document.querySelector('.reel-feed').scrollTop-document.querySelector('.reel-feed').clientHeight)<2);
+ assert(await page.locator('.reel-nav').isHidden());
+ await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
  await page.setViewportSize({width:390,height:844});
+ // Normal-motion navigation through the fixed bottom bar remains usable.
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.locator('.mobile-nav a').filter({hasText:'Gallery'}).click();
+ await page.waitForURL('**/gallery.html');
+ await page.locator('.gallery button').first().waitFor();
+ assert.equal(await page.locator('.mobile-nav a[aria-current="page"] span').textContent(),'Gallery');
+ await page.locator('.mobile-nav a').filter({hasText:'Reels'}).click();
+ await page.waitForURL('**/reels.html?reel=film-b');
+ await page.locator('.reel-theater').waitFor();
+ await page.emulateMedia({reducedMotion:'reduce'});
+
  data={...data,reels:[...customFilms,{...rows[1],id:'youtube-film',title:'YouTube upload',youtube:'abcdefghijk',movie:null,package_id:null}]};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.querySelector('.reel-count').textContent.endsWith('/ 03'));
  await page.goto(base+'reels.html?reel=youtube-film');await page.locator('.reel-media iframe').waitFor();
  assert.match(await page.locator('.reel-media iframe').getAttribute('src'),/autoplay=1&mute=1/);
  assert(await page.locator('.reel-play').isHidden());assert(await page.locator('.reel-share').isVisible());
- await page.getByRole('button',{name:'Previous reel',exact:true}).click();assert.equal(await page.locator('.reel-title').textContent(),'Alpha Film');
+ await page.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight);await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Alpha Film');
  // A variable number larger than the feature limit should retain every reel in Gallery.
  const many=Array.from({length:12},(_,i)=>({id:100+i,name:'Film Package '+i,price:500+i,position:i,active:true,reel_id:'many-'+i}));
  const manyFilms=many.map((p,i)=>({...rows[0],id:'many-'+i,title:'Film '+i,sort_order:i,package_id:p.id}));
