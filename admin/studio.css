@@ -437,3 +437,15 @@ nav{max-width:440px}
 
 
 .special-original-help{font-size:12px;color:var(--secondary);margin:4px 0 10px}
+
+
+/* Supabase and R2 are separate providers; keep usage and limits independent. */
+#settings .settings-layout>section{min-width:0;align-self:start}
+#settings #r2StorageUsage{position:static;margin:0}
+#r2StorageStatus,#r2StorageSummary{font-size:12px}
+#r2StorageStatus.error{color:var(--red)}
+.storage-plan{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--secondary)}
+.storage-plan strong{font-size:13px;color:var(--ink)}
+#r2StorageBar{height:16px;accent-color:var(--blue);margin-top:16px}
+#r2StorageBar.near-limit{accent-color:var(--red)}
+@media(max-width:380px){.storage-heading{gap:8px}.storage-heading button{font-size:13px}}

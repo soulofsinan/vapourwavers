@@ -49,7 +49,7 @@ const mock=String.raw`
  }
  window.studioClient=()=>({
   auth:{
-   getSession:async()=>ok({session:localStorage.getItem('synthetic-auth')?{user:{id:'test'}}:null}),
+   getSession:async()=>ok({session:localStorage.getItem('synthetic-auth')?{user:{id:'test'},access_token:'synthetic-access-token'}:null}),
    signInWithPassword:async()=>{localStorage.setItem('synthetic-auth','1');return ok({})},
    signOut:async()=>{localStorage.removeItem('synthetic-auth');return ok({})},
    signUp:async()=>ok({}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
@@ -65,6 +65,15 @@ const mock=String.raw`
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
+  let r2Requests=0,r2Response={usedBytes:2250000000,limitBytes:8000000000},r2HttpStatus=200;
+  await page.route('https://r2.example.invalid/**',async route=>{
+   const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET, OPTIONS','access-control-allow-headers':'authorization, accept','cache-control':'no-store'};
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+   assert.equal(route.request().method(),'GET');assert.equal(route.request().url(),'https://r2.example.invalid/api/usage');
+   assert.equal(route.request().headers().authorization,'Bearer synthetic-access-token');
+   r2Requests++;
+   return route.fulfill({status:r2HttpStatus,headers,contentType:'application/json',body:JSON.stringify(r2Response)});
+  });
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   assert.equal(await page.locator('#library article').count(),2);
   const red=page.locator('#library article').filter({hasText:'Red reel'});
@@ -94,6 +103,29 @@ const mock=String.raw`
   await page.locator('#accountToggle').click();assert(await page.locator('#settings').isVisible());assert(await page.locator('#upload').isHidden());await page.locator('#storageValues').waitFor({state:'visible'});
   assert.equal(await page.locator('#storageUsed').innerText(),'30.55 MB');
   assert.equal(await page.locator('#storageRemaining').innerText(),'969.45 MB');
+  assert.equal(await page.locator('#storageTitle').innerText(),'Supabase storage');
+  assert.equal(await page.locator('#r2StorageTitle').innerText(),'Cloudflare R2 storage');
+  assert.match(await page.locator('#r2StorageStatus').innerText(),/Not connected/);
+  assert.equal(await page.locator('#r2AppLimit').innerText(),'8 GB (planned)');
+  assert(await page.locator('#r2StorageValues').isHidden());assert.equal(r2Requests,0);
+  await page.locator('#refreshR2Storage').click();assert.equal(r2Requests,0);
+  await page.evaluate(()=>window.VW_R2_ENDPOINT='http://r2.example.invalid/api/');
+  await page.locator('#refreshR2Storage').click();await page.waitForFunction(()=>document.querySelector('#r2StorageStatus').textContent.includes('unavailable'));assert.equal(r2Requests,0);
+  await page.evaluate(()=>window.VW_R2_ENDPOINT='https://r2.example.invalid/api/');
+  await page.locator('#refreshR2Storage').click();await page.locator('#r2StorageValues').waitFor({state:'visible'});
+  assert.equal(r2Requests,1);assert.equal(await page.locator('#r2StorageUsed').innerText(),'2.25 GB');assert.equal(await page.locator('#r2StorageRemaining').innerText(),'5.75 GB');assert.equal(await page.locator('#r2AppLimit').innerText(),'8 GB');
+  assert.equal(await page.locator('#storageUsed').innerText(),'30.55 MB');
+  r2HttpStatus=503;await page.locator('#refreshR2Storage').click();await page.waitForFunction(()=>document.querySelector('#r2StorageStatus').textContent.includes('unavailable'));
+  assert(await page.locator('#r2StorageValues').isHidden());
+  r2HttpStatus=200;r2Response={usedBytes:null,limitBytes:8000000000};
+  await page.locator('#refreshR2Storage').click();await page.waitForFunction(()=>document.querySelector('#r2StorageStatus').textContent.includes('unavailable'));assert(await page.locator('#r2StorageValues').isHidden());
+  r2Response={usedBytes:9000000000,limitBytes:8000000000};
+  await page.locator('#refreshR2Storage').click();await page.locator('#r2StorageValues').waitFor({state:'visible'});
+  assert.equal(await page.locator('#r2StorageRemaining').innerText(),'0 MB');assert.match(await page.locator('#r2StorageSummary').innerText(),/At or above application limit/);
+  await page.evaluate(()=>window.VW_R2_ENDPOINT='');
+  await page.locator('#refreshR2Storage').click();await page.waitForFunction(()=>document.querySelector('#r2StorageStatus').textContent.includes('Not connected'));
+  assert(await page.locator('#r2StorageValues').isHidden());
+
   await page.evaluate(()=>window.__mock.failStorageOnce=true);
   await page.locator('#refreshStorage').click();await page.waitForFunction(()=>document.querySelector('#storageStatus').textContent.includes('unavailable'));
   assert(await page.locator('#storageValues').isHidden());
@@ -282,6 +314,6 @@ const mock=String.raw`
   await page.evaluate(()=>{window.__mock.compressions=0;window.compressReel=async(file,{onProgress,signal})=>{window.__mock.compressions++;onProgress(.25,1);await new Promise(r=>setTimeout(r,350));if(signal.aborted)throw Error('Cancelled');onProgress(.75,1);await new Promise(r=>setTimeout(r,350));return new File([file],'converted.mp4',{type:'video/mp4'})}});
   await movie.setInputFiles({name:'converted.mov',mimeType:'video/quicktime',buffer:videoFixture});assert.equal(await page.evaluate(()=>window.__mock.compressions),0);await next();assert.equal(await page.evaluate(()=>window.__mock.compressions),0);await next();await next();assert.equal(await page.evaluate(()=>window.__mock.compressions),0);assert(await page.locator('#prepareVideo').isVisible());await prepare();await page.waitForFunction(()=>document.querySelector('#size').textContent.includes('Compressing 25%'));assert(await page.locator('#processing progress').isVisible());assert.equal(await page.locator('#processing progress').evaluate(p=>p.value),.25);if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'wizard-compression-390.png')});await page.waitForFunction(()=>document.querySelector('#thumbnailStatus').textContent.includes('Automatic thumbnail ready'));assert.equal(await page.evaluate(()=>window.__mock.compressions),1);
   await page.getByRole('button',{name:'Save changes'}).click();await page.waitForFunction(()=>document.querySelector('#publicationStatus').textContent==='Reel updated');const converted=(await getDB()).reels.find(r=>r.id===linked.id);assert(converted.movie);assert.equal(converted.youtube,null);
-  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, package-derived sections and inline package creation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore/delete from 0 and 10 packages with reel retention, homepage and all manifest website copy, search/validation/reset, required new reel details, package-only pricing, places catalog and editable descriptions, legacy compatibility, live media storage usage, engagement counts, comment removal and like reset, refresh and errors, seasonal packages, automatic expiry, renewal and regular conversion, linked discount offers, standalone original price validation and renewal, event labels and preservation, and overflow checks.');
+  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, package-derived sections and inline package creation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore/delete from 0 and 10 packages with reel retention, homepage and all manifest website copy, search/validation/reset, required new reel details, package-only pricing, places catalog and editable descriptions, legacy compatibility, independent Supabase and R2 usage with disconnected/connected/error handling, engagement counts, comment removal and like reset, refresh and errors, seasonal packages, automatic expiry, renewal and regular conversion, linked discount offers, standalone original price validation and renewal, event labels and preservation, and overflow checks.');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

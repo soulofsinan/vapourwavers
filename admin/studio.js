@@ -130,7 +130,66 @@ async function refreshStorage(){
  }finally{if(request===storageRequest)button.disabled=false}
 }
 $('#refreshStorage').onclick=refreshStorage;
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#studio').hidden)void refreshStorage()});
+
+// R2 is deliberately disconnected until its owner deploys an authenticated
+// Worker. This read-only request never changes the current upload provider.
+const PLANNED_R2_LIMIT=8000000000;
+let r2Request=0,r2Controller=null;
+function r2UsageURL(){
+ const configured=window.VW_R2_ENDPOINT;
+ if(configured==null||configured==='')return null;
+ if(typeof configured!=='string')throw Error('Invalid R2 configuration');
+ const base=new URL(configured);
+ if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash)throw Error('Invalid R2 configuration');
+ base.pathname=base.pathname.replace(/\/+$/,'')+'/usage';
+ return base.href;
+}
+async function refreshR2Storage(){
+ const request=++r2Request,status=$('#r2StorageStatus'),button=$('#refreshR2Storage');
+ r2Controller?.abort();r2Controller=null;
+ $('#r2StorageValues').hidden=true;$('#r2AppLimit').textContent=storageAmount(PLANNED_R2_LIMIT)+' (planned)';
+ status.classList.remove('error');
+ button.disabled=true;
+ let expiry;
+ try{
+  const url=r2UsageURL();
+  if(!url){status.textContent='Not connected. R2 usage is not available.';return}
+  status.textContent='Checking current R2 storage…';
+  const controller=new AbortController();r2Controller=controller;
+  expiry=setTimeout(()=>controller.abort(),12000);
+  const {session}=await checked(api.auth.getSession());
+  if(request!==r2Request)return;
+  const token=session?.access_token;
+  if(typeof token!=='string'||!token.trim())throw Error('R2 usage authorization unavailable');
+  const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+  if(!response.ok)throw Error('R2 usage request failed');
+  const result=await response.json();
+  if(request!==r2Request)return;
+  const used=result?.usedBytes,limit=result?.limitBytes;
+  if(!Number.isSafeInteger(used)||used<0||!Number.isSafeInteger(limit)||limit<=0)throw Error('Invalid R2 usage measurement');
+  const remaining=Math.max(0,limit-used),percent=100*used/limit;
+  $('#r2AppLimit').textContent=storageAmount(limit);
+  $('#r2StorageUsed').textContent=storageAmount(used);
+  $('#r2StorageRemaining').textContent=storageAmount(remaining);
+  const bar=$('#r2StorageBar');bar.value=Math.min(100,percent);bar.classList.toggle('near-limit',percent>=90);
+  $('#r2StorageSummary').textContent=percent.toLocaleString(undefined,{maximumFractionDigits:2})+'% of application limit'+(used>=limit?' · At or above application limit':'')+(limit>PLANNED_R2_LIMIT?' · Limit exceeds planned 8 GB ceiling':'');
+  $('#r2StorageValues').hidden=false;
+  status.textContent='Updated '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+ }catch(error){
+  if(request!==r2Request)return;
+  status.classList.add('error');status.textContent='R2 usage unavailable. Try Refresh.';
+ }finally{
+  clearTimeout(expiry);
+  if(request===r2Request){r2Controller=null;button.disabled=false}
+ }
+}
+$('#refreshR2Storage').onclick=refreshR2Storage;
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!$('#studio').hidden){
+  void refreshStorage();
+  if(!$('#settings').hidden)void refreshR2Storage();
+ }
+});
 function preview(el,url){
  if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src);
  el.hidden=!url;
@@ -470,7 +529,7 @@ function showView(id){
  for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item.dataset.view===id));
  window.scrollTo(0,0);
  if(id==='content')loadCopy();
- if(id==='settings')void refreshStorage();
+ if(id==='settings'){void refreshStorage();void refreshR2Storage();}
  if(id==='reels')void refreshEngagement();
 }
 for(const btn of document.querySelectorAll('nav button'))btn.onclick=()=>showView(btn.dataset.view);
