@@ -85,9 +85,10 @@ function caption(g,item){
 }
 async function mount(){
  await document.fonts.ready;
- const count=buttons.length;
- let items=window.stageItems||buttons.map((b,i)=>({name:b.querySelector('b')?.textContent||'Package '+(i+1),price:b.dataset.price}));
- const wrap=x=>x-count*Math.round(x/count);
+ const capacity=buttons.length;
+ let items=Array.isArray(window.stageItems)?window.stageItems.slice(0,capacity):[];
+ let count=items.length;
+ const wrap=x=>count?x-count*Math.round(x/count):0;
  const sheets=new Map();
  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
  renderer.setClearColor(0,0);
@@ -203,18 +204,25 @@ async function mount(){
  }
  function updateItems(event){
   const next=event.detail;
-  if(!Array.isArray(next)||next.length!==count)return;
-  next.forEach((item,i)=>{
-   if(JSON.stringify(item)===JSON.stringify(items[i]))return;
+  if(!Array.isArray(next)||next.length>capacity)return;
+  const changedCount=next.length!==count;
+  for(let i=0;i<capacity;i++){
+   if(JSON.stringify(next[i])===JSON.stringify(items[i]))continue;
    if(playing?.index===i)stopMovie();
    unload(i);
-  });
-  items=next;wake();
+  }
+  items=next;count=items.length;
+  if(changedCount){
+   goal=current=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front'));
+  }
+  reels.forEach((item,i)=>{if(i>=count)item.visible=false});
+  if(count)fit();else{stopMovie();renderer.clear();}
+  wake();
  }
  window.addEventListener('stageitems',updateItems);
  function draw(now){
   raf=0;
-  if(!visible||document.hidden||document.querySelector('dialog[open]')){stopMovie();return}
+  if(!count||!visible||document.hidden||document.querySelector('dialog[open]')){stopMovie();return}
   if(!paused()&&goal===current&&now-previous<30){wake();return}
   const dt=Math.min((now-previous)/1000,.08);previous=now;
   const still=paused();
@@ -228,6 +236,7 @@ async function mount(){
   reels.forEach((item,i)=>{
    // The shortest signed index distance gives a continuous circular path
    // even at the seam. The fourth card passes behind the visible pair.
+   if(i>=count){item.visible=false;unload(i);return}
    const d=wrap(i-current),distance=Math.abs(d);
    item.visible=distance<1.75;
    if(!item.visible){unload(i);return}
@@ -258,7 +267,7 @@ async function mount(){
  const watch=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(!visible)stopMovie();wake()});watch.observe(deck);
  const changes=new MutationObserver(()=>{
   const i=buttons.findIndex(b=>b.dataset.slot==='front');
-  if(i!==-1)goal+=wrap(i-goal);
+  if(i!==-1&&count)goal+=wrap(i-goal);
   wake();
  });
  changes.observe(deck,{attributes:true,subtree:true,attributeFilter:['data-slot']});

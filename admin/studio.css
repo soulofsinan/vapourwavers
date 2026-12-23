@@ -93,3 +93,18 @@ nav [aria-pressed=true]{background:none}
 article aside{flex:none}
 @media(max-width:380px){#packageList article img,.reel-placeholder{width:42px;height:62px}.studio-filters{gap:9px 6px}.studio-filters :is(input,select){padding:10px 7px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Section picker and a clearly separate, conditional new-section field. */
+#sectionHelp{font-size:12px;margin:-2px 0 14px}
+#newSectionField{padding:1px 12px 8px;margin:7px 0 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--blue) 5%,var(--surface))}
+#newSectionField label{margin-top:10px}
+
+#publicationProgress{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0 4px;font-size:14px}
+#publicationStatus{display:block;font-weight:650;margin-bottom:10px;overflow-wrap:anywhere}
+#publicationBar{display:block;width:100%;height:9px;margin:0;accent-color:var(--blue)}
+#publicationDetail{margin:9px 0 0;font-size:12px;line-height:1.4}
+#publicationProgress.success{border-color:#47986b}
+#publicationProgress.success #publicationBar{accent-color:#47986b}
+#publicationProgress.error{border-color:var(--red)}
+#publicationProgress.error #publicationStatus{color:var(--red)}
+#publicationProgress.error #publicationBar{accent-color:var(--red)}

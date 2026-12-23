@@ -56,3 +56,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 }
 @media(max-width:370px){.gallery-tools{grid-template-columns:minmax(0,1fr)} .dots button{width:30px}.deck b{right:7%}.rows a{gap:8px}}
 @media(prefers-reduced-motion:reduce){.dots button::before{transition:none}.deck button{animation:none!important}}
+
+/* No pretend films: the carousel is absent when no package has a published reel. */
+.showcase:has(.deck[hidden]){align-self:center;padding:clamp(12px,3vw,40px) 0}
+.showcase:has(.deck[hidden])::before,.showcase:has(.deck[hidden])::after{display:none}
+.showcase:has(.deck[hidden]) .showcase-status{font-size:clamp(15px,1.35vw,20px);color:var(--paper)}

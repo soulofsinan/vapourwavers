@@ -87,23 +87,39 @@
    home.querySelector('p').textContent=settings.intro;
    home.querySelector('a').firstChild.textContent=settings.cta+' ';
   }
-  // The Studio's Automatic option features the newest actual uploaded reel
-  // assigned to this package. A manually selected reel always takes priority.
-  const featured=items.map(pkg=>{
-   const reel=filmsReady?(reels.find(r=>r.id===pkg.reel_id)||reels.filter(r=>r.package_id===pkg.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||String(a.id).localeCompare(String(b.id)))[0]):null;
-   return {...pkg,reel,cover:reel?.cover||null,movie:reel?.movie||null,youtube:reel?.youtube||null};
-  });
-  const priorId=window.stageItems?.[active]?.id;
+  // Each populated package gets its selected/latest uploaded film first.
+  // Fill unused showcase slots with other published uploads, even when a
+  // package already has its featured film. The full Gallery keeps every film.
+  const used=new Set(),featured=[];
+  const add=(reel,pkg,primary)=>{
+   if(!reel||!(reel.movie||reel.youtube)||used.has(reel.id)||featured.length>=cards.length)return;
+   used.add(reel.id);
+   featured.push({id:pkg?.id??null,stageKey:reel.id,name:primary?pkg.name:reel.title,price:pkg?.price??null,
+    package:pkg||null,reel,cover:reel.cover||null,movie:reel.movie||null,youtube:reel.youtube||null});
+  };
+  if(filmsReady){
+   for(const pkg of items){
+    const reel=reels.find(r=>r.id===pkg.reel_id)||reels.filter(r=>r.package_id===pkg.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||String(a.id).localeCompare(String(b.id)))[0];
+    add(reel,pkg,true);
+   }
+   for(const reel of reels)add(reel,items.find(p=>p.id===reel.package_id),false);
+  }
+  const priorId=window.stageItems?.[active]?.stageKey;
   window.stageItems=featured;
-  featured.forEach((p,i)=>{
-   const button=cards[i],img=button.querySelector('img');
+  cards.forEach((button,i)=>{
+   const p=featured[i],img=button.querySelector('img');
+   if(!p){
+    img.hidden=true;img.removeAttribute('src');img.onerror=null;button.disabled=true;button.onclick=null;
+    button.querySelector('b').textContent='';button.querySelector('.card-price').textContent='';button.removeAttribute('aria-label');
+    return;
+   }
    const price=p.price===null?'':money(p.price), title=[p.name,price].filter(Boolean).join(' · ');
    button.querySelector('b').textContent=p.name;
    button.querySelector('.card-price').textContent=price;
-   button.querySelector('span').textContent=p.reel?'▶︎':'↗';
+   button.querySelector('span').textContent='▶︎';
    button.dataset.empty=p.cover?'false':'true';
-   button.disabled=!!p.unavailable;
-   button.setAttribute('aria-label',title+(p.reel?' · Play film':p.unavailable?' · Not available':' · Enquire on WhatsApp'));
+   button.disabled=false;
+   button.setAttribute('aria-label',title+' · Play film');
    dots[i].setAttribute('aria-label',title);dots[i].title=title;
    if(p.cover){
     img.src=p.cover;img.hidden=false;
@@ -111,23 +127,21 @@
    }else{img.hidden=true;img.removeAttribute('src')}
    button.onclick=()=>{
     if(active!==i)return showReel(i);
-    if(p.reel)watch(p.reel,p);else if(!p.unavailable)location.href=enquire(p);
+    watch(p.reel,p.package);
    };
   });
-  if(packagesReady){
-   $('.deck').setAttribute('aria-busy','false');
-   const replacement=featured.findIndex(p=>p.id===priorId);
-   if(replacement>=0&&replacement!==active)showReel(replacement);
-  }
+  $('.deck').setAttribute('aria-busy',String(!filmsReady));
+  const replacement=featured.findIndex(p=>p.stageKey===priorId);
+  showReel(replacement>=0?replacement:Math.min(active,Math.max(0,featured.length-1)));
   $('.showcase-status').textContent=packagesReady
-   ? (filmsReady?(featured.some(p=>p.reel)?'Browse nine packages · Tap a film to watch.':'Browse nine packages · Films coming soon.')
-     :'Browse nine packages · Films are temporarily unavailable.')
+   ? (filmsReady?(featured.length?'Tap a film to watch.':'New films coming soon.')
+     :'Films are temporarily unavailable.')
    :'Loading packages…';
   window.dispatchEvent(new CustomEvent('stageitems',{detail:featured}));
   requestAnimationFrame(fitTitle);
  }
  if(home){
-  renderHome(emptyPackages);
+  renderHome([]);
   window.addEventListener('resize',fitTitle);document.fonts.ready.then(fitTitle);
  }
  // Fetch each necessary public table independently. A temporary media error
@@ -158,12 +172,13 @@
    const key=JSON.stringify([list,reels,copy,packagesReady,filmsReady]);
    if(last!==key){
     renderGallery();packageList(list);
-    renderHome(packagesReady?list:emptyPackages,copy);
+    renderHome(packagesReady?list:[],copy);
     last=key;
    }
+   if(home&&packagesReady&&!filmsReady){$('.deck').setAttribute('aria-busy','false')}
    if(home&&!packagesReady){
     $('.deck').setAttribute('aria-busy','false');
-    $('.showcase-status').textContent='Packages unavailable. Please refresh or contact us for a quote.';
+    $('.showcase-status').textContent=window.stageItems.length?'Tap a film to watch. Package prices temporarily unavailable.':'Packages unavailable. Please refresh or contact us for a quote.';
    }
   }catch(error){
    console.warn('Website data unavailable',error);

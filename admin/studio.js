@@ -3,6 +3,39 @@ const $=s=>document.querySelector(s);
 const api=window.studioClient(vapour.url,vapour.key);
 const storage=api.storage.from('films');
 const form=$('#upload'), access=$('#access'), fields=form.elements;
+// A section is limited to 40 characters in Supabase, so this reserved choice cannot collide with a real section.
+const NEW_SECTION='__vapourwavers_create_a_brand_new_section_option__';
+let availableSections=[];
+function updateSectionMode(focus=false){
+ const isNew=fields.section.value===NEW_SECTION;
+ $('#newSectionField').hidden=!isNew;
+ fields.new_section.disabled=!isNew;
+ fields.new_section.required=isNew;
+ if(isNew&&focus)fields.new_section.focus();
+}
+fields.section.onchange=()=>updateSectionMode(true);
+function selectedSection(){
+ if(fields.section.value!==NEW_SECTION)return fields.section.value.trim();
+ const value=fields.new_section.value.trim();
+ return availableSections.find(section=>section.toLowerCase()===value.toLowerCase())||value;
+}
+function updateSectionChoices(rows,offers){
+ const selected=fields.section.value;
+ const existing=[...new Set(rows.map(r=>r.section).filter(Boolean))];
+ // Keep exact saved spelling; suggestions do not add duplicate case variants.
+ const suggestions=['Wedding','Haldi','Mehandi','Events','Birthday','Baby Shower',...offers.map(p=>p.name)];
+ const seen=new Set(existing.map(section=>section.toLowerCase()));
+ for(const suggestion of suggestions){if(typeof suggestion==='string'&&suggestion.trim()&&!seen.has(suggestion.toLowerCase())){existing.push(suggestion);seen.add(suggestion.toLowerCase())}}
+ if(selected&&selected!==NEW_SECTION&&!existing.includes(selected))existing.push(selected);
+ availableSections=existing.sort((a,b)=>a.localeCompare(b));
+ options(fields.section,[['Select a section…',''],...availableSections.map(section=>[section,section]),['＋ New Section…',NEW_SECTION]]);
+ updateSectionMode();
+}
+function setSection(value){
+ if(value&&!availableSections.includes(value)){availableSections.push(value);fields.section.add(new Option(value,value),fields.section.options[fields.section.options.length-1]);}
+ fields.section.value=value||'';
+ updateSectionMode();
+}
 let editing=null,locked=false,timer;
 function notify(message,error=false){
  const el=$('#notice');
@@ -99,6 +132,28 @@ const sizeText=$('#size'),meter=$('#processing progress');
 const mb=bytes=>(bytes/1000000).toFixed(2)+' MB';
 const target=()=>Number(fields.sizeMB.value)*1000000;
 let pending=null,prepared=null;
+const publicationBox=$('#publicationProgress'),publicationBar=$('#publicationBar');
+let publishTotal=0,publishDone=0;
+function beginPublication(total){
+ publishTotal=total;publishDone=0;
+ publicationBox.hidden=false;publicationBox.classList.remove('error','success');
+ publicationBar.max=total;publicationBar.removeAttribute('value');
+ publicationPhase('Preparing publication','');
+ publicationBox.scrollIntoView({block:'nearest'});
+}
+function publicationPhase(status,detail){
+ publicationBar.removeAttribute('value'); // SDK only confirms a whole file; do not invent byte percentages.
+ $('#publicationStatus').textContent=status;
+ $('#publicationDetail').textContent=publishDone+' of '+publishTotal+' steps confirmed.'+(detail?' '+detail:'');
+}
+function publicationStepDone(){publishDone++;publicationBar.value=publishDone}
+function publicationFinished(ok,status,detail){
+ publicationBox.hidden=false;publicationBox.classList.toggle('error',!ok);publicationBox.classList.toggle('success',ok);
+ publicationBar.max=Math.max(1,publishTotal);publicationBar.value=publishDone;
+ $('#publicationStatus').textContent=status;
+ $('#publicationDetail').textContent=detail;
+}
+
 function updatePublish(){
  const source=fields.movie.files[0];
  $('#upload [type=submit]').disabled=locked||!!(source&&(prepared?.source!==source||prepared.limit!==target()));
@@ -170,7 +225,7 @@ $('#clearVideo').onclick=()=>{fields.movie.value='';if(editing?.youtube&&!fields
 function edit(row){
  form.reset();
  editing=row;fields.package_id.value=row.package_id??'';
- fields.title.value=row.title;fields.section.value=row.section;fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
+ fields.title.value=row.title;setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
  preview($('.previews img'),storage.getPublicUrl(row.cover).data.publicUrl);
  preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
  $('form#upload h2').textContent='Edit reel';
@@ -180,9 +235,10 @@ function edit(row){
 form.onreset=()=>{
  editing=null;
  preview($('.previews img'),null);discardVideo();
- queueMicrotask(updatePublish);
+ queueMicrotask(()=>{updateSectionMode();updatePublish()});
  $('#upload h2').textContent='New reel';
  $('#upload [type=submit]').textContent='Publish reel ↗';
+ publicationBox.hidden=true;
 };
 // A different device may have replaced the media since this form was opened.
 function matching(request,row){
@@ -325,8 +381,7 @@ async function refresh(){
   for(const key of ['headline','intro','cta'])homeForm.elements[key].value=home[key];
   previewHome();
  }
- const sections=new Set(['Wedding','Haldi','Mehandi','Events','Birthday','Baby Shower',...rows.map(r=>r.section)]);
- $('#sections').replaceChildren(...[...sections].map(section=>new Option(section,section)));
+ updateSectionChoices(rows,offers);
  options($('#filter'),[['All sections',''],...[...new Set(rows.map(r=>r.section))].sort().map(s=>[s,s])]);
  options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[p.name,p.id])]);
  options(fields.package_id,[['No package',''],...packages.map(p=>[p.name,p.id])]);
@@ -395,12 +450,13 @@ form.onsubmit=e=>{
  e.preventDefault();
  run(async()=>{
   const prior=editing;
-  const title=fields.title.value.trim(),section=fields.section.value.trim();
+  const title=fields.title.value.trim(),section=selectedSection();
   const source=fields.movie.files[0],image=fields.cover.files[0];
   if(source&&(prepared?.source!==source||prepared.limit!==target()))throw Error('Finish preparing the video or remove it first.');
   const file=source?prepared.file:null;
   const youtube=youtubeID(fields.youtube.value.trim());
-  if(!title||!section)throw Error('Enter a title and section.');
+  if(!title)throw Error('Enter a title.');
+  if(!section||section.length>40)throw Error('Choose a section or enter a new section of up to 40 characters.');
   if(!image&&!prior)throw Error('Choose a thumbnail.');
   if(!file&&!youtube&&!prior?.movie)throw Error('Choose an MP4 or enter a YouTube link.');
   if(file&&youtube)throw Error('Use either an MP4 or a YouTube link.');
@@ -415,23 +471,35 @@ form.onsubmit=e=>{
    return path;
   }
   let row;
-  form.inert=true;
+  beginPublication(1+Number(!!image)+Number(!!file));
+  const editable=[...form.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];
+  editable.forEach(el=>el.disabled=true);
   try{
-   notify('Uploading files… Keep this tab open.');
-   const cover=image?await upload(image,ext):prior.cover;
-   const movie=youtube?null:file?await upload(file,'mp4'):prior.movie;
+   let cover=prior?.cover,movie=youtube?null:prior?.movie;
+   if(image){
+    publicationPhase('Uploading thumbnail…',mb(image.size)+' · Keep this tab open.');
+    cover=await upload(image,ext);publicationStepDone();
+   }
+   if(file){
+    publicationPhase('Uploading video…',mb(file.size)+' · Keep this tab open.');
+    movie=await upload(file,'mp4');publicationStepDone();
+   }
+   publicationPhase(prior?'Saving reel changes…':'Publishing reel…','Waiting for the gallery database.');
    row={title,section,youtube,cover,movie,package_id:fields.package_id.value===''?null:Number(fields.package_id.value)};
    if(!prior)row.sort_order=Math.max(-1,...reels.map(r=>r.sort_order||0))+1;
    const db=api.from('reels');
    const result=await (prior?matching(db.update(row),prior):db.insert(row)).select().single();
    if(result.error)throw result.error;
+   publicationStepDone();
   }catch(error){
+   publicationFinished(false,'Publication not confirmed',publishDone+' of '+publishTotal+' steps confirmed. Check your connection and Gallery before retrying.');
    // Only remove files confirmed to be unreferenced after a failed request.
    const {data}=await api.from('reels').select('cover,movie');
    if(data)await cleanup(added.filter(path=>!data.some(r=>r.cover===path||r.movie===path)));
    throw error;
-  }finally{form.inert=false}
+  }finally{editable.forEach(el=>el.disabled=false);updateSectionMode()}
   form.reset();
+  publicationFinished(true,prior?'Reel updated':'Reel published',publishTotal+' of '+publishTotal+' steps confirmed. Your changes are saved.');
   await refresh();
   if(prior)await cleanupUnused([prior.movie,prior.cover].filter(p=>p!==row.movie&&p!==row.cover));
   notify(prior?'Reel updated in Gallery.':'Published. Your reel is now in Gallery.');

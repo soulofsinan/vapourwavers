@@ -39,17 +39,29 @@ if($('.form select')){
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const cards=all('.deck button');
 let active=0,lastMove=Date.now();
+const cardCount=()=>window.stageItems?.length||0;
 function showReel(index){
- active=(index+cards.length)%cards.length;
+ const count=cardCount();
+ active=count?((index%count)+count)%count:0;
  cards.forEach((card,i)=>{
-  const offset=(i-active+cards.length)%cards.length;
-  card.dataset.slot=offset===0?'front':offset===1?'right':offset===cards.length-1?'left':'hidden';
+  const available=i<count;
+  const offset=available?(i-active+count)%count:-1;
+  card.hidden=!available;
+  card.dataset.slot=offset===0?'front':offset===1?'right':offset===count-1&&available?'left':'hidden';
   card.tabIndex=offset===0?0:-1;
   card.setAttribute('aria-hidden',String(card.dataset.slot==='hidden'));
-  card.setAttribute('aria-expanded',String(i===active));
+  card.setAttribute('aria-expanded',String(available&&i===active));
  });
- $('output').textContent=String(active+1).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0');
- all('.dots button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+ $('output').textContent=count?String(active+1).padStart(2,'0')+' / '+String(count).padStart(2,'0'):'';
+ all('.dots button').forEach((b,i)=>{
+  b.hidden=i>=count;
+  b.setAttribute('aria-pressed',String(i===active&&i<count));
+ });
+ $('.deck').hidden=!count;
+ $('.transport').hidden=!count;
+ $('.dots').hidden=count<2;
+ const [prev,next]=all('.transport button');
+ prev.hidden=next.hidden=count<2;
  lastMove=Date.now();
 }
 if(cards.length){
@@ -63,7 +75,7 @@ if(cards.length){
  });
  showReel(0);
  setInterval(()=>{
-  if(cards.every(card=>card.disabled)||Date.now()-lastMove<6500||reduced.matches||document.hidden||document.body.classList.contains('paused')||dialog.open||
+  if(cardCount()<2||Date.now()-lastMove<6500||reduced.matches||document.hidden||document.body.classList.contains('paused')||dialog.open||
    $('.showcase').matches(':focus-within')||deck.getBoundingClientRect().bottom<80||deck.getBoundingClientRect().top>innerHeight||deck.matches(':active'))return;
   showReel(active+1);
  },500);
@@ -76,7 +88,7 @@ if(cards.length){
   pause.textContent=stopped?'▶':'Ⅱ';
  };
  $('.showcase').onkeydown=e=>{
-  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  if(cardCount()>1&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
    e.preventDefault();
    showReel(active+(e.key==='ArrowRight'?1:-1));
    if(!cards[active].disabled)cards[active].focus({preventScroll:true});
@@ -93,7 +105,7 @@ if(cards.length){
   if(!start||!e.isPrimary)return;
   const dx=e.clientX-start.x,dy=e.clientY-start.y;
   start=null;
-  if(Math.abs(dx)>32 && Math.abs(dx)>Math.abs(dy)){
+  if(cardCount()>1&&Math.abs(dx)>32 && Math.abs(dx)>Math.abs(dy)){
    swiped=true;
    showReel(active+(dx<0?1:-1));
   }

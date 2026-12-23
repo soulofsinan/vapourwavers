@@ -33,15 +33,15 @@ const rows=[
  });
  await context.route('https://www.youtube-nocookie.com/**',r=>r.fulfill({status:200,body:'test'}));
  const wait=()=>page.waitForFunction(()=>document.querySelector('.deck')?.getAttribute('aria-busy')==='false');
- await page.goto(base);await wait();assert.equal(await page.locator('.deck button').count(),9);
+ await page.goto(base);await wait();assert.equal(await page.locator('.deck button:not([hidden])').count(),2);assert.equal(await page.locator('.dots button:not([hidden])').count(),2);
  assert.equal(await page.locator('.intro p').textContent(),homepage[0].intro);
  assert.equal(await page.locator('[data-film="0"] b').textContent(),'Wedding Test');
  assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,001');
  assert.equal(await page.locator('[data-film="0"] img').getAttribute('src'),'https://hcxxcqytnkdvdztnonjw.supabase.co/storage/v1/object/public/films/test.webp');
- assert.match(await page.locator('[data-film="1"] img').getAttribute('src'),/test.webp$/,'Automatic selection should feature latest assigned upload');assert.equal(await page.locator('[data-film="2"] img').getAttribute('src'),null,'Package with no assigned uploads should show no image');
- assert.equal(await page.locator('.showcase output').textContent(),'01 / 09');
- await page.locator('.dots button').nth(8).click();assert.equal(await page.locator('.showcase output').textContent(),'09 / 09');
- await page.getByRole('button',{name:'Next package'}).click();assert.equal(await page.locator('.showcase output').textContent(),'01 / 09');
+ assert.match(await page.locator('[data-film="1"] img').getAttribute('src'),/test.webp$/,'Automatic selection should feature latest assigned upload');assert(await page.locator('[data-film="2"]').isHidden(),'Package with no uploads must not appear');
+ assert.equal(await page.locator('.showcase output').textContent(),'01 / 02');
+ await page.locator('.dots button:not([hidden])').nth(1).click();assert.equal(await page.locator('.showcase output').textContent(),'02 / 02');
+ await page.getByRole('button',{name:'Next package'}).click();assert.equal(await page.locator('.showcase output').textContent(),'01 / 02');
  if(webgl){await page.waitForFunction(()=>document.querySelector('.deck').classList.contains('lit'),{},{timeout:18000});}
  else assert.equal(await page.locator('[data-film="4"]').evaluate(e=>getComputedStyle(e).visibility),'hidden');
 
@@ -63,8 +63,31 @@ const rows=[
  // Refresh preserves the selected package by its stable ID, while position and title can change.
  data={...data,packages:[...packages.slice(1),{...packages[0],name:'Updated Package',position:8}]};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await page.waitForFunction(()=>document.querySelector('[data-film="8"] b').textContent==='Updated Package');
- assert.equal(await page.locator('.showcase output').textContent(),'09 / 09');
+ await page.waitForFunction(()=>document.querySelector('[data-film="1"] b').textContent==='Updated Package');
+ assert.equal(await page.locator('.showcase output').textContent(),'02 / 02');
+ // A removed video immediately disappears from Home; a single remaining video
+ // must still be playable, and no placeholders are shown at zero uploads.
+ data={...data,reels:[rows[0]]};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await page.waitForFunction(()=>document.querySelector('.showcase output').textContent==='01 / 01');
+ assert.equal(await page.locator('.deck button:not([hidden])').count(),1);
+ assert(await page.locator('.transport button').nth(1).isHidden());
+ await page.locator('[data-film="0"]').press('Enter');await page.locator('dialog[open]').waitFor();assert.equal(await page.locator('#film').textContent(),'Zebra Story');await page.getByRole('button',{name:'Close',exact:true}).click();
+ data={...data,reels:[]};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await page.waitForFunction(()=>document.querySelector('.deck').hidden);
+ assert(await page.locator('.transport').isHidden());assert(await page.locator('.dots').isHidden());assert.equal(await page.locator('.deck button:not([hidden])').count(),0);assert.match(await page.locator('.showcase-status').textContent(),/coming soon/i);
+ data={...data,reels:rows};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await page.waitForFunction(()=>document.querySelector('.showcase output').textContent==='01 / 02');assert.equal(await page.locator('.deck button:not([hidden])').count(),2);
+ // Two uploads from one package should both show; unassigned uploads also
+ // appear without inventing a package price. The full package page stays unchanged.
+ const twoSame=[rows[1],{...rows[0],package_id:0}];
+ data={...data,reels:twoSame};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.deck button:not([hidden]) b')].some(b=>b.textContent==='Zebra Story'));
+ assert.equal(await page.locator('.deck button:not([hidden])').count(),2);
+ data={...data,reels:[...twoSame,{...rows[0],id:'film-c',title:'Unassigned film',package_id:null}]};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await page.waitForFunction(()=>document.querySelector('[data-film="2"] b').textContent==='Unassigned film');
+ assert.equal(await page.locator('[data-film="2"] .card-price').textContent(),'');
+ data={...data,reels:rows};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await page.waitForFunction(()=>document.querySelectorAll('.deck button:not([hidden])').length===2);
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();
  assert.equal(await page.locator('.gallery strong').allTextContents().then(x=>x.join('|')),'Zebra Story|Alpha Film');
  await page.locator('#sort').selectOption('latest');assert.equal(await page.locator('.gallery strong').first().textContent(),'Alpha Film');
@@ -75,6 +98,7 @@ const rows=[
  await page.goto(base+'packages.html');await page.locator('.rows a').first().waitFor();assert.equal(await page.locator('.rows a').count(),9);assert.match(await page.locator('.rows a').last().textContent(),/Updated Package.*₹1,001/);
  await page.goto(base+'contact.html?package=0');await page.waitForFunction(()=>document.querySelector('.form select').options.length===10);assert.equal(await page.locator('.form select').inputValue(),'0');assert.match(decodeURIComponent(await page.locator('.chat').last().getAttribute('href')),/Updated Package · ₹1,001/);
  data={...data,reels:[]};await page.goto(base+'gallery.html');await page.waitForFunction(()=>document.querySelector('.gallery').getAttribute('aria-busy')==='false');assert.match(await page.locator('#empty').textContent(),/first films/);assert.equal(await page.locator('.gallery button').count(),0);
+ await page.goto(base);await wait();assert(await page.locator('.deck').isHidden());assert.match(await page.locator('.showcase-status').textContent(),/coming soon/i);
  failed=true;await page.goto(base);await wait();assert.match(await page.locator('.showcase-status').textContent(),/unavailable/);assert.equal(await page.locator('.deck button:enabled').count(),0);
  assert.deepEqual(errors,[]);await browser.close();console.log('public browser scenario passed '+(webgl?'WebGL':'CSS fallback')); 
  }

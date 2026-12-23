@@ -6,10 +6,10 @@ The public portfolio is a static website served by GitHub Pages. The private Stu
 
 - Sign in once on each trusted device with an approved, email-verified editor account. The browser retains and refreshes the session locally; sign out to clear it on that device. Editor access is rechecked before showing the Studio.
 - **Gallery:** upload a video or link to a YouTube video; add a thumbnail, title, section and optional package. Edit and replace media in place, or reorder the gallery in Gallery order. Direct video uploads are prepared locally in the browser with a 50 MB storage cap per file.
-- **Packages:** edit names, rupee prices and display order. Automatic uses the latest reel assigned to a package; select a specific reel to override it. An empty package shows a decorative card instead of sample footage.
+- **Packages:** edit names, rupee prices and display order. Automatic uses the latest reel assigned to a package; select a specific reel to override it. Home showcases up to nine real published videos, prioritizing the populated packages and filling unused slots with other published reels. No placeholders are shown; all nine packages remain on Packages. Gallery contains every published reel.
 - **Homepage:** change the hero headline, introduction and button text.
 
-The public gallery shows published reels only. The nine-package 3D showcase, prices and enquiry options use the same database. Changes appear after refreshing the public page (open pages also check for updates periodically).
+The public gallery shows published reels only. The 3D showcase of populated packages, prices and enquiry options use the same database. Changes appear after refreshing the public page (open pages also check for updates periodically).
 
 ## Development
 
