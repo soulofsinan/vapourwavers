@@ -11,29 +11,30 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape') menu(false)});
 document.addEventListener('click',e=>{if(!e.target.closest('.menu')) menu(false)});
 
 const dialog=$('dialog');
-$('.close').onclick=()=>dialog.close();
-dialog.onclose=()=>$('#media').replaceChildren();
-dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+if(dialog){$('.close').onclick=()=>dialog.close();
+ dialog.onclose=()=>$('#media').replaceChildren();
+ dialog.onclick=e=>{if(e.target===dialog)dialog.close()};}
 if($('.form select')){
  const select=$('.form select');
  const id=new URLSearchParams(location.search).get('package');
+ let choicesLoaded=false;
 
  function draft(){
   const date=$('input[type=date]').value;
   const venue=$('input[type=text]').value.trim();
   const item=select.value?select.selectedOptions[0].textContent:'an event';
-  const message='Hi Vapourwavers! Can I check availability for '+item+(date?' on '+date.split('-').reverse().join('/'):'')+(venue?' at '+venue:'')+'?';
-  all('.chat').forEach(a=>a.search='?text='+encodeURIComponent(message));
+  const message='Can I check availability for '+item+(date?' on '+date.split('-').reverse().join('/'):'')+(venue?' at '+venue:'')+'?';
+  all('.chat').forEach(a=>a.href=chatURL(message));
  }
  $('.form').oninput=draft;
  window.updateChoices=packages=>{
-  const choice=select.options.length>1?select.value:id;
-  select.replaceChildren(new Option('General enquiry',''));
+  const choice=choicesLoaded?select.value:id;choicesLoaded=true;
+  const general=new Option(siteCopy.get('contact_general_label','General enquiry'),'');general.dataset.copy='contact_general_label';select.replaceChildren(general);
   for(const item of packages)select.add(new Option(item.name+' · '+money(item.price),item.id));
   select.value=packages.some(p=>String(p.id)===String(choice))?String(choice):'';
   draft();
  };
- draft();
+ window.addEventListener('sitecopychange',draft);draft();
 }
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -84,7 +85,7 @@ if(cards.length){
  next.onclick=()=>showReel(active+1);
  pause.onclick=()=>{
   const stopped=document.body.classList.toggle('paused');
-  pause.setAttribute('aria-label',stopped?'Resume motion':'Pause motion');
+  siteCopy.attr(pause,'aria-label',stopped?'home_resume':'home_pause',stopped?'Resume motion':'Pause motion');
   pause.textContent=stopped?'▶':'Ⅱ';
  };
  $('.showcase').onkeydown=e=>{

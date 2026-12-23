@@ -23,7 +23,7 @@ function updateSectionChoices(rows,offers){
  const selected=fields.section.value;
  const existing=[...new Set(rows.map(r=>r.section).filter(Boolean))];
  // Keep exact saved spelling; suggestions do not add duplicate case variants.
- const suggestions=['Wedding','Haldi','Mehandi','Events','Birthday','Baby Shower',...offers.map(p=>p.name)];
+ const suggestions=offers.filter(p=>p.active!==false).map(p=>p.name);
  const seen=new Set(existing.map(section=>section.toLowerCase()));
  for(const suggestion of suggestions){if(typeof suggestion==='string'&&suggestion.trim()&&!seen.has(suggestion.toLowerCase())){existing.push(suggestion);seen.add(suggestion.toLowerCase())}}
  if(selected&&selected!==NEW_SECTION&&!existing.includes(selected))existing.push(selected);
@@ -49,7 +49,7 @@ async function run(job){
  const buttons=[...document.querySelectorAll('button:not(:disabled)')];
  buttons.forEach(b=>b.disabled=true);
  try{await job()}catch(e){notify(e.message||'Request failed. Check the connection and try again.',true)}
- finally{locked=false;buttons.forEach(b=>b.disabled=false);updatePublish()}
+ finally{locked=false;buttons.forEach(b=>b.disabled=false);updatePublish();if(copyReady)copyChanged()}
 }
 async function checked(request){
  const {data,error}=await request;
@@ -127,7 +127,76 @@ function preview(el,url){
  el.hidden=!url;
  if(url)el.src=url;else el.removeAttribute('src');
 }
-fields.cover.onchange=()=>preview($('.previews img'),fields.cover.files.length?URL.createObjectURL(fields.cover.files[0]):editing?storage.getPublicUrl(editing.cover).data.publicUrl:null);
+const thumbStatus=$('#thumbnailStatus'),thumbnailMode=fields.thumbnail_mode;
+let thumbJob=null,automaticCover=null,automaticSource=null,lastVideoSource=null;
+function stopAutomaticThumbnail(){
+ thumbJob?.controller.abort();thumbJob=null;automaticCover=null;automaticSource=null;
+ $('#retryThumbnail').hidden=true;
+ if(thumbnailMode.value==='auto')preview($('.previews img'),null);
+}
+function thumbnailMessage(message,error=false){thumbStatus.textContent=message;thumbStatus.classList.toggle('error',error)}
+function mediaReady(video,event,ready,signal){
+ return new Promise((resolve,reject)=>{
+  if(signal.aborted){reject(new DOMException('Cancelled','AbortError'));return}
+  if(video.error){reject(Error('Video cannot be decoded.'));return}
+  if(ready()){resolve();return}
+  let timeout;
+  const cleanup=()=>{clearTimeout(timeout);video.removeEventListener(event,done);video.removeEventListener('error',fail);signal.removeEventListener('abort',abort)};
+  const done=()=>{if(ready()){cleanup();resolve()}};
+  const fail=()=>{cleanup();reject(Error('Video cannot be decoded.'))};
+  const abort=()=>{cleanup();reject(new DOMException('Cancelled','AbortError'))};
+  video.addEventListener(event,done);video.addEventListener('error',fail);signal.addEventListener('abort',abort,{once:true});
+  timeout=setTimeout(()=>{cleanup();reject(Error('Thumbnail capture timed out.'))},12000);
+ });
+}
+async function captureThumbnail(file,signal){
+ const video=document.createElement('video'),url=URL.createObjectURL(file);
+ video.preload='auto';video.muted=true;video.playsInline=true;
+ try{
+  video.src=url;video.load();
+  await mediaReady(video,'loadedmetadata',()=>video.readyState>=1&&video.videoWidth>0,signal);
+  const duration=video.duration;
+  if(Number.isFinite(duration)&&duration>.05){const time=duration*.30;video.currentTime=time;await mediaReady(video,'seeked',()=>!video.seeking&&Math.abs(video.currentTime-time)<.12,signal)}
+  await mediaReady(video,'loadeddata',()=>video.readyState>=2,signal);
+  if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+  const canvas=document.createElement('canvas'),scale=Math.min(1,1080/Math.max(video.videoWidth,video.videoHeight));
+  canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));
+  if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+  if(!blob?.size||blob.type!=='image/jpeg'||blob.size>5000000)throw Error('Could not create a valid JPEG thumbnail.');
+  return blob;
+ }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
+}
+function applyThumbnailMode(){
+ const mode=thumbnailMode.value,custom=mode==='custom';
+ $('#customThumbnailField').hidden=!custom;fields.cover.disabled=!custom;
+ if(mode==='keep'){
+  stopAutomaticThumbnail();preview($('.previews img'),editing?storage.getPublicUrl(editing.cover).data.publicUrl:null);thumbnailMessage('The existing thumbnail will be kept.');
+ }else if(custom){
+  stopAutomaticThumbnail();const file=fields.cover.files[0];preview($('.previews img'),file?URL.createObjectURL(file):null);thumbnailMessage(file?'Custom thumbnail selected · '+mb(file.size):'Choose a JPG, PNG or WebP image, up to 5 MB.');
+ }else if(!prepared?.file){
+  stopAutomaticThumbnail();thumbnailMessage(fields.movie.files[0]?'Automatic thumbnail will be created once the video is ready.':'Choose a local video for an automatic thumbnail. For YouTube, select Custom image.');
+ }else if(automaticCover&&automaticSource===prepared.file){
+  thumbnailMessage('Automatic thumbnail ready · '+mb(automaticCover.size));
+ }else if(thumbJob?.file!==prepared.file){
+  stopAutomaticThumbnail();const job={controller:new AbortController(),file:prepared.file};thumbJob=job;
+  thumbnailMessage('Capturing a frame from your video…');
+  captureThumbnail(job.file,job.controller.signal).then(blob=>{
+   if(thumbJob!==job||thumbnailMode.value!=='auto')return;
+   automaticSource=job.file;automaticCover=blob;preview($('.previews img'),URL.createObjectURL(blob));thumbnailMessage('Automatic thumbnail ready · '+mb(blob.size));
+  }).catch(()=>{if(thumbJob===job){thumbnailMessage('Could not capture a video frame. Select Custom image or try again.',true);$('#retryThumbnail').hidden=false}}).finally(()=>{if(thumbJob===job){thumbJob=null;updatePublish()}});
+ }
+ updatePublish();
+}
+function setThumbnailMode(mode){
+ const keep=thumbnailMode.querySelector('option[value=keep]');keep.hidden=!editing;keep.disabled=!editing;
+ thumbnailMode.value=mode==='keep'&&!editing?'auto':mode;applyThumbnailMode();
+}
+thumbnailMode.onchange=fields.cover.onchange=applyThumbnailMode;
+$('#retryThumbnail').onclick=applyThumbnailMode;
+function chosenThumbnail(){return thumbnailMode.value==='custom'?fields.cover.files[0]:thumbnailMode.value==='auto'&&automaticSource===prepared?.file?automaticCover:null;}
+
 const sizeText=$('#size'),meter=$('#processing progress');
 const mb=bytes=>(bytes/1000000).toFixed(2)+' MB';
 const target=()=>Number(fields.sizeMB.value)*1000000;
@@ -156,20 +225,23 @@ function publicationFinished(ok,status,detail){
 
 function updatePublish(){
  const source=fields.movie.files[0];
- $('#upload [type=submit]').disabled=locked||!!(source&&(prepared?.source!==source||prepared.limit!==target()));
+ const hasThumbnail=thumbnailMode.value==='keep'?!!editing:!!chosenThumbnail();
+ $('#upload [type=submit]').disabled=locked||!hasThumbnail||!!(source&&(prepared?.source!==source||prepared.limit!==target()));
 }
 function discardVideo(){
  pending?.abort();
- pending=null;prepared=null;
+ pending=null;prepared=null;stopAutomaticThumbnail();
  preview($('video'),null);
  $('#processing').hidden=true;
  meter.hidden=$('#cancel').hidden=$('#retry').hidden=true;
  sizeText.classList.remove('error');
 }
 async function prepare(){
+ const source=fields.movie.files[0],limit=target(),changed=source!==lastVideoSource;lastVideoSource=source;
  discardVideo();
- const source=fields.movie.files[0],limit=target();
- updatePublish();
+ if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
+ if(changed&&editing&&!source&&thumbnailMode.value==='auto')thumbnailMode.value='keep';
+ applyThumbnailMode();
  if(!source){
   if(editing?.movie)preview($('video'),storage.getPublicUrl(editing.movie).data.publicUrl);
   return;
@@ -201,6 +273,7 @@ async function prepare(){
   if(!file?.size||file.type!=='video/mp4'||file.size>limit)throw Error('The file could not fit this target. Choose a larger size or use a YouTube link.');
   preview($('video'),URL.createObjectURL(file));
   prepared={source,limit,file};
+  applyThumbnailMode();
   sizeText.textContent=(convert?mb(source.size)+' → '+mb(file.size):mb(file.size)+' · Already within target')+' · Ready to preview';
  }catch(e){
   if(pending!==job)return;
@@ -217,25 +290,25 @@ async function prepare(){
 }
 fields.movie.onchange=fields.sizeMB.onchange=$('#retry').onclick=prepare;
 $('#cancel').onclick=()=>{
- discardVideo();updatePublish();
+ discardVideo();applyThumbnailMode();
  $('#processing').hidden=$('#retry').hidden=false;
  sizeText.textContent='Compression cancelled. Retry or remove this video.';
 };
 $('#clearVideo').onclick=()=>{fields.movie.value='';if(editing?.youtube&&!fields.youtube.value)fields.youtube.value='https://youtu.be/'+editing.youtube;prepare()};
 function edit(row){
  form.reset();
- editing=row;fields.package_id.value=row.package_id??'';
+ editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
  fields.title.value=row.title;setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
- preview($('.previews img'),storage.getPublicUrl(row.cover).data.publicUrl);
+ setThumbnailMode('keep');
  preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
  $('form#upload h2').textContent='Edit reel';
  $('#upload [type=submit]').textContent='Save changes';
  form.scrollIntoView({block:'start'});fields.title.focus({preventScroll:true});
 }
 form.onreset=()=>{
- editing=null;
+ editing=null;lastVideoSource=null;
  preview($('.previews img'),null);discardVideo();
- queueMicrotask(()=>{updateSectionMode();updatePublish()});
+ queueMicrotask(()=>{updateSectionMode();updateUploadPackageChoices();setThumbnailMode(editing?'keep':'auto');updatePublish()});
  $('#upload h2').textContent='New reel';
  $('#upload [type=submit]').textContent='Publish reel ↗';
  publicationBox.hidden=true;
@@ -246,7 +319,9 @@ function matching(request,row){
  q=row.package_id==null?q.is('package_id',null):q.eq('package_id',row.package_id);
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
-let packages=[],reels=[],selectedPackage=null,selectedPackageRow=null;
+let packages=[],reels=[],selectedPackage=null,selectedPackageRow=null,homeLoaded=false;
+const activePackage=p=>p.active!==false;
+const packageLabel=p=>p.name+(activePackage(p)?'':' (Archived)');
 const labelPrice=n=>'₹'+Number(n).toLocaleString('en-IN');
 const packageForm=$('#packageForm'),homeForm=$('#homeForm');
 for(const btn of document.querySelectorAll('nav button')){
@@ -254,6 +329,7 @@ for(const btn of document.querySelectorAll('nav button')){
   for(const view of document.querySelectorAll('.view'))view.hidden=view.id!==btn.dataset.view;
   for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item===btn));
   window.scrollTo(0,0);
+  if(btn.dataset.view==='content')loadCopy();
  };
 }
 function previewHome(){
@@ -275,6 +351,93 @@ homeForm.onsubmit=e=>{
   notify('Homepage saved.');
  });
 };
+const copyForm=$('#copyForm'),copyDefaults=window.vwCopyDefaults||{};
+const copyInputs=new Map(),copySaved=new Map();
+let copyReady=false,copyLoading=false;
+function copyChanges(){
+ return [...copyInputs].filter(([key,input])=>input.value!==copySaved.get(key)).map(([key,input])=>({key,value:input.value}));
+}
+function copyChanged(){
+ const count=copyChanges().length;
+ $('#copyDirty').textContent=count?count+' unsaved '+(count===1?'change':'changes')+'.':'No unsaved changes.';
+ for(const button of copyForm.querySelectorAll('.copy-save'))button.disabled=!count||locked;
+}
+function resetCopyField(key){const input=copyInputs.get(key);if(input){input.value=copyDefaults[key].value;input.removeAttribute('aria-invalid');copyChanged()}}
+let copyOpenBeforeSearch=null;
+function filterCopy(){
+ const term=$('#copySearch').value.trim().toLowerCase(),groups=[...document.querySelectorAll('.copy-group')];
+ if(term&&copyOpenBeforeSearch===null)copyOpenBeforeSearch=new Map(groups.map(group=>[group,group.open]));
+ let count=0;
+ for(const group of groups){
+  let matched=0;
+  for(const row of group.querySelectorAll('.copy-row')){
+   const input=row.querySelector('[data-copy-key]'),key=input.dataset.copyKey,spec=copyDefaults[key];
+   const visible=!term||[spec.group,spec.label,input.value,key].join(' ').toLowerCase().includes(term);
+   row.hidden=!visible;if(visible){matched++;count++}
+  }
+  group.hidden=!matched;
+  if(term&&matched)group.open=true;
+  if(!term&&copyOpenBeforeSearch)group.open=copyOpenBeforeSearch.get(group)??group.open;
+ }
+ if(!term)copyOpenBeforeSearch=null;
+ $('#copySearchStatus').textContent=term?(count?count+' matching fields.':'No matching website text.') : '';
+}
+$('#copySearch').oninput=filterCopy;
+function invalidCopy(key,message){
+ const input=copyInputs.get(key);$('#copySearch').value='';filterCopy();input.closest('details').open=true;
+ input.setAttribute('aria-invalid','true');input.focus();throw Error(message);
+}
+function drawCopy(rows){
+ const overrides=new Map(rows.map(row=>[row.key,row.value]));
+ copyInputs.clear();copySaved.clear();
+ const groups=new Map();
+ for(const [key,spec] of Object.entries(copyDefaults)){
+  if(!groups.has(spec.group))groups.set(spec.group,[]);
+  groups.get(spec.group).push([key,spec]);
+ }
+ const target=$('#copyFields');target.replaceChildren();
+ for(const [group,entries] of groups){
+  const details=document.createElement('details'),summary=document.createElement('summary'),heading=document.createElement('span'),count=document.createElement('small'),body=document.createElement('div');
+  details.className='copy-group';body.className='copy-body';heading.textContent=group;count.textContent=entries.length+' fields';summary.append(heading,count);details.append(summary,body);details.open=target.childElementCount===0;
+  for(const [key,spec] of entries){
+   const row=document.createElement('div'),label=document.createElement('label'),input=document.createElement(spec.multiline?'textarea':'input'),reset=document.createElement('button');
+   row.className='copy-row';label.textContent=spec.label;input.maxLength=Math.min(1000,Number(spec.max)||1000);input.required=true;if(spec.multiline)input.rows=3;if(spec.phone){input.type='tel';input.inputMode='tel';input.autocomplete='tel';}
+   input.dataset.copyKey=key;input.oninput=()=>input.removeAttribute('aria-invalid');input.value=overrides.has(key)?overrides.get(key):spec.value;copyInputs.set(key,input);copySaved.set(key,input.value);
+   reset.type='button';reset.className='copy-reset';reset.textContent='Reset to default';reset.setAttribute('aria-label','Reset '+spec.label+' to default');reset.onclick=()=>resetCopyField(key);
+   label.append(input);row.append(label,reset);body.append(row);
+  }
+  const resetGroup=document.createElement('button');resetGroup.type='button';resetGroup.className='copy-reset-group';resetGroup.textContent='Reset '+group+' to defaults';resetGroup.onclick=()=>{for(const [key] of entries)resetCopyField(key)};body.append(resetGroup);target.append(details);
+ }
+ copyChanged();filterCopy();
+}
+async function loadCopy(){
+ if(copyReady||copyLoading)return;
+ copyLoading=true;$('#copyLoad').hidden=false;$('#copyLoadMessage').textContent='Loading website text…';$('#retryCopy').hidden=true;
+ try{
+  if(!Object.keys(copyDefaults).length)throw Error('Website text settings could not be loaded. Refresh the page and try again.');
+  const rows=await checked(api.from('site_copy').select('key,value'));
+  drawCopy(rows||[]);copyReady=true;$('#copyLoad').hidden=true;copyForm.hidden=false;
+ }catch(error){$('#copyLoadMessage').textContent=error.message||'Website text could not be loaded. Please try again.';$('#retryCopy').hidden=false;}
+ finally{copyLoading=false}
+}
+$('#retryCopy').onclick=loadCopy;
+$('#resetCopy').onclick=()=>{for(const key of copyInputs.keys())resetCopyField(key)};
+copyForm.oninput=copyChanged;
+copyForm.onsubmit=e=>{
+ e.preventDefault();
+ run(async()=>{
+  const changes=copyChanges();if(!changes.length)return;
+  for(const {key,value} of changes){
+   const spec=copyDefaults[key];
+   if(!value.trim())invalidCopy(key,spec.label+' cannot be empty.');
+   if(value.length>Math.min(1000,Number(spec.max)||1000))invalidCopy(key,spec.label+' is too long.');
+   if(spec.phone){const digits=value.replace(/\D/g,'');if(!/^\+[1-9][0-9 ()-]{6,23}$/.test(value)||digits.length<7||digits.length>15)invalidCopy(key,'Enter a valid international phone number, including the + country code.');}
+  }
+  await checked(api.from('site_copy').upsert(changes,{onConflict:'key'}));
+  for(const {key,value} of changes)copySaved.set(key,value);
+  copyChanged();notify('Website text saved.');
+ });
+};
 function latestForPackage(p){
  return reels.filter(r=>r.package_id===p.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
 }
@@ -291,26 +454,52 @@ function updateFeaturedPreview(){
  else block.querySelector('img').removeAttribute('src');
 }
 packageForm.elements.featured.onchange=updateFeaturedPreview;
+function packageFormMode(){
+ const creating=selectedPackage===null;
+ $('#packageFormTitle').textContent=creating?'New package':activePackage(selectedPackageRow)?'Edit package':'Edit archived package';
+ $('#featuredFields').hidden=creating;
+ packageForm.elements.featured.disabled=creating;
+ $('#newPackageHelp').hidden=!creating;
+ $('#savePackage').textContent=creating?'Create package':'Save package';
+ $('#clearPackage').textContent=creating?'Clear form':'New package';
+}
+function clearPackage(focus=false){
+ selectedPackage=null;selectedPackageRow=null;
+ const f=packageForm.elements;
+ f.packageName.value='';f.price.value='';f.description.value='';f.featured.value='';
+ packageFormMode();updateFeaturedPreview();
+ for(const item of document.querySelectorAll('#packageList article,#archivedPackageList article'))item.classList.remove('active');
+ if(focus){packageForm.scrollIntoView({block:'center'});f.packageName.focus({preventScroll:true})}
+}
+$('#newPackage').onclick=$('#clearPackage').onclick=()=>clearPackage(true);
 function choosePackage(p){
- if(!p)return;
+ if(!p){clearPackage();return}
  selectedPackage=p.id;selectedPackageRow=p;
  const f=packageForm.elements;
  f.packageName.value=p.name;
  f.price.value=p.price;
+ f.description.value=p.description||'';
  f.featured.value=p.reel_id||'';
- updateFeaturedPreview();
- for(const item of document.querySelectorAll('#packageList article'))item.classList.toggle('active',item.dataset.id===String(p.id));
+ packageFormMode();updateFeaturedPreview();
+ for(const item of document.querySelectorAll('#packageList article,#archivedPackageList article'))item.classList.toggle('active',item.dataset.id===String(p.id));
 }
 packageForm.onsubmit=e=>{
  e.preventDefault();
  run(async()=>{
   const f=packageForm.elements;
-  const name=f.packageName.value.trim(),price=Number(f.price.value),reel_id=f.featured.value||null;
+  const name=f.packageName.value.trim(),price=Number(f.price.value),description=f.description.value.trim(),reel_id=f.featured.value||null;
   if(!name||name.length>40)throw Error('Enter a package name of 1–40 characters.');
   if(!f.price.value.trim()||!Number.isInteger(price)||price<0||price>999999)throw Error('Enter a whole rupee price between 0 and 999999.');
-  if(!selectedPackageRow)throw Error('Select a package first.');
+  if(description.length>500)throw Error('Description must be 500 characters or fewer.');
+  if(!selectedPackageRow){
+   const result=await checked(api.rpc('create_package',{p_name:name,p_price:price,p_description:description}));
+   const row=Array.isArray(result)?result[0]:result;
+   await refresh();
+   if(row?.id!=null)choosePackage(packages.find(p=>p.id===row.id));else clearPackage();
+   notify('Package created. You can now assign reels to it.');return;
+  }
   const prior=selectedPackageRow;
-  let update=api.from('packages').update({name,price,reel_id}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price);
+  let update=api.from('packages').update({name,price,description,reel_id}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price).eq('description',prior.description||'').eq('active',activePackage(prior));
   update=prior.reel_id?update.eq('reel_id',prior.reel_id):update.is('reel_id',null);
   const result=await update.select().single();
   if(result.error){if(result.error.code==='PGRST116'){await refresh();choosePackage(packages.find(p=>p.id===selectedPackage));throw Error('This package was edited elsewhere. The latest version has loaded; please try again.');}throw result.error;}
@@ -341,9 +530,27 @@ function orderControls(type,rows,row,visible=rows){
  }
  return bar;
 }
+async function togglePackage(p){
+ const active=!activePackage(p);
+ const result=await api.from('packages').update({active}).eq('id',p.id).eq('active',!active).select().single();
+ if(result.error){if(result.error.code==='PGRST116'){await refresh();throw Error('This package changed elsewhere. Please try again.')}throw result.error}
+ if(selectedPackageRow?.id===p.id)selectedPackageRow={...selectedPackageRow,active};
+ await refresh();
+ notify(active?'Package restored.':'Package archived. Its reels are unchanged.');
+}
+$('#packageSearch').oninput=drawPackages;
 function drawPackages(){
- $('#packageList').replaceChildren();
- for(const p of packages){
+ const term=$('#packageSearch').value.trim().toLowerCase();
+ const allActive=packages.filter(activePackage),allArchived=packages.filter(p=>!activePackage(p));
+ const matches=p=>[p.name,p.description||''].join(' ').toLowerCase().includes(term);
+ const visibleActive=allActive.filter(matches),visibleArchived=allArchived.filter(matches);
+ $('#activePackageCount').textContent=String(visibleActive.length)+(term?' / '+allActive.length:'');
+ $('#archivedPackageCount').textContent=String(visibleArchived.length)+(term?' / '+allArchived.length:'');
+ $('#emptyPackages').hidden=!!visibleActive.length;$('#emptyPackages').textContent=term?'No matching active packages.':'No active packages. Create one to get started.';
+ $('#emptyArchive').hidden=!!visibleArchived.length;$('#emptyArchive').textContent=term?'No matching archived packages.':'No archived packages.';
+ $('#packageOrderHelp').textContent=term?'Clear search to change the public package order.':'Move active packages up or down to change their order on the website.';
+ $('#packageList').replaceChildren();$('#archivedPackageList').replaceChildren();
+ for(const p of [...visibleActive,...visibleArchived]){
   const article=document.createElement('article'),info=document.createElement('div');
   article.dataset.id=p.id;
   article.classList.toggle('active',p.id===selectedPackage);
@@ -359,8 +566,13 @@ function drawPackages(){
    packageForm.scrollIntoView({block:'center'});
    packageForm.elements.packageName.focus({preventScroll:true});
   };
-  info.append(tag,title,button);
-  article.append(thumb,info,orderControls('packages',packages,p));$('#packageList').append(article);
+  info.append(tag,title);
+  if(p.description){const description=document.createElement('p');description.className='package-description';description.textContent=p.description;info.append(description);}
+  const toggle=document.createElement('button');toggle.type='button';toggle.textContent=activePackage(p)?'Archive':'Restore';toggle.className=activePackage(p)?'archive-package':'restore-package';toggle.setAttribute('aria-label',toggle.textContent+' '+p.name);toggle.onclick=()=>run(()=>togglePackage(p));
+  const actions=document.createElement('div');actions.className='package-actions';actions.append(button,toggle);info.append(actions);
+  article.append(thumb,info);
+  if(activePackage(p)&&!term)article.append(orderControls('packages',packages,p,allActive));
+  $(activePackage(p)?'#packageList':'#archivedPackageList').append(article);
  }
 }
 function options(select,list){
@@ -368,27 +580,34 @@ function options(select,list){
  select.replaceChildren(...list.map(([title,id])=>new Option(title,id)));
  if(list.some(([,id])=>String(id)===previous))select.value=previous;
 }
+function updateUploadPackageChoices(){
+ const previous=fields.package_id.value;
+ const choices=packages.filter(p=>activePackage(p)||p.id===editing?.package_id);
+ options(fields.package_id,[['No package',''],...choices.map(p=>[packageLabel(p),p.id])]);
+ const unavailable=previous&&!choices.some(p=>String(p.id)===previous);
+ $('#uploadPackageHelp').textContent=unavailable?'The selected package is no longer active. Choose another package or continue without one.':choices.length?'Choose a package you created in Packages, or leave this reel unassigned.':'No active packages yet. Create one in Packages or leave this reel unassigned.';
+}
 async function refresh(){
- const initial=selectedPackage===null;
+ const initial=!homeLoaded;
  const [rows,offers,home]=await Promise.all([
   checked(api.from('reels').select('*').order('sort_order').order('created_at',{ascending:false})),
   checked(api.from('packages').select('*').order('position').order('id')),
   initial?checked(api.from('homepage').select('*').eq('id',1).single()):null
  ]);
- const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
+ const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
  reels=rows;packages=offers;
  if(initial){
   for(const key of ['headline','intro','cta'])homeForm.elements[key].value=home[key];
-  previewHome();
+  previewHome();homeLoaded=true;
  }
  updateSectionChoices(rows,offers);
  options($('#filter'),[['All sections',''],...[...new Set(rows.map(r=>r.section))].sort().map(s=>[s,s])]);
- options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[p.name,p.id])]);
- options(fields.package_id,[['No package',''],...packages.map(p=>[p.name,p.id])]);
+ options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[packageLabel(p),p.id])]);
+ updateUploadPackageChoices();
  options(packageForm.elements.featured,[['Automatic',''],...rows.map(r=>[r.title+' · '+r.section,r.id])]);
- if(initial)choosePackage(packages[0]);
+ if(initial)clearPackage();
  else if(isPackageClean)choosePackage(packages.find(p=>p.id===selectedPackage));
- else updateFeaturedPreview();
+ else {packageFormMode();updateFeaturedPreview();}
  drawPackages();
  drawReels();
 }
@@ -410,7 +629,7 @@ function drawReels(){
   const article=document.createElement('article'),img=new Image(),info=document.createElement('div');
   img.alt='';img.src=storage.getPublicUrl(row.cover).data.publicUrl;
   const name=document.createElement('b'),tag=document.createElement('small');
-  name.textContent=row.title;tag.textContent=[row.section,packages.find(p=>p.id===row.package_id)?.name].filter(Boolean).join(' · ');
+  name.textContent=row.title;tag.textContent=[row.section,packages.find(p=>p.id===row.package_id)?packageLabel(packages.find(p=>p.id===row.package_id)):null].filter(Boolean).join(' · ');
   const update=document.createElement('button'),remove=document.createElement('button');
   update.textContent='Edit';update.onclick=()=>{if(!locked)edit(row)};
   remove.className='remove';remove.textContent='Remove';
@@ -451,13 +670,13 @@ form.onsubmit=e=>{
  run(async()=>{
   const prior=editing;
   const title=fields.title.value.trim(),section=selectedSection();
-  const source=fields.movie.files[0],image=fields.cover.files[0];
+  const source=fields.movie.files[0],image=chosenThumbnail();
   if(source&&(prepared?.source!==source||prepared.limit!==target()))throw Error('Finish preparing the video or remove it first.');
   const file=source?prepared.file:null;
   const youtube=youtubeID(fields.youtube.value.trim());
   if(!title)throw Error('Enter a title.');
   if(!section||section.length>40)throw Error('Choose a section or enter a new section of up to 40 characters.');
-  if(!image&&!prior)throw Error('Choose a thumbnail.');
+  if(!image&&(thumbnailMode.value!=='keep'||!prior))throw Error('Choose or generate a thumbnail before publishing.');
   if(!file&&!youtube&&!prior?.movie)throw Error('Choose an MP4 or enter a YouTube link.');
   if(file&&youtube)throw Error('Use either an MP4 or a YouTube link.');
   if(file&&(!file.size||file.size>50000000||file.type!=='video/mp4'))throw Error('Choose an MP4 up to 50 MB.');
@@ -507,4 +726,4 @@ form.onsubmit=e=>{
 };
 
 // Restore only after all Studio functions and controls are initialized.
-restoreSession();
+setThumbnailMode('auto');restoreSession();

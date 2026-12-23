@@ -1,6 +1,6 @@
 window.vapour={url:'https://hcxxcqytnkdvdztnonjw.supabase.co',key:'sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6'};
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
-const chatURL=text=>'https://wa.me/919746968953?text='+encodeURIComponent('Hi Vapourwavers! '+text);
+const chatURL=text=>'https://wa.me/'+(window.siteCopy?.phoneDigits()||'919746968953')+'?text='+encodeURIComponent('Hi '+(window.siteCopy?.get('brand','Vapourwavers')||'Vapourwavers')+'! '+text);
 window.stageItems=[];
 async function readTable(name,order){
  const {url,key}=window.vapour;

@@ -15,11 +15,11 @@
   }else{
    player.controls=true;player.playsInline=true;
    player.poster=reel.cover;player.src=reel.movie;
-   player.onerror=()=>$('.info small').textContent='Playback unavailable. Try another browser.';
+   player.onerror=()=>siteCopy.bind($('.info small'),'playback_unavailable','Playback unavailable. Try another browser.');
   }
   $('#media').replaceChildren(player);
   $('#film').textContent=reel.title;
-  $('.info small').textContent=pkg?pkg.name+' · '+money(pkg.price):reel.section;
+  siteCopy.clear($('.info small'),pkg?pkg.name+' · '+money(pkg.price):reel.section);
   $('.info a').href=pkg?enquire(pkg):chatURL('I’m interested in a reel like '+reel.title+'.');
   dialog.showModal();
   player.play?.().catch(()=>{});
@@ -33,7 +33,8 @@
    filters.replaceChildren();
    for(const group of groups){
     const button=document.createElement('button');
-    button.type='button';button.textContent=group||'All videos';button.dataset.section=group;
+    button.type='button';button.dataset.section=group;
+    if(group)button.textContent=group;else siteCopy.bind(button,'gallery_all','All videos');
     button.onclick=()=>{section=group;renderGallery()};
     filters.append(button);
    }
@@ -45,15 +46,18 @@
   if(order.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title));
   if(order.value==='latest'||order.value==='oldest')filtered.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(order.value==='latest'?1:-1));
   $('#empty').hidden=!!filtered.length;
-  $('#empty').textContent=reels.length?'No videos match your search.':'Our first films will appear here soon.';
+  siteCopy.bind($('#empty'),reels.length?'gallery_no_results':'gallery_empty',reels.length?'No videos match your search.':'Our first films will appear here soon.');
   gallery.setAttribute('aria-busy','false');gallery.replaceChildren();
   for(const reel of filtered){
    const button=document.createElement('button');button.type='button';
-   const img=new Image();img.loading='lazy';img.src=reel.cover;img.alt='';
+   const img=new Image();img.loading='lazy';img.alt='';
+   button.dataset.previewUnavailable=siteCopy.get('preview_unavailable','Preview unavailable');
    img.onerror=()=>{img.hidden=true;button.classList.add('no-cover')};
+   if(reel.cover)img.src=reel.cover;else img.onerror();
    const title=document.createElement('strong');title.textContent=reel.title;
    const tag=document.createElement('small');tag.textContent='▶︎  '+reel.section;
-   button.append(img,title,tag);button.onclick=()=>watch(reel);
+   button.append(img,title,tag);button.setAttribute('aria-label',siteCopy.get('gallery_watch_label','Watch')+' '+reel.title);
+   button.onclick=()=>{location.href='reels.html?reel='+encodeURIComponent(reel.id)};
    gallery.append(button);
   }
  }
@@ -61,13 +65,19 @@
  function packageList(items){
   if(!packagesReady)return;
   window.updateChoices?.(items);
-  if(booking)$('.booking-status').textContent='';
+  if(booking){if(items.length)siteCopy.clear($('.booking-status'));else siteCopy.bind($('.booking-status'),'contact_no_packages','No listed packages right now. You can still send a general enquiry.')}
   if(!rows)return;
   rows.setAttribute('aria-busy','false');rows.replaceChildren();
+  if(!items.length){
+   const empty=document.createElement('p');empty.className='package-empty';empty.setAttribute('role','status');
+   siteCopy.bind(empty,'packages_empty','No packages are listed right now. Contact us for a custom quote.');rows.append(empty);return;
+  }
   for(const p of items){
-   const a=document.createElement('a'),amount=document.createElement('span');
-   a.href=enquire(p);a.textContent=p.name;amount.textContent=money(p.price)+' ↗';
-   a.append(amount);rows.append(a);
+   const a=document.createElement('a'),details=document.createElement('div'),name=document.createElement('strong'),amount=document.createElement('span');
+   a.href=enquire(p);name.textContent=p.name;name.className='package-name';details.append(name);
+   if(p.description?.trim()){const description=document.createElement('small');description.textContent=p.description;description.className='package-description';details.append(description)}
+   amount.className='package-price';amount.textContent=money(p.price)+' ↗';
+   a.append(details,amount);rows.append(a);
   }
  }
  function fitTitle(){
@@ -133,10 +143,12 @@
   $('.deck').setAttribute('aria-busy',String(!filmsReady));
   const replacement=featured.findIndex(p=>p.stageKey===priorId);
   showReel(replacement>=0?replacement:Math.min(active,Math.max(0,featured.length-1)));
-  $('.showcase-status').textContent=packagesReady
-   ? (filmsReady?(featured.length?'Tap a film to watch.':'New films coming soon.')
-     :'Films are temporarily unavailable.')
-   :'Loading packages…';
+  const status=$('.showcase-status');
+  if(packagesReady)siteCopy.bind(status,filmsReady?(featured.length?'home_films_ready':'home_films_empty'):'films_unavailable');
+  else if(filmsReady)siteCopy.clear(status,featured.length
+    ?siteCopy.get('home_films_ready')+' '+siteCopy.get('home_price_warning','Package prices temporarily unavailable.')
+    :siteCopy.get('packages_unavailable'));
+  else siteCopy.bind(status,'home_loading','Loading films…');
   window.dispatchEvent(new CustomEvent('stageitems',{detail:featured}));
   requestAnimationFrame(fitTitle);
  }
@@ -157,16 +169,16 @@
     home?readTable('homepage','id.asc'):Promise.resolve([])
    ]);
    if(needPackages){
-    if(packResult.status==='fulfilled'&&packResult.value.length===9){
-     list=packResult.value;packagesReady=true;
+    if(packResult.status==='fulfilled'&&Array.isArray(packResult.value)){
+     list=packResult.value.filter(p=>p.active!==false);packagesReady=true;
     }else if(!packagesReady){
-     if(rows){rows.textContent='Prices unavailable. Contact us for a quote.';rows.setAttribute('aria-busy','false')}
-     if(booking)$('.booking-status').textContent='Packages unavailable. You can still send a general enquiry.';
+     if(rows){rows.replaceChildren();const error=document.createElement('p');error.setAttribute('role','status');siteCopy.bind(error,'prices_unavailable','Prices unavailable. Contact us for a quote.');rows.append(error);rows.setAttribute('aria-busy','false')}
+     if(booking)siteCopy.bind($('.booking-status'),'booking_unavailable','Packages unavailable. You can still send a general enquiry.');
     }
    }
    if(needFilms){
     if(reelResult.status==='fulfilled'){reels=reelResult.value;filmsReady=true}
-    else if(!filmsReady&&gallery){$('#empty').textContent='Unable to load videos. Refresh to try again.';gallery.setAttribute('aria-busy','false')}
+    else if(!filmsReady&&gallery){siteCopy.bind($('#empty'),'gallery_unavailable','Unable to load videos. Refresh to try again.');gallery.setAttribute('aria-busy','false')}
    }
    if(copyResult.status==='fulfilled'&&copyResult.value[0])copy=copyResult.value[0];
    const key=JSON.stringify([list,reels,copy,packagesReady,filmsReady]);
@@ -178,13 +190,15 @@
    if(home&&packagesReady&&!filmsReady){$('.deck').setAttribute('aria-busy','false')}
    if(home&&!packagesReady){
     $('.deck').setAttribute('aria-busy','false');
-    $('.showcase-status').textContent=window.stageItems.length?'Tap a film to watch. Package prices temporarily unavailable.':'Packages unavailable. Please refresh or contact us for a quote.';
+    const status=$('.showcase-status');
+    if(window.stageItems.length)siteCopy.clear(status,siteCopy.get('home_films_ready')+' '+siteCopy.get('home_price_warning','Package prices temporarily unavailable.'));else siteCopy.bind(status,'packages_unavailable');
    }
   }catch(error){
    console.warn('Website data unavailable',error);
   }finally{busy=false}
  }
  if(home||gallery||rows||booking){
+  window.addEventListener('sitecopychange',()=>{renderGallery();packageList(list);if(home&&(packagesReady||filmsReady||copy))renderHome(packagesReady?list:[],copy);if(home&&!packagesReady&&!busy){const status=$('.showcase-status');if(!window.stageItems.length)siteCopy.bind(status,'packages_unavailable')}});
   sync();window.addEventListener('focus',sync);
   document.addEventListener('visibilitychange',sync);setInterval(sync,30000);
  }
