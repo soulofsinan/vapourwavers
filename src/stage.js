@@ -99,22 +99,51 @@ function caption(g,item){
  if(!hasPrice&&!packageName)y-=80;
  const lines=titleLines(g,item.name,620);
  lines.forEach((line,j)=>g.fillText(line,48,y-(lines.length-j-1)*67,620));
- // Special package caption is over the actual uploaded artwork, not a substitute film.
+ // Keep the full event name, reserving room for the separate like badge.
+ const hasLikes=Number.isSafeInteger(item.likeCount)&&item.likeCount>=0;
+ const value=hasLikes?String(item.likeCount):'';
+ let likeFont=52,likeWidth=0;
+ if(hasLikes){
+  g.font='700 '+likeFont+'px Outfit, sans-serif';
+  while(g.measureText(value).width>112&&likeFont>12){likeFont--;g.font='700 '+likeFont+'px Outfit, sans-serif';}
+  likeWidth=90+g.measureText(value).width;
+ }
  if(item.specialLabel&&item.specialTime){
-  const x=34,y=36,h=132,max=365;
-  g.font='750 42px Outfit, sans-serif';const first=fitLine(g,item.specialLabel,max-44);
-  const labelWidth=g.measureText(first).width;
-  g.font='550 36px Outfit, sans-serif';const second=fitLine(g,item.specialTime,max-44);
-  const w=Math.min(max,Math.max(labelWidth,g.measureText(second).width)+44);
-  g.fillStyle='#54273bf0';g.strokeStyle='#ffcf93';g.lineWidth=2.5;g.beginPath();g.moveTo(x+22,y);g.lineTo(x+w-22,y);g.quadraticCurveTo(x+w,y,x+w,y+22);g.lineTo(x+w,y+h-22);g.quadraticCurveTo(x+w,y+h,x+w-22,y+h);g.lineTo(x+22,y+h);g.quadraticCurveTo(x,y+h,x,y+h-22);g.lineTo(x,y+22);g.quadraticCurveTo(x,y,x+22,y);g.fill();g.stroke();
-  g.font='750 42px Outfit, sans-serif';g.fillStyle='#ffde9f';g.fillText(first,x+22,y+51);
-  g.font='550 36px Outfit, sans-serif';g.fillStyle='#fff5e6';g.fillText(second,x+22,y+101);
+  const x=34,y=36,pad=22;
+  const max=hasLikes?Math.max(250,660-likeWidth-56):650;
+  const wrapText=(text,width)=>{
+   const words=String(text).trim().split(/\s+/),lines=[];
+   let line='';
+   for(const word of words){
+    const candidate=line?line+' '+word:word;
+    if(g.measureText(candidate).width<=width){line=candidate;continue}
+    if(line){lines.push(line);line=''}
+    for(const char of Array.from(word)){
+     if(line&&g.measureText(line+char).width>width){lines.push(line);line=''}
+     line+=char;
+    }
+   }
+   if(line)lines.push(line);
+   return lines;
+  };
+  g.font='750 42px Outfit, sans-serif';
+  const labels=wrapText(item.specialLabel,max-pad*2);
+  const labelWidth=Math.max(...labels.map(line=>g.measureText(line).width));
+  g.font='550 36px Outfit, sans-serif';
+  const times=wrapText(item.specialTime,max-pad*2);
+  const w=Math.min(max,Math.max(labelWidth,...times.map(line=>g.measureText(line).width))+pad*2);
+  const h=36+labels.length*48+times.length*42, radius=22;
+  g.fillStyle='#54273bf0';g.strokeStyle='#ffcf93';g.lineWidth=2.5;g.beginPath();
+  g.moveTo(x+radius,y);g.lineTo(x+w-radius,y);g.quadraticCurveTo(x+w,y,x+w,y+radius);g.lineTo(x+w,y+h-radius);g.quadraticCurveTo(x+w,y+h,x+w-radius,y+h);g.lineTo(x+radius,y+h);g.quadraticCurveTo(x,y+h,x,y+h-radius);g.lineTo(x,y+radius);g.quadraticCurveTo(x,y,x+radius,y);g.fill();g.stroke();
+  g.font='750 42px Outfit, sans-serif';g.fillStyle='#ffde9f';
+  labels.forEach((line,j)=>g.fillText(line,x+pad,y+48+j*48));
+  g.font='550 36px Outfit, sans-serif';g.fillStyle='#fff5e6';
+  times.forEach((line,j)=>g.fillText(line,x+pad,y+48+labels.length*48+j*42));
  }
  // Server-confirmed count; omit badge on unavailable or unknown count.
- if(Number.isSafeInteger(item.likeCount)&&item.likeCount>=0){
-  const value=String(item.likeCount);
-  g.font='700 52px Outfit, sans-serif';
-  const w=108+g.measureText(value).width,x=680-w,y=36,h=84;
+ if(hasLikes){
+  const w=likeWidth,x=680-w,y=36,h=84;
+  g.font='700 '+likeFont+'px Outfit, sans-serif';
   g.fillStyle='#1c0e25d9';g.beginPath();
   g.moveTo(x+24,y);g.lineTo(x+w-24,y);g.quadraticCurveTo(x+w,y,x+w,y+24);
   g.lineTo(x+w,y+h-24);g.quadraticCurveTo(x+w,y+h,x+w-24,y+h);g.lineTo(x+24,y+h);
@@ -122,7 +151,7 @@ function caption(g,item){
   g.save();g.translate(x+19,y+24);g.scale(1.75,1.75);g.fillStyle='#f3a4e3';g.beginPath();
   g.moveTo(12,21);g.bezierCurveTo(7,17,2,13,2,7);g.bezierCurveTo(2,1,9,-1,12,5);
   g.bezierCurveTo(15,-1,22,1,22,7);g.bezierCurveTo(22,13,17,17,12,21);g.fill();g.restore();
-  g.fillStyle='#fff8fc';g.fillText(value,x+70,y+59);
+  g.fillStyle='#fff8fc';g.fillText(value,x+70,y+42+likeFont*.33);
  }
  g.fillStyle='#fff8e9';g.beginPath();g.arc(622,1009,47,0,2*Math.PI);g.fill();
  g.strokeStyle=g.fillStyle='#1a281d';g.lineWidth=5;g.beginPath();
@@ -142,16 +171,15 @@ async function mount(){
  const sheets=new Map();
  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
  renderer.setClearColor(0,0);
- renderer.shadowMap.enabled=true;
- renderer.shadowMap.type=T.PCFShadowMap;
+ // Cards are a layered composition, not intersecting physical objects.
+ // Keep depth within each card, but composite cards from back to front.
+ renderer.autoClear=false;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.1,40);
  camera.position.z=7.25;
  const rig=new T.Group();scene.add(rig);
  // Low sun skimming the frame from upper left, with cool sky fill.
  const sun=new T.DirectionalLight(0xffbd68,3.9);
- sun.position.set(-5,2.2,2.9);sun.castShadow=true;
- Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:.1,far:14});
- sun.shadow.mapSize.set(512,512);sun.shadow.radius=4;sun.shadow.normalBias=.018;
+ sun.position.set(-5,2.2,2.9);
  const rim=new T.DirectionalLight(0xff982f,6);rim.position.set(-4,2,-3);
  const sky=new T.HemisphereLight(0xfff7eb,0xb4c2ce,1.25);
  const fill=new T.DirectionalLight(0xfff3db,1.15);fill.position.set(3,4,5);
@@ -164,9 +192,8 @@ async function mount(){
  const brass=new T.MeshPhongMaterial({color:0xac7733,specular:0xffedb2,shininess:26});
  const reels=buttons.map(()=>{
   const body=new T.Mesh(frame,brass);
-  body.castShadow=true;body.receiveShadow=true;
   const print=new T.Mesh(face,new T.MeshPhongMaterial({color:0xf8ffff,specular:0x221b0f,shininess:22,emissive:0x545454}));
-  print.position.z=.037;print.receiveShadow=true;
+  print.position.z=.037;
   body.add(print);rig.add(body);
   return body;
  });
@@ -187,7 +214,7 @@ async function mount(){
  const paused=()=>reduce.matches||document.body.classList.contains('paused');
  // Allocate only the visible sheets and one muted decoder. The canvas already
  // contains the cropped poster; the first successful frame replaces it.
- let playing=null;
+ let playing=null,renderOrder=[];
  function paint(i,source){
   const sheet=sheets.get(i);
   if(!sheet)return;
@@ -271,7 +298,7 @@ async function mount(){
    goal=current=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front'));
   }
   reels.forEach((item,i)=>{if(i>=count)item.visible=false});
-  if(count)fit();else{stopMovie();renderer.clear();deck.dataset.renderedCards='0';}
+  if(count)fit();else{stopMovie();renderOrder=[];renderer.clear();deck.dataset.renderedCards='0';}
   wake();
  }
  window.addEventListener('stageitems',updateItems);
@@ -313,7 +340,20 @@ async function mount(){
   const rendered=String(reels.reduce((total,item)=>total+Number(item.visible),0));
   if(deck.dataset.renderedCards!==rendered)deck.dataset.renderedCards=rendered;
   preview(still||Math.abs(goal-current)>.08?-1:((goal%count)+count)%count,now);
-  renderer.render(scene,camera);
+  // Sort by slot distance, including during a transition. A neighboring
+  // frame must never cut through the surface of the foreground film.
+  // Each opaque card has its own depth buffer pass so its bevel, art and
+  // glint stay correctly occluded without cross-card intersection artifacts.
+  renderOrder=reels.filter(item=>item.visible).sort((a,b)=>{
+   const da=Math.abs(wrap(reels.indexOf(a)-current)),db=Math.abs(wrap(reels.indexOf(b)-current));
+   return db-da||reels.indexOf(a)-reels.indexOf(b);
+  });
+  renderer.clear();
+  for(const item of renderOrder)item.visible=false;
+  for(const item of renderOrder){
+   item.visible=true;renderer.clearDepth();renderer.render(scene,camera);item.visible=false;
+  }
+  for(const item of renderOrder)item.visible=true;
   if(!still)raf=requestAnimationFrame(draw);
  }
  function wake(){if(!raf)raf=requestAnimationFrame(draw)}
@@ -349,7 +389,9 @@ async function mount(){
   const rect=canvas.getBoundingClientRect();
   pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
   ray.setFromCamera(pointer,camera);
-  const hit=ray.intersectObjects(reels.filter(item=>item.visible),false)[0];
+  // Match the visual compositing order, not physical mesh depth.
+  let hit;
+  for(let j=renderOrder.length-1;j>=0&&!hit;j--)hit=ray.intersectObject(renderOrder[j],false)[0];
   e.stopImmediatePropagation();
   if(hit)buttons[reels.indexOf(hit.object)].click();
  },true);
@@ -362,6 +404,6 @@ async function mount(){
   window.removeEventListener('stageitems',updateItems);
   cancelAnimationFrame(raf);size.disconnect();watch.disconnect();changes.disconnect();
   glow.dispose();highlights.forEach(s=>s.material.dispose());frame.dispose();face.dispose();brass.dispose();buttons.forEach((b,i)=>unload(i));
-  reels.forEach(r=>r.children[0].material.dispose());sun.shadow.dispose();renderer.dispose();
+  reels.forEach(r=>r.children[0].material.dispose());renderer.dispose();
  });
 }

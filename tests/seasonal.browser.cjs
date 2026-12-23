@@ -21,7 +21,15 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    const original=packages.map(p=>({...p}));
    async function pageFor(url,width=390,height=844){
     const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
-   await context.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000});
+   await context.addInitScript(()=>{
+    let n=0;Math.random=()=>++n/1000000000;
+    const fill=CanvasRenderingContext2D.prototype.fillText;
+    window.specialPaint=[];
+    CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
+     if(this.fillStyle==='#ffde9f')window.specialPaint.push({text:String(text),width:this.measureText(String(text)).width,x,y});
+     return fill.call(this,text,x,y,...rest);
+    };
+   });
     const page=await context.newPage();
     await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
     await context.route('https://hcxxcqytnkdvdztnonjw.supabase.co/**',async route=>{
@@ -55,6 +63,21 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='old').packageName),'');
    assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='old').price),null);
    assert.equal(await home.evaluate(()=>stageItems.filter(i=>i.specialLabel==='Special'||i.specialLabel==='Eid Offer').length),6);
+   if(webgl){
+    // Reproduce the user’s cut-off badge with a like counter in the same corner.
+    const full='Christmas Special Offer';
+    const longer='Christmas Special Offer for families celebrating together this festive season';
+    for(const label of [full,longer]){
+     await home.evaluate(label=>{
+      window.specialPaint=[];
+      const demo=window.stageItems.map((item,i)=>i===0?{...item,specialLabel:label,likeCount:2}:item);
+      window.dispatchEvent(new CustomEvent('stageitems',{detail:demo}));
+     },label);
+     await home.waitForFunction(label=>window.specialPaint.filter(p=>!p.text.includes('…')).map(p=>p.text).join(' ').includes(label), label);
+     assert(await home.evaluate(()=>window.specialPaint.every(p=>p.width<=600&&p.y<480)), 'Special text must fit the badge');
+    }
+    await home.evaluate(()=>window.dispatchEvent(new CustomEvent('stageitems',{detail:window.stageItems})));
+   }
    if(process.env.VW_SCREENSHOTS){
     fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await home.waitForTimeout(300);
     await home.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'season-'+(webgl?'gl':'css')+'-phone.png')});

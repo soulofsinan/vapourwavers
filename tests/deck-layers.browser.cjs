@@ -13,6 +13,17 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
    await ctx.addInitScript(()=>{
     const playing=new Set(),play=HTMLMediaElement.prototype.play,pause=HTMLMediaElement.prototype.pause;
     window.previewMax=0;window.previewNow=0;
+    // In the WebGL path, each frame must clear depth between layered cards
+    // so a neighboring bevel cannot slice into the foreground card.
+    const clear=WebGL2RenderingContext.prototype.clear;
+    window.deckDepthClears=0;window.maxDeckDepthClears=0;
+    WebGL2RenderingContext.prototype.clear=function(mask){
+     if(this.canvas.closest?.('.deck')){
+      if(mask&this.COLOR_BUFFER_BIT){window.maxDeckDepthClears=Math.max(window.maxDeckDepthClears,window.deckDepthClears);window.deckDepthClears=0}
+      else if(mask===this.DEPTH_BUFFER_BIT)window.deckDepthClears++;
+     }
+     return clear.call(this,mask);
+    };
     HTMLMediaElement.prototype.play=function(){const result=play.call(this);result?.then(()=>{if(!this.paused){playing.add(this);window.previewNow=playing.size;window.previewMax=Math.max(window.previewMax,playing.size)}},()=>{});return result};
     HTMLMediaElement.prototype.pause=function(){playing.delete(this);window.previewNow=playing.size;return pause.call(this)};
    });
@@ -34,7 +45,10 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
    assert.equal(await countSlots(),7);
    assert.equal(await page.locator('.deck [data-slot="hidden"]:not([hidden])').count(),2);
    assert.equal(await page.locator('.deck button[tabindex="0"]:not([hidden])').count(),1);
-   if(webgl)await page.waitForFunction(()=>document.querySelector('.deck').dataset.renderedCards==='7');
+   if(webgl){
+    await page.waitForFunction(()=>document.querySelector('.deck').dataset.renderedCards==='7');
+    await page.waitForFunction(()=>window.maxDeckDepthClears>=7||window.deckDepthClears>=7);
+   }
    else assert.equal(await page.locator('.deck canvas').count(),0);
    for(const width of [320,390,1024,1280]){
     await page.setViewportSize({width,height:width===1024?1366:844});
@@ -61,6 +75,11 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
    }
    await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'no-preference'});
    await page.getByRole('button',{name:'Next package'}).tap();const tapped=await front();
+   if(webgl){
+    await page.waitForTimeout(70);
+    if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'deck-gl-transition.png')});
+    assert(await page.evaluate(()=>window.maxDeckDepthClears>=7),'Card compositing must clear depth between the layers');
+   }
    // Tap-induced focus does not stall automatic rotation.
    assert.equal(await page.evaluate(()=>!!document.querySelector('.showcase :focus-visible')),false);
    const start=Date.now();await page.waitForFunction(old=>document.querySelector('.deck [data-slot=front]').dataset.film!==old,tapped,{timeout:6000});
