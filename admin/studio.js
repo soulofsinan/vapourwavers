@@ -73,9 +73,17 @@ $('#activate').onclick=()=>{
   notify('Check your email. Confirm the account, then return to this page to sign in.');
  });
 };
+function setAccountMenu(open,focus=false){
+ $('#accountActions').hidden=!open;
+ $('#accountToggle').setAttribute('aria-expanded',String(open));
+ if(focus)$('#accountToggle').focus();
+}
+$('#accountToggle').onclick=()=>setAccountMenu($('#accountActions').hidden);
+document.addEventListener('click',e=>{if(!e.target.closest('.account-menu'))setAccountMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#accountActions').hidden){e.preventDefault();setAccountMenu(false,true)}});
 function showLogin(message,canRetry=false){
  $('#sessionCheck').hidden=true;
- $('#studio').hidden=true;$('#out').hidden=true;
+ $('#studio').hidden=true;$('#out').hidden=true;setAccountMenu(false);
  $('#login').hidden=false;
  $('#restoreRetry').hidden=!canRetry;
  if(message)notify(message,true);
@@ -924,11 +932,19 @@ async function refresh(){
  drawReels();
  void refreshEngagement();
 }
+function setGalleryFilters(open){
+ $('#galleryFilters').hidden=!open;
+ $('#toggleGalleryFilters').setAttribute('aria-expanded',String(open));
+}
+$('#toggleGalleryFilters').onclick=()=>setGalleryFilters($('#galleryFilters').hidden);
+$('#resetGalleryFilters').onclick=()=>{$('#filter').value='';$('#packageFilter').value='';$('#reelSort').value='manual';drawReels()};
 $('#search').oninput=$('#filter').onchange=$('#packageFilter').onchange=$('#reelSort').onchange=drawReels;
 function drawReels(){
  const term=$('#search').value.toLowerCase().trim();
  const section=$('#filter').value;
  const category=$('#packageFilter').value,sort=$('#reelSort').value;
+ const filters=Number(!!section)+Number(!!category)+Number(sort!=='manual');
+ $('#filterCount').textContent=filters;$('#filterCount').hidden=!filters;
  const rows=reels.filter(r=>(!section||section===r.section)&&(!category||(category==='none'?r.package_id==null:String(r.package_id)===category))&&[r.title,r.section,r.place,r.description,packages.find(p=>p.id===r.package_id)?.name].join(' ').toLowerCase().includes(term));
  if(sort==='title')rows.sort((a,b)=>a.title.localeCompare(b.title));
  if(sort==='newest'||sort==='oldest')rows.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(sort==='newest'?1:-1));
