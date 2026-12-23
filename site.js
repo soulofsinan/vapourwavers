@@ -37,7 +37,7 @@ $('.menu').onclick=()=>menu(!$('nav').classList.contains('open'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape') menu(false)});
 document.addEventListener('click',e=>{if(!e.target.closest('.menu')) menu(false)});
 
-const dialog=$('dialog');
+const dialog=$('dialog:not(.engagement-dialog)');
 if(dialog){$('.close').onclick=()=>dialog.close();
  dialog.onclose=()=>$('#media').replaceChildren();
  dialog.onclick=e=>{if(e.target===dialog)dialog.close()};}

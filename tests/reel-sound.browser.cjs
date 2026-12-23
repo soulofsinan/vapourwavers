@@ -24,7 +24,7 @@ const films=[
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
  try {
-  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']});
+  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--disable-webgl']});
   const base='http://127.0.0.1:'+server.address().port+'/reels.html';
   async function context(options={}){
    const ctx=await browser.newContext(options);
@@ -49,13 +49,11 @@ const films=[
   const video=page.locator('.reel-media video');
   await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
   await page.waitForTimeout(400);
-  assert.equal(await video.evaluate(v=>v.muted),false);
-  assert.equal(await video.evaluate(v=>v.paused),true,'Fresh Chrome unmuted autoplay must be blocked without user gesture');
-  assert(await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
-  const surface=await page.locator('.reel-surface').boundingBox(),button=await page.getByRole('button',{name:'Play',exact:true}).boundingBox();assert(Math.abs(button.x+button.width/2-surface.x-surface.width/2)<3);assert(Math.abs(button.y+button.height/2-surface.y-surface.height/2)<3);
-  await page.getByRole('button',{name:'Play',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
+  assert.equal(await video.evaluate(v=>v.muted),true,'Fresh Chrome should fall back to muted autoplay when audible playback is blocked');
+  assert.equal(await video.evaluate(v=>v.loop),true);
   assert(!await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
+  await page.getByRole('button',{name:'Unmute',exact:true}).click();
   assert.equal(await video.evaluate(v=>v.muted),false);
   await page.getByRole('button',{name:'Next reel',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
@@ -70,6 +68,15 @@ const films=[
   await page.locator('.reel-media iframe').waitFor();
   assert.match(await page.locator('iframe').getAttribute('src'),/autoplay=1&mute=0/);
   await desktop.close();
+  const homeCtx=await context({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
+  const home=await homeCtx.newPage();await home.goto(base.replace('reels.html','index.html'));
+  await home.waitForFunction(()=>document.querySelector('.css-stage-preview')?.currentTime>.1);
+  const preview=home.locator('.css-stage-preview');assert.equal(await preview.count(),1);assert(await preview.evaluate(v=>v.muted&&v.loop&&v.playsInline));
+  await home.getByRole('button',{name:'Next package'}).click();
+  await home.waitForFunction(()=>document.querySelector('[data-film="1"] .css-stage-preview')?.currentTime>.1);
+  assert.equal(await preview.count(),1);
+  await home.emulateMedia({reducedMotion:'reduce'});await home.waitForFunction(()=>!document.querySelector('.css-stage-preview'));
+  await homeCtx.close();
   const phone=await context({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const touch=await open(phone);
   await touch.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
@@ -88,6 +95,6 @@ const films=[
   const fresh=await open(phone,'yt');
   assert.match(await fresh.locator('iframe').getAttribute('src'),/autoplay=0&mute=0/);
   await phone.close();
-  console.log('Reel sound: real audio track; Chrome autoplay blocked, gesture and next audible, explicit mute retained, fresh view audible, reduced-motion and YouTube parameters pass.');
+  console.log('Reel sound: real audio track; Chrome muted autoplay fallback, unmute and next audible, explicit mute retained, fresh view audible, reduced-motion and YouTube parameters pass.');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

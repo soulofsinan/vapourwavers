@@ -21,15 +21,17 @@ const mock=String.raw`
  const reel2={id:'4ee00000-0000-4000-8000-000000000002',title:'Blue reel',section:'Birthday',movie:null,youtube:'9bZkp7q19f0',cover:'6ee00000-0000-4000-8000-000000000002.jpg',package_id:1,amount:null,place:null,description:'',sort_order:1,created_at:'2026-12-23T08:00:00Z'};
  const empty=location.search.includes('empty=1');
  const db={reels:empty?[]:[reel1,reel2],packages:empty?[]:Array.from({length:9},(_,id)=>({id,name:'Package '+(id+1),price:900+id,position:id,reel_id:id===0?reel1.id:null,active:true,description:''})),site_copy:empty?[]:[{key:'footer_tagline',value:'Stored footer tagline'}],homepage:[{id:1,headline:'Your\nMoments,\nOur\nCreativity!',intro:'Make great films.',cta:'Explore gallery'}]};
+ db.reel_comments=empty?[]:[{id:'c1',reel_id:reel1.id,name:'Guest <b>name</b>',body:'<img src=x onerror=alert(1)> Nice work',created_at:'2026-12-23T10:00:00Z',status:'approved'},{id:'c2',reel_id:reel2.id,name:'Other',body:'Other reel comment',created_at:'2026-12-23T11:00:00Z',status:'approved'}];
+ const likes=empty?{}:{[reel1.id]:12,[reel2.id]:4};
  const media=empty?{}:{[reel1.movie]:30000000,[reel1.cover]:300000,[reel2.cover]:250000};
- const log=[];window.__mock={db,log,media};
+ const log=[];window.__mock={db,log,media,likes};
  const clone=x=>JSON.parse(JSON.stringify(x));
  const ok=data=>({data:clone(data),error:null});
  class Q{
   constructor(table){this.table=table;this.filters=[];this.orders=[];this.action='select';this.one=false;}
   select(){return this} eq(k,v){this.filters.push(r=>r[k]===v);return this} is(k,v){return this.eq(k,v)}
   order(k,opt={}){this.orders.push({k,ascending:opt.ascending!==false});return this}
-  single(){this.one=true;return this}
+  range(start,end){this.start=start;this.end=end;return this} single(){this.one=true;return this}
   update(v){this.action='update';this.value=clone(v);return this} upsert(v){this.action='upsert';this.value=clone(v);return this} insert(v){this.action='insert';this.value=clone(v);return this} delete(){this.action='delete';return this}
   then(resolve,reject){try{return Promise.resolve(this.go()).then(resolve,reject)}catch(e){return Promise.reject(e).then(resolve,reject)}}
   go(){let rows=db[this.table].filter(r=>this.filters.every(f=>f(r)));
@@ -38,6 +40,7 @@ const mock=String.raw`
    if(this.action==='upsert'){for(const entry of this.value){const existing=db[this.table].find(r=>r.key===entry.key);if(existing)Object.assign(existing,entry);else db[this.table].push(entry);}rows=this.value;log.push(['upsert',this.table,clone(this.value)])}
    if(this.action==='delete'){db[this.table]=db[this.table].filter(r=>!rows.includes(r));if(this.table==='reels')for(const r of rows)for(const p of db.packages)if(p.reel_id===r.id)p.reel_id=null;if(this.table==='packages')for(const p of rows)for(const r of db.reels)if(r.package_id===p.id)r.package_id=null;log.push(['delete',this.table,clone(rows)])}
    rows.sort((a,b)=>{for(const {k,ascending} of this.orders){const cmp=a[k]<b[k]?-1:a[k]>b[k]?1:0;if(cmp)return ascending?cmp:-cmp}return 0});
+   if(this.start!=null)rows=rows.slice(this.start,this.end+1);
    if(this.one&&rows.length!==1)return {data:null,error:{code:'PGRST116',message:'No matching row'}};
    return ok(this.one?rows[0]:rows);
   }
@@ -49,7 +52,7 @@ const mock=String.raw`
    signOut:async()=>{localStorage.removeItem('synthetic-auth');return ok({})},
    signUp:async()=>ok({}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
   },
-  rpc:async(fn,args)=>{if(fn==='is_editor')return ok(localStorage.getItem('synthetic-auth')==='1'&&localStorage.getItem('synthetic-revoked')!=='1');if(fn==='media_storage_usage'){if(window.__mock.failStorageOnce){window.__mock.failStorageOnce=false;return {data:null,error:{message:'Synthetic storage unavailable'}}}return ok({bytes_used:Object.values(media).reduce((a,b)=>a+b,0),object_count:Object.keys(media).length,unknown_count:0})}if(fn==='create_package'){const id=Math.max(-1,...db.packages.map(p=>p.id))+1;const row={id,name:args.p_name,price:args.p_price,description:args.p_description,active:true,reel_id:null,position:Math.max(-1,...db.packages.map(p=>p.position))+1};db.packages.push(row);log.push(['rpc',fn,clone(args)]);return ok(id===0?row:[row]);}const kind=fn.slice(6);if(!['packages','reels'].includes(kind))throw Error(fn);const key=kind==='packages'?'position':'sort_order';if(args.ids.length!==db[kind].length)throw Error('Incomplete order');args.ids.forEach((id,i)=>db[kind].find(r=>r.id===id)[key]=i);log.push(['rpc',fn,clone(args.ids)]);return ok(null)},
+  rpc:async(fn,args)=>{if(fn==='gallery_engagement')return ok(args.p_reel_ids.filter(id=>db.reels.some(r=>r.id===id)).map(id=>({reel_id:id,like_count:likes[id]||0,comment_count:db.reel_comments.filter(c=>c.reel_id===id).length})));if(fn==='reset_reel_likes'){likes[args.p_reel_id]=0;log.push(['rpc',fn,args.p_reel_id]);return ok({like_count:0})}if(fn==='is_editor')return ok(localStorage.getItem('synthetic-auth')==='1'&&localStorage.getItem('synthetic-revoked')!=='1');if(fn==='media_storage_usage'){if(window.__mock.failStorageOnce){window.__mock.failStorageOnce=false;return {data:null,error:{message:'Synthetic storage unavailable'}}}return ok({bytes_used:Object.values(media).reduce((a,b)=>a+b,0),object_count:Object.keys(media).length,unknown_count:0})}if(fn==='create_package'){const id=Math.max(-1,...db.packages.map(p=>p.id))+1;const row={id,name:args.p_name,price:args.p_price,description:args.p_description,active:true,reel_id:null,position:Math.max(-1,...db.packages.map(p=>p.position))+1};db.packages.push(row);log.push(['rpc',fn,clone(args)]);return ok(id===0?row:[row]);}const kind=fn.slice(6);if(!['packages','reels'].includes(kind))throw Error(fn);const key=kind==='packages'?'position':'sort_order';if(args.ids.length!==db[kind].length)throw Error('Incomplete order');args.ids.forEach((id,i)=>db[kind].find(r=>r.id===id)[key]=i);log.push(['rpc',fn,clone(args.ids)]);return ok(null)},
   from:table=>new Q(table),storage:{from:()=>({getPublicUrl:name=>({data:{publicUrl:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23cccccc%22/%3E%3C/svg%3E'}}),upload:async(name,blob)=>{await new Promise(r=>setTimeout(r,180));if(window.__mock.failUploadOnce){window.__mock.failUploadOnce=false;return {data:null,error:{message:'Synthetic upload connection lost'}}}media[name]=blob.size;log.push(['upload',name,blob.type,blob.size]);return ok({path:name})},remove:async(names)=>{names.forEach(name=>delete media[name]);log.push(['remove',clone(names)]);return ok(names)}})}
  });
 })();`;
@@ -62,6 +65,19 @@ const mock=String.raw`
   await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   assert.equal(await page.locator('#library article').count(),2);
+  const red=page.locator('#library article').filter({hasText:'Red reel'});
+  await page.waitForFunction(()=>document.querySelector('.reel-engagement-count')?.textContent.includes('12 likes'));
+  await red.getByRole('button',{name:'Manage engagement for Red reel',exact:true}).click();
+  await page.locator('#engagementDialog').waitFor({state:'visible'});await page.waitForFunction(()=>document.querySelector('#managedLikes').textContent==='12');
+  assert.equal(await page.locator('#managedComments').innerText(),'1');assert.equal(await page.locator('.managed-comment b').innerText(),'Guest <b>name</b>');
+  assert.equal(await page.locator('.managed-comment p').innerText(),'<img src=x onerror=alert(1)> Nice work');assert.equal(await page.locator('.managed-comment img').count(),0);if(process.env.VW_SCREENSHOTS){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'engagement-390.png')});}
+  // Cancel both destructive actions, then explicitly confirm scope.
+  page.once('dialog',d=>d.dismiss());await page.locator('#resetLikes').click();assert.equal(await page.locator('#managedLikes').innerText(),'12');
+  page.once('dialog',d=>{assert.match(d.message(),/other reels will not change/);return d.accept()});await page.locator('#resetLikes').click();await page.waitForFunction(()=>document.querySelector('#managedLikes').textContent==='0');assert(await page.locator('#resetLikes').isDisabled());assert.equal(await page.locator('#managedComments').innerText(),'1');
+  page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Remove comment by Guest <b>name</b>'}).click();assert.equal(await page.locator('.managed-comment').count(),1);
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Remove comment by Guest <b>name</b>'}).click();await page.waitForFunction(()=>document.querySelector('#managedComments').textContent==='0');
+  assert.equal((await page.evaluate(()=>window.__mock.db.reel_comments)).length,1);assert.equal(await page.evaluate(()=>Object.values(window.__mock.likes).reduce((a,b)=>a+b,0)),4);
+  await page.locator('#closeEngagement').click();assert(await page.locator('#engagementDialog').isHidden());assert.match(await red.locator('.reel-engagement-count').innerText(),/0 likes · 0 comments/);
   assert(await page.locator('#upload').isHidden());assert(await page.locator('#storageUsage').isHidden());
   assert.deepEqual(await page.locator('nav button').evaluateAll(bs=>bs.map(b=>b.dataset.view)),['new','reels','packages','home','content']);
   await page.locator('[data-view=new]').click();assert(await page.locator('#upload').isVisible());assert(await page.locator('#library').isHidden());
@@ -179,6 +195,6 @@ const mock=String.raw`
   await page.locator('.source-options label').filter({hasText:'Upload video'}).click();assert(await page.locator('#upload [name=movie]').isVisible());assert.equal(await page.locator('#upload [name=movie]').evaluate(e=>e.checkValidity()),false);
   await page.locator('#upload [name=movie]').setInputFiles({name:'converted.mp4',mimeType:'video/mp4',buffer:videoFixture});await page.waitForFunction(()=>document.querySelector('#thumbnailStatus').textContent.includes('Automatic thumbnail ready'));
   await page.getByRole('button',{name:'Save changes'}).click();await page.waitForFunction(()=>document.querySelector('#publicationStatus').textContent==='Reel updated');const converted=(await getDB()).reels.find(r=>r.id===linked.id);assert(converted.movie);assert.equal(converted.youtube,null);
-  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, existing and new section selection/validation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore/delete from 0 and 10 packages with reel retention, homepage and all manifest website copy, search/validation/reset, required new reel details, editable amounts/places/descriptions, legacy compatibility, live media storage usage, refresh and errors, and overflow checks.');
+  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, existing and new section selection/validation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore/delete from 0 and 10 packages with reel retention, homepage and all manifest website copy, search/validation/reset, required new reel details, editable amounts/places/descriptions, legacy compatibility, live media storage usage, engagement counts, comment removal and like reset, refresh and errors, and overflow checks.');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

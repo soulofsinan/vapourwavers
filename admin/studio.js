@@ -48,8 +48,11 @@ async function run(job){
  locked=true;
  const buttons=[...document.querySelectorAll('button:not(:disabled)')];
  buttons.forEach(b=>b.disabled=true);
- try{await job()}catch(e){notify(e.message||'Request failed. Check the connection and try again.',true)}
- finally{locked=false;buttons.forEach(b=>b.disabled=false);updatePublish();if(copyReady)copyChanged()}
+ try{await job()}catch(e){
+  const message=e.message||'Request failed. Check the connection and try again.';
+  if(engagementDialog.open)$('#commentStatus').textContent=message;else notify(message,true);
+ }
+ finally{locked=false;buttons.forEach(b=>b.disabled=false);updatePublish();if(copyReady)copyChanged();if(engagementDialog.open)syncEngagementButtons()}
 }
 async function checked(request){
  const {data,error}=await request;
@@ -391,6 +394,7 @@ function showView(id){
  window.scrollTo(0,0);
  if(id==='content')loadCopy();
  if(id==='new')void refreshStorage();
+ if(id==='reels')void refreshEngagement();
 }
 for(const btn of document.querySelectorAll('nav button'))btn.onclick=()=>showView(btn.dataset.view);
 $('#viewGallery').onclick=()=>showView('reels');
@@ -697,6 +701,7 @@ async function refresh(){
  else {packageFormMode();updateFeaturedPreview();}
  drawPackages();
  drawReels();
+ void refreshEngagement();
 }
 $('#search').oninput=$('#filter').onchange=$('#packageFilter').onchange=$('#reelSort').onchange=drawReels;
 function drawReels(){
@@ -720,6 +725,8 @@ function drawReels(){
   const details=document.createElement('div');details.className='reel-meta';
   const place=document.createElement('span');place.textContent=row.place||'Place not set';details.append(place);
   const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=row.amount==null?'Amount not set':labelPrice(row.amount);details.append(amount);
+  const badge=document.createElement('div');badge.className='reel-engagement-count';badge.dataset.engagementId=row.id;badge.textContent=formatEngagement(engagementCounts.get(row.id));
+  const manage=document.createElement('button');manage.type='button';manage.textContent='Engagement';manage.setAttribute('aria-label','Manage engagement for '+row.title);manage.onclick=()=>{if(!locked)openEngagement(row)};
   const update=document.createElement('button'),remove=document.createElement('button');
   update.textContent='Edit';update.onclick=()=>{if(!locked)edit(row)};
   remove.className='remove';remove.textContent='Remove';
@@ -730,9 +737,112 @@ function drawReels(){
    await refresh();
    await cleanupUnused([row.movie,row.cover]);notify('Reel removed.');
   });
-  info.append(tag,name,details,update,remove);article.append(img,info);if(canOrder)article.append(orderControls('reels',reels,row));$('#library').append(article);
+  info.append(tag,name,details,badge,update,manage,remove);article.append(img,info);if(canOrder)article.append(orderControls('reels',reels,row));$('#library').append(article);
  }
 }
+// Engagement data is aggregate-only; never fetch private visitor tokens.
+const engagementCounts=new Map();
+let engagementRequest=0,selectedEngagement=null,commentRequest=0,commentOffset=0,managedPrev=false,managedNext=false;
+const PAGE_SIZE=50;
+const engagementDialog=$('#engagementDialog'),commentList=$('#commentList');
+const formatEngagement=data=>data?data.like_count.toLocaleString()+' likes · '+data.comment_count.toLocaleString()+' comments':'Likes and comments unavailable';
+function parseCounts(row){
+ if(!row||row.like_count==null||row.comment_count==null)return null;
+ const like_count=Number(row.like_count),comment_count=Number(row.comment_count);
+ return Number.isSafeInteger(like_count)&&like_count>=0&&Number.isSafeInteger(comment_count)&&comment_count>=0?{like_count,comment_count}:null;
+}
+function updateEngagementBadges(){
+ for(const badge of document.querySelectorAll('[data-engagement-id]'))badge.textContent=formatEngagement(engagementCounts.get(badge.dataset.engagementId));
+}
+async function refreshEngagement(){
+ const request=++engagementRequest,button=$('#refreshEngagement');button.disabled=true;
+ const ids=reels.map(r=>r.id),fresh=new Map();
+ try{
+  for(let i=0;i<ids.length;i+=100){
+   const data=await checked(api.rpc('gallery_engagement',{p_reel_ids:ids.slice(i,i+100)}));
+   if(!Array.isArray(data))throw Error('Engagement counts unavailable');
+   for(const row of data){const counts=parseCounts(row);if(counts&&ids.includes(row.reel_id))fresh.set(row.reel_id,counts)}
+  }
+  if(request!==engagementRequest)return;
+  engagementCounts.clear();for(const [id,counts] of fresh)engagementCounts.set(id,counts);
+ }catch(error){
+  if(request!==engagementRequest)return;
+  engagementCounts.clear();
+ }finally{if(request===engagementRequest){button.disabled=false;updateEngagementBadges()}}
+}
+$('#refreshEngagement').onclick=refreshEngagement;
+async function openEngagement(row){
+ selectedEngagement=row;$('#engagementTitle').textContent='Engagement';$('#engagementSubtitle').textContent=row.title;
+ commentOffset=0;
+ if(!engagementDialog.open)engagementDialog.showModal();
+ await loadComments();
+}
+function updateManagedCounts(row,counts){
+ if(counts)engagementCounts.set(row.id,counts);else engagementCounts.delete(row.id);
+ updateEngagementBadges();
+ $('#managedLikes').textContent=counts?counts.like_count.toLocaleString():'—';
+ $('#managedComments').textContent=counts?counts.comment_count.toLocaleString():'—';
+ $('#resetLikes').disabled=!counts||counts.like_count===0||locked;
+}
+function syncEngagementButtons(){
+ const counts=selectedEngagement&&engagementCounts.get(selectedEngagement.id);
+ $('#resetLikes').disabled=locked||!counts||counts.like_count===0;
+ $('#prevComments').disabled=locked||!managedPrev;$('#nextComments').disabled=locked||!managedNext;
+}
+async function loadComments(){
+ const row=selectedEngagement;if(!row)return;
+ const request=++commentRequest;
+ $('#commentStatus').textContent='Loading comments…';
+ commentList.replaceChildren();
+ $('#managedLikes').textContent=$('#managedComments').textContent='—';
+ managedPrev=managedNext=false;$('#resetLikes').disabled=$('#prevComments').disabled=$('#nextComments').disabled=true;
+ $('#commentPage').textContent='';$('#refreshComments').disabled=true;
+ try{
+  const [countsResult,comments]=await Promise.all([
+   checked(api.rpc('gallery_engagement',{p_reel_ids:[row.id]})),
+   checked(api.from('reel_comments').select('id,reel_id,name,body,created_at,status').eq('reel_id',row.id).order('created_at',{ascending:false}).order('id',{ascending:false}).range(commentOffset,commentOffset+PAGE_SIZE-1))
+  ]);
+  if(request!==commentRequest||selectedEngagement?.id!==row.id)return;
+  const counts=parseCounts(countsResult?.find(r=>r.reel_id===row.id));
+  if(!counts||!Array.isArray(comments))throw Error('Engagement unavailable');
+  if(commentOffset>0&&!comments.length){commentOffset=Math.max(0,commentOffset-PAGE_SIZE);return loadComments()}
+  updateManagedCounts(row,counts);
+  $('#commentStatus').textContent=comments.length?'Comments are public immediately. Remove unwanted comments below.':'No comments yet.';
+  for(const c of comments){
+   const item=document.createElement('article');item.className='managed-comment';
+   const body=document.createElement('div'),author=document.createElement('b'),date=document.createElement('small'),text=document.createElement('p');
+   author.textContent=c.name||'Anonymous';date.textContent=new Date(c.created_at).toLocaleString();text.textContent=c.body;
+   body.append(author,date,text);
+   const remove=document.createElement('button');remove.type='button';remove.className='engagement-delete';remove.textContent='Remove';remove.setAttribute('aria-label','Remove comment by '+author.textContent);
+   remove.onclick=()=>run(async()=>{
+    if(!confirm('Remove this public comment by '+author.textContent+'? This cannot be undone.'))return;
+    await checked(api.from('reel_comments').delete().eq('id',c.id).eq('reel_id',row.id).select('id').single());
+    await loadComments();$('#commentStatus').textContent='Comment removed.';
+   });
+   item.append(body,remove);commentList.append(item);
+  }
+  $('#commentPage').textContent=counts.comment_count?Math.min(commentOffset+1,counts.comment_count)+'–'+Math.min(commentOffset+comments.length,counts.comment_count)+' of '+counts.comment_count:'0 comments';
+  managedPrev=commentOffset>0;managedNext=commentOffset+comments.length<counts.comment_count;syncEngagementButtons();
+ }catch(error){
+  if(request!==commentRequest)return;
+  $('#commentStatus').textContent='Could not load engagement. Tap Refresh to try again.';
+  updateManagedCounts(row,null);
+ }finally{if(request===commentRequest)$('#refreshComments').disabled=false}
+}
+$('#closeEngagement').onclick=()=>engagementDialog.close();
+engagementDialog.addEventListener('close',()=>{selectedEngagement=null;commentRequest++;commentList.replaceChildren()});
+$('#refreshComments').onclick=loadComments;
+$('#prevComments').onclick=()=>{commentOffset=Math.max(0,commentOffset-PAGE_SIZE);void loadComments()};
+$('#nextComments').onclick=()=>{commentOffset+=PAGE_SIZE;void loadComments()};
+$('#resetLikes').onclick=()=>run(async()=>{
+ const row=selectedEngagement;if(!row)return;
+ if(!confirm('Reset all likes on “'+row.title+'” to zero? Comments and other reels will not change. This cannot be undone.'))return;
+ await checked(api.rpc('reset_reel_likes',{p_reel_id:row.id}));
+ await loadComments();$('#commentStatus').textContent='Likes reset for this reel.';
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#studio').hidden&&!$('#reels').hidden)void refreshEngagement()});
+setInterval(()=>{if(!document.hidden&&!$('#studio').hidden&&!$('#reels').hidden&&!engagementDialog.open&&!locked)void refreshEngagement()},30000);
+
 async function cleanup(paths){
  const files=paths.filter(Boolean);
  if(files.length){

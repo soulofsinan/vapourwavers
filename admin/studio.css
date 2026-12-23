@@ -205,3 +205,24 @@ nav button{min-width:0;white-space:nowrap}
 #viewGallery{display:block;width:100%;border-top:1px solid var(--line);margin-top:3px}
 #reels .list{max-width:900px;margin-inline:auto}
 @media(min-width:700px){#reels .studio-filters{grid-template-columns:2fr 1fr 1fr 1fr;align-items:end}#reels .studio-filters .wide{grid-column:auto}}
+
+/* Reel engagement management. Private tokens are never shown. */
+.engagement-refresh{font-size:13px;margin:-8px 0 12px}
+.reel-engagement-count{font-size:13px;margin-top:7px;color:var(--secondary);font-weight:600}
+.engagement-dialog{width:min(94vw,640px);max-height:90dvh;padding:22px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:24px;overscroll-behavior:contain;box-shadow:0 15px 60px #0005}
+.engagement-dialog::backdrop{background:#11121ab3;backdrop-filter:blur(5px)}
+.engagement-header,.engagement-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.engagement-header h2,.engagement-header p{margin:0 0 5px;overflow-wrap:anywhere}
+.engagement-header button{width:44px;border-radius:50%;background:var(--bg);font-size:26px;flex:none}
+.engagement-summary{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center;padding:15px;background:var(--bg);border-radius:16px}
+.engagement-summary small,.engagement-summary strong{display:block}
+.engagement-summary strong{font-size:28px;letter-spacing:-.05em;margin-top:5px}
+.engagement-delete{color:var(--red);font-size:14px}
+.engagement-tools h3{font-size:17px;margin:18px 0 6px}
+.managed-comment{align-items:flex-start;gap:10px;padding:13px 0}
+.managed-comment b{margin:0 0 4px;font-size:15px}
+.managed-comment small{font-size:11px;line-height:1.4;display:block}
+.managed-comment p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);margin:7px 0 0}
+.managed-comment button{flex:none;min-height:44px}
+.engagement-page{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;font-size:12px;color:var(--secondary)}
+@media(max-width:520px){.engagement-dialog{width:100%;max-width:none;max-height:88dvh;margin:auto 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}.engagement-summary{grid-template-columns:1fr 1fr}.engagement-summary button{grid-column:1/-1;border-top:1px solid var(--line)}.engagement-header h2{font-size:21px}}

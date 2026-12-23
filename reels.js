@@ -37,12 +37,15 @@
   media.replaceChildren();player=null;mediaKey='';
   play.hidden=mute.hidden=progress.hidden=true;
  }
- function requestPlay(video){
-  // Audible autoplay may be blocked on a fresh page. Keep the chosen volume;
-  // the existing Play button and video tap can start it with a user gesture.
+ function requestPlay(video,allowFallback=false){
+  // Audible autoplay is attempted first. Browsers may require muted autoplay;
+  // in that case keep the explicit sound preference separate from this fallback.
   video.play().catch(error=>{
-   if(player!==video)return;
-   if(error.name==='NotAllowedError'&&video.paused)surface.classList.add('reel-needs-play');
+   if(player!==video||!video.paused)return;
+   if(error.name==='NotAllowedError'&&allowFallback&&!video.muted&&!document.hidden&&!reduced.matches){
+    video.muted=true;updateControls();requestPlay(video,false);return;
+   }
+   if(error.name==='NotAllowedError')surface.classList.add('reel-needs-play');
    updateControls();
   });
  }
@@ -79,8 +82,8 @@
    media.append(notice);play.hidden=true;mute.hidden=true;progress.hidden=true;
   });
   media.append(video);play.hidden=mute.hidden=progress.hidden=false;updateControls();
-  // Start with sound when permitted, without a muted fallback.
-  if(!reduced.matches&&!document.hidden)requestPlay(video);
+  // Prefer sound; fall back to muted autoplay only if the browser blocks it.
+  if(!reduced.matches&&!document.hidden)requestPlay(video,true);
  }
  function layoutFeed(index,fromScroll=false){
   if(!touchLayout.matches){
@@ -104,12 +107,12 @@
  }
  function render(index,updateURL=true,fromScroll=false){
   if(!films.length){
-   currentId=null;currentIndex=0;clearMedia();theater.hidden=true;
+   currentId=null;currentIndex=0;clearMedia();theater.hidden=true;window.reelEngagement?.select(null);
    setState('reels_empty');return;
   }
   const normalized=((index%films.length)+films.length)%films.length;
   const oldIndex=currentIndex,oldId=currentId;
-  currentIndex=normalized;const reel=films[normalized];currentId=reel.id;
+  currentIndex=normalized;const reel=films[normalized];currentId=reel.id;window.reelEngagement?.select(currentId);
   if(oldId&&oldId!==currentId){
    surface.classList.remove('reel-enter-next','reel-enter-prev');
    if(!reduced.matches){void surface.offsetWidth;surface.classList.add(normalized>=oldIndex?'reel-enter-next':'reel-enter-prev')}
@@ -151,14 +154,14 @@
     films=filmResult.value.filter(r=>r.movie||/^[\w-]{11}$/.test(r.youtube||''));
     ready=true;first=false;
     const match=films.findIndex(r=>r.id===target);
-    render(match>=0?match:Math.min(currentIndex,Math.max(0,films.length-1)));
+    render(match>=0?match:Math.min(currentIndex,Math.max(0,films.length-1)));window.reelEngagement?.refresh();
    }else if(!ready){setState('reels_error',true)}
   }catch(error){if(!ready)setState('reels_error',true);console.warn('Reels unavailable',error)}
   finally{busy=false;retry.disabled=false}
  }
  play.addEventListener('click',togglePlay);
  mute.addEventListener('click',()=>{
-  if(player instanceof HTMLVideoElement){soundMuted=!player.muted;player.muted=soundMuted;updateControls()}
+  if(player instanceof HTMLVideoElement){soundMuted=!player.muted;player.muted=soundMuted;updateControls();if(!soundMuted&&player.paused)requestPlay(player)}
  });
  share.addEventListener('click',async()=>{
   if(!currentId)return;
@@ -194,7 +197,7 @@
   if(!e.target.closest('button,a,input,iframe,summary,.reel-description'))togglePlay();
  });
  document.addEventListener('keydown',e=>{
-  if(theater.hidden||e.target.closest?.('input,select,textarea,[contenteditable]'))return;
+  if(theater.hidden||window.reelEngagement?.isOpen()||e.target.closest?.('input,select,textarea,[contenteditable]'))return;
   if(['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].includes(e.key)){
    e.preventDefault();step(['ArrowDown','ArrowRight'].includes(e.key)?1:-1);
   }else if(e.key===' '&&!e.target.closest?.('button,a')){
@@ -208,7 +211,7 @@
   if(now-lastWheel>500){lastWheel=now;step(e.deltaY>0?1:-1)}
  },{passive:false});
  feed.addEventListener('scroll',()=>{
-  if(!touchLayout.matches||theater.hidden||!feed.clientHeight||scrollFrame)return;
+  if(!touchLayout.matches||theater.hidden||window.reelEngagement?.isOpen()||!feed.clientHeight||scrollFrame)return;
   scrollFrame=requestAnimationFrame(()=>{
    scrollFrame=0;if(!touchLayout.matches||!feed.clientHeight)return;
    const index=Math.max(0,Math.min(films.length-1,Math.round(feed.scrollTop/feed.clientHeight)));
