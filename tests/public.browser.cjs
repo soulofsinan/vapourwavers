@@ -44,7 +44,8 @@ const rows=[
  await page.locator('.about-toggle').click();assert(await page.locator('#home-about').isVisible());
  await page.locator('.about-toggle').click();assert(await page.locator('#home-about').isHidden());
  assert.equal((await context.request.get(base+'services.html')).status(),404);
- assert.equal(await page.locator('[data-film="0"] b').textContent(),'Wedding Test');
+ assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');
+ assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Wedding Test');
  assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,001');
  assert.equal(await page.locator('[data-film="0"] img').getAttribute('src'),'https://hcxxcqytnkdvdztnonjw.supabase.co/storage/v1/object/public/films/test.webp');
  assert.match(await page.locator('[data-film="1"] img').getAttribute('src'),/test.webp$/,'Automatic selection should feature latest assigned upload');assert(await page.locator('[data-film="2"]').isHidden(),'Package with no uploads must not appear');
@@ -54,7 +55,7 @@ const rows=[
  if(webgl){await page.waitForFunction(()=>document.querySelector('.deck').classList.contains('lit'),{},{timeout:18000});}
  else assert.equal(await page.locator('[data-film="4"]').evaluate(e=>getComputedStyle(e).visibility),'hidden');
 
- if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-home-'+(webgl?'gl':'css')+'-phone.png')});
+ if(artifactDir){await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(artifactDir,'vw-home-'+(webgl?'gl':'css')+'-phone.png')});}
  await page.setViewportSize({width:1280,height:800});
  if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-home-'+(webgl?'gl':'css')+'-desktop.png')});
  // Footer keeps its visual columns, without clipping at phone, tablet or desktop sizes.
@@ -85,18 +86,18 @@ const rows=[
  data={...data,packages:packages.map(p=>p.id===0?{...p,price:0,name:'Long descriptive forty character package'}:p)};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await page.waitForFunction(()=>document.querySelector('[data-film="0"] .card-price').textContent==='₹0');
- assert.equal(await page.locator('[data-film="0"] b').textContent(),'Long descriptive forty character package');
+ assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Long descriptive forty character package');assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');
  if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-long-'+(webgl?'gl':'css')+'-phone.png')});
  data={...data,packages};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await page.waitForFunction(()=>document.querySelector('[data-film="0"] b').textContent==='Wedding Test');
+ await page.waitForFunction(()=>document.querySelector('[data-film="0"] .card-package').textContent==='Wedding Test');
  // Keyboard click bypasses canvas raycast, which is separately exercised via dots/navigation.
  await page.locator('[data-film="0"]').press('Enter');await page.locator('dialog[open]').waitFor();assert.equal(await page.locator('#film').textContent(),'Alpha Film');
  await page.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await page.locator('dialog[open]').count(),0);
  // Refresh preserves the selected package by its stable ID, while position and title can change.
  data={...data,packages:[...packages.slice(1),{...packages[0],name:'Updated Package',position:8}]};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await page.waitForFunction(()=>document.querySelector('[data-film="1"] b').textContent==='Updated Package');
+ await page.waitForFunction(()=>document.querySelector('[data-film="1"] .card-package').textContent==='Updated Package');
  assert.equal(await page.locator('.showcase output').textContent(),'02 / 02');
  // A removed video immediately disappears from Home; a single remaining video
  // must still be playable, and no placeholders are shown at zero uploads.
@@ -143,7 +144,7 @@ const rows=[
  assert.equal(await page.locator('.form select').inputValue(),'42');
  await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
  assert.equal(await page.locator('.deck button:not([hidden])').count(),2);
- assert.equal(await page.locator('[data-film="0"] b').textContent(),'Custom Highlight');
+ assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Custom Highlight');
  assert.equal(await page.locator('[data-film="1"] b').textContent(),'Zebra Story');assert.equal(await page.locator('[data-film="1"] .card-price').textContent(),'');
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();assert.equal(await page.locator('.gallery button').count(),2);
  await page.getByRole('button',{name:'Watch Alpha Film'}).click();await page.waitForURL('**/reels.html?reel=film-a');await page.locator('.reel-theater').waitFor();
@@ -223,6 +224,9 @@ const rows=[
  data={...data,reels:detailedFilms};
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();
  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹450','₹1,250']);
+ assert.deepEqual(await page.locator('.gallery-reel-package').allTextContents(),['','Custom Highlight']);
+ assert(await page.locator('.gallery-reel-package').first().isHidden());
+ assert.equal(await page.locator('.gallery button').last().evaluate(e=>[...e.children].slice(1,5).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250|Perumanna');
  assert.deepEqual(await page.locator('.gallery-reel-place').allTextContents(),['Kozhikode','Perumanna']);
  await page.locator('#search').fill('Perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Alpha Film');
  await page.getByRole('button',{name:'Watch Alpha Film'}).click();await page.waitForURL('**/reels.html?reel=film-a');await page.locator('.reel-theater').waitFor();
@@ -237,6 +241,8 @@ const rows=[
  assert.equal(await page.locator('.reel-description').getAttribute('open'),null);
  await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
  assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,250');
+ assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Custom Highlight');assert.equal(await page.locator('[data-film="0"] .card-caption').evaluate(e=>[...e.children].map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250');
+ assert.equal(await page.evaluate(()=>window.stageItems[0].packageName),'Custom Highlight');
  assert.equal(await page.locator('[data-film="1"] .card-price').textContent(),'₹450');
  // A variable number larger than the feature limit should retain every reel in Gallery.
  const many=Array.from({length:12},(_,i)=>({id:100+i,name:'Film Package '+i,price:500+i,position:i,active:true,reel_id:'many-'+i}));

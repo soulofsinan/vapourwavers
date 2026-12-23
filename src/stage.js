@@ -59,21 +59,56 @@ function drawCover(g,source){
  const scale=Math.max(720/w,1120/h);
  g.drawImage(source,(720-w*scale)/2,(1120-h*scale)/2,w*scale,h*scale);
 }
-function caption(g,item){
- const shade=g.createLinearGradient(0,626,0,1120);
- shade.addColorStop(0,'#100c0300');shade.addColorStop(.6,'#0f100cbf');shade.addColorStop(1,'#0c100bfa');
- g.fillStyle=shade;g.fillRect(0,626,720,494);
- g.fillStyle='#fff8e9';g.font='600 68px Outfit, sans-serif';
- const words=item.name.split(' '),lines=[''];
+function fitLine(g,text,width){
+ const chars=Array.from(String(text||''));
+ if(g.measureText(chars.join('')).width<=width)return chars.join('');
+ while(chars.length&&g.measureText(chars.join('')+'…').width>width)chars.pop();
+ return chars.join('')+'…';
+}
+function titleLines(g,title,width){
+ const words=String(title||'').trim().split(/\s+/),lines=[];
+ let line='';
  for(const word of words){
-  const last=lines.length-1,text=[lines[last],word].filter(Boolean).join(' ');
-  if(lines[last]&&g.measureText(text).width>616)lines.push(word);
-  else lines[last]=text;
+  const candidate=[line,word].filter(Boolean).join(' ');
+  if(line&&g.measureText(candidate).width>width){lines.push(line);line=word;}
+  else line=candidate;
  }
- lines.forEach((line,j)=>g.fillText(line,48,934-(lines.length-j-1)*72,616));
+ if(line)lines.push(line);
+ if(lines.length>2)lines[1]=fitLine(g,lines.slice(1).join(' '),width);
+ return lines.slice(0,2).map(line=>fitLine(g,line,width));
+}
+function caption(g,item){
+ const shade=g.createLinearGradient(0,595,0,1120);
+ shade.addColorStop(0,'#190d2300');shade.addColorStop(.58,'#14091bc9');shade.addColorStop(1,'#14091bfa');
+ g.fillStyle=shade;g.fillRect(0,595,720,525);
  const price=item.price===null||item.price===undefined?null:Number(item.price);
- g.fillStyle='#ffdc98';g.font='550 58px Outfit, sans-serif';
- if(Number.isFinite(price))g.fillText('₹'+price.toLocaleString('en-IN'),50,1030);
+ const hasPrice=Number.isFinite(price),packageName=String(item.packageName||'').trim();
+ let y=1030;
+ if(hasPrice){
+  g.fillStyle='#ffd1f2';g.font='650 57px Outfit, sans-serif';g.fillText('₹'+price.toLocaleString('en-IN'),48,y,500);y-=76;
+ }
+ // Leave the play icon unobstructed even when the card has only a package and title.
+ if(packageName){
+  g.fillStyle='#f2dcec';g.font='500 42px Outfit, sans-serif';g.fillText(fitLine(g,packageName,hasPrice?620:500),48,y,hasPrice?620:500);y-=66;
+ }
+ g.fillStyle='#fff8f9';g.font='700 64px Outfit, sans-serif';
+ if(!hasPrice&&!packageName)y-=80;
+ const lines=titleLines(g,item.name,620);
+ lines.forEach((line,j)=>g.fillText(line,48,y-(lines.length-j-1)*67,620));
+ // Server-confirmed count; omit badge on unavailable or unknown count.
+ if(Number.isSafeInteger(item.likeCount)&&item.likeCount>=0){
+  const value=String(item.likeCount);
+  g.font='700 52px Outfit, sans-serif';
+  const w=108+g.measureText(value).width,x=680-w,y=36,h=84;
+  g.fillStyle='#1c0e25d9';g.beginPath();
+  g.moveTo(x+24,y);g.lineTo(x+w-24,y);g.quadraticCurveTo(x+w,y,x+w,y+24);
+  g.lineTo(x+w,y+h-24);g.quadraticCurveTo(x+w,y+h,x+w-24,y+h);g.lineTo(x+24,y+h);
+  g.quadraticCurveTo(x,y+h,x,y+h-24);g.lineTo(x,y+24);g.quadraticCurveTo(x,y,x+24,y);g.fill();
+  g.save();g.translate(x+19,y+24);g.scale(1.75,1.75);g.fillStyle='#f3a4e3';g.beginPath();
+  g.moveTo(12,21);g.bezierCurveTo(7,17,2,13,2,7);g.bezierCurveTo(2,1,9,-1,12,5);
+  g.bezierCurveTo(15,-1,22,1,22,7);g.bezierCurveTo(22,13,17,17,12,21);g.fill();g.restore();
+  g.fillStyle='#fff8fc';g.fillText(value,x+70,y+59);
+ }
  g.fillStyle='#fff8e9';g.beginPath();g.arc(622,1009,47,0,2*Math.PI);g.fill();
  g.strokeStyle=g.fillStyle='#1a281d';g.lineWidth=5;g.beginPath();
  if(item.movie||item.youtube){

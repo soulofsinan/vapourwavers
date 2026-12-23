@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
  let browser,fail=false,rate=false,mutations=0;
  const calls=[];
  try{
-  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']});
+  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox',...(process.env.VW_ENGAGEMENT_WEBGL?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[])]});
   async function createContext(options={}){
    const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',...options});
    await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
@@ -73,6 +73,13 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   assert.equal(await page.evaluate(()=>localStorage.getItem('vw.engagement.token')),token);
   await page.getByRole('button',{name:'Unlike reel'}).click();await page.waitForFunction(()=>document.querySelector('.reel-like-count').textContent==='0');
   await page.getByRole('button',{name:'Like reel',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.reel-like-count').textContent==='1');
+  await page.goto(base+'gallery.html');await page.waitForFunction(()=>document.querySelector('.gallery-like-count').textContent==='1');
+  await page.goto(base+'index.html');await page.waitForFunction(()=>document.querySelectorAll('.card-likes:not([hidden])').length===2);
+  assert.deepEqual(await page.locator('.card-likes:not([hidden]) em').allTextContents(),['1','0']);
+  assert.equal(await page.evaluate(()=>window.stageItems[0].likeCount),1);assert.equal(await page.evaluate(()=>window.stageItems[1].likeCount),0);
+  if(process.env.VW_ENGAGEMENT_WEBGL)await page.waitForFunction(()=>document.querySelector('.deck').classList.contains('lit'));
+  if(process.env.VW_SCREENSHOTS){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'home-likes.png')});}
+  fail=true;await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.deck button:not([hidden])').length===2);await page.waitForTimeout(400);assert.equal(await page.locator('.card-likes:not([hidden])').count(),0);fail=false;
   await page.goto(base+'gallery.html');await page.waitForFunction(()=>document.querySelector('.gallery-like-count').textContent==='1');
   fail=true;await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===2);await page.waitForTimeout(400);assert.equal(await page.locator('.gallery-engagement:not([hidden])').count(),0);fail=false;
   await page.setViewportSize({width:1280,height:800});await page.goto(base+'reels.html?reel='+ids[0]);await page.getByRole('button',{name:'Open comments'}).click();
