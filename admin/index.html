@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#152b23">
+<title>Studio — Vapourwavers</title>
+<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="studio.css">
+<script defer src="../data.js"></script><script defer src="auth.js"></script><script defer src="studio.js"></script>
+</head>
+<body>
+<header><a href="../index.html" class="logo"><span></span>Vapourwavers</a><a href="../work.html" target="_blank" rel="noopener">View site ↗</a><button id="out" hidden>Sign out</button></header>
+<main>
+<section id="login"><small>Vapourwavers / Private studio</small><h1>Sign in<i>.</i></h1>
+<form id="access"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button class="cta">Sign in →</button><button type="button" id="activate">First sign-in</button><p>New here? Enter your approved email and a new password, then choose First sign-in. Confirm your email and return here to sign in.</p></form></section>
+<section id="studio" hidden>
+<small>Vapourwavers / Portfolio</small><h1>Studio<i>.</i></h1>
+<div class="desk">
+<form id="upload">
+<h2>New reel</h2>
+<label>Title<input name="title" required maxlength="80" placeholder="Enter a title"></label>
+<label>Section<input name="section" required maxlength="40" list="sections" placeholder="Choose or type a new section"></label>
+<datalist id="sections"></datalist>
+<label>Video<input name="movie" type="file" accept="video/mp4,.mp4"></label>
+<p id="limit">MP4 up to 50 MB. For larger films use YouTube instead.</p><label>YouTube link<input name="youtube" type="url" placeholder="https://youtu.be/…"></label>
+<label>Thumbnail<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<div class="previews"><video hidden playsinline controls preload="metadata"></video><img hidden alt="Thumbnail preview"></div>
+<p>Only publish media you have permission to share publicly.</p>
+<button class="cta" type="submit">Publish reel ↗</button> <button type="reset">Clear</button>
+</form>
+<div><h2>Published reels</h2><p id="empty">Your published work will appear here.</p><div id="library"></div></div>
+</div></section>
+<div id="notice" role="status" hidden></div>
+</main>
+</body></html>
