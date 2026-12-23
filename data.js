@@ -1,7 +1,8 @@
 window.vapour={url:'https://hcxxcqytnkdvdztnonjw.supabase.co',key:'sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6'};
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
 // Legacy reels may have no individual amount; use an active package's rate only then.
-const reelAmount=(reel,pkg)=>Number.isInteger(reel?.amount)&&reel.amount>=0?reel.amount:Number.isInteger(pkg?.price)&&pkg.price>=0?pkg.price:null;
+const validPrice=value=>Number.isInteger(value)&&value>=0;
+const reelAmount=(reel,pkg)=>isSpecial(pkg)&&pkg.special_base_id!=null&&validPrice(pkg.price)?pkg.price:validPrice(reel?.amount)?reel.amount:validPrice(pkg?.price)?pkg.price:null;
 const reelEnquiry=(reel,pkg)=>chatURL('I’m interested in '+reel.title+(pkg?' ('+pkg.name+')':'')+(reelAmount(reel,pkg)!==null?' · '+money(reelAmount(reel,pkg)):'')+(reel.place?' · '+reel.place:'')+'.');
 const chatURL=text=>'https://wa.me/'+(window.siteCopy?.phoneDigits()||'919746968953')+'?text='+encodeURIComponent('Hi '+(window.siteCopy?.get('brand','Vapourwavers')||'Vapourwavers')+'! '+text);
 window.stageItems=[];
@@ -15,3 +16,74 @@ window.loadReels=async()=>{
  const root=vapour.url+'/storage/v1/object/public/films/';
  return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(r=>({...r,cover:r.cover?root+encodeURIComponent(r.cover):null,movie:r.movie?root+encodeURIComponent(r.movie):null}));
 };
+
+// Seasonal packages expire at the server-provided deadline. The public RLS
+// also hides them server-side; this client check keeps an already-open tab
+// from displaying an expired offer while network requests are delayed.
+const specialDeadline=p=>p?.special_until==null?null:Date.parse(p.special_until);
+const packageIsActive=(p,now=Date.now())=>{
+ const deadline=specialDeadline(p);
+ return !!p&&p.active!==false&&(deadline===null||(Number.isFinite(deadline)&&deadline>now));
+};
+const isSpecial=(p,now=Date.now())=>specialDeadline(p)!==null&&packageIsActive(p,now);
+const specialBase=(offer,items,now=Date.now())=>isSpecial(offer,now)&&offer.special_base_id!=null?
+ items.find(p=>p.id===offer.special_base_id&&packageIsActive(p,now)&&specialDeadline(p)===null)||null:null;
+const specialOriginalPrice=(offer,items,now=Date.now())=>{
+ const base=specialBase(offer,items,now);return base&&validPrice(base.price)&&validPrice(offer.price)&&base.price>offer.price?base.price:null;
+};
+const packageForReel=(reel,items,now=Date.now())=>{
+ const direct=items.find(p=>p.id===reel.package_id&&packageIsActive(p,now));
+ if(isSpecial(direct,now))return direct;
+ return items.find(p=>p.reel_id===reel.id&&isSpecial(p,now))||
+ items.find(p=>{const base=specialBase(p,items,now);return base&&(base.id===reel.package_id||base.reel_id===reel.id)})||direct||
+ items.find(p=>p.reel_id===reel.id&&packageIsActive(p,now)&&specialDeadline(p)===null)||null;
+};
+function specialRemaining(p,now=Date.now()){
+ if(!isSpecial(p,now))return '';
+ const ms=specialDeadline(p)-now,minutes=Math.floor(ms/60000),hours=Math.floor(minutes/60),days=Math.floor(hours/24);
+ const copy=(key,fallback)=>window.siteCopy?.get(key,fallback)||fallback;
+ if(days>0)return days+' '+copy(days===1?'special_day':'special_days',days===1?'day':'days')+(hours%24?' '+hours%24+' '+copy('special_hours','h'):'');
+ if(hours>0)return hours+' '+copy('special_hours','h');
+ if(minutes>0)return minutes+' '+copy('special_minutes','min');
+ return copy('special_less_minute','Less than 1 min');
+}
+const specialText=p=>isSpecial(p)?(window.siteCopy?.get('special_badge','Special')||'Special')+' · '+specialRemaining(p):'';
+const specialSignature=items=>JSON.stringify(items.filter(p=>isSpecial(p)).map(p=>[p.id,specialRemaining(p)]));
+// Countdown resolution is hours (minutes during the final hour), with an
+// exact expiry wake plus a one-minute heartbeat for device clock changes.
+function specialRefreshDelay(items,now=Date.now()){
+ let next=Infinity;
+ for(const p of items){
+  const deadline=specialDeadline(p);if(deadline===null||!Number.isFinite(deadline))continue;
+  const left=deadline-now;if(left<=0)return 0;
+  const unit=left>=3600000?3600000:60000;
+  next=Math.min(next,left, left>=60000?left%unit+25:left,60000);
+ }
+ return Number.isFinite(next)?Math.max(0,Math.ceil(next)):null;
+}
+function fillSpecialBadge(element,p){
+ if(!element)return;
+ const remaining=specialRemaining(p),label=element.querySelector('.special-time');
+ element.hidden=!remaining;
+ if(label){
+  label.textContent=remaining?remaining+' '+(window.siteCopy?.get('special_remaining','left')||'left'):'';
+  if(label instanceof HTMLTimeElement){if(remaining)label.dateTime=p.special_until;else label.removeAttribute('datetime')}
+ }
+}
+function specialBadge(p,className='special-chip'){
+ const chip=document.createElement('span'),label=document.createElement('em'),time=document.createElement('time');
+ chip.className=className;window.siteCopy.bind(label,'special_badge','Special');
+ time.className='special-time';chip.append(label,time);fillSpecialBadge(chip,p);return chip;
+}
+
+function fillOriginalPrice(element,offer,items){
+ if(!element)return;
+ const amount=specialOriginalPrice(offer,items);element.hidden=amount===null;element.textContent=amount===null?'':money(amount);
+ delete element.dataset.copyAria;
+ if(amount!==null)element.setAttribute('aria-label',(window.siteCopy?.get('special_original_price','Original price')||'Original price')+' '+money(amount));else element.removeAttribute('aria-label');
+}
+function originalPriceBadge(offer,items,className='original-price'){
+ const element=document.createElement('del');element.className=className;
+ window.siteCopy.attr(element,'aria-label','special_original_price','Original price');fillOriginalPrice(element,offer,items);
+ return element;
+}

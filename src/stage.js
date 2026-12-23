@@ -86,6 +86,10 @@ function caption(g,item){
  let y=1030;
  if(hasPrice){
   g.fillStyle='#ffd1f2';g.font='650 57px Outfit, sans-serif';g.fillText('₹'+price.toLocaleString('en-IN'),48,y,500);y-=76;
+  if(Number.isSafeInteger(item.originalPrice)&&item.originalPrice>price){
+   const original='₹'+item.originalPrice.toLocaleString('en-IN');g.fillStyle='#eed6d4';g.font='500 38px Outfit, sans-serif';
+   g.fillText(original,48,y,500);g.strokeStyle='#eed6d4';g.lineWidth=3;g.beginPath();g.moveTo(48,y-13);g.lineTo(48+Math.min(500,g.measureText(original).width),y-13);g.stroke();y-=58;
+  }
  }
  // Leave the play icon unobstructed even when the card has only a package and title.
  if(packageName){
@@ -95,6 +99,17 @@ function caption(g,item){
  if(!hasPrice&&!packageName)y-=80;
  const lines=titleLines(g,item.name,620);
  lines.forEach((line,j)=>g.fillText(line,48,y-(lines.length-j-1)*67,620));
+ // Special package caption is over the actual uploaded artwork, not a substitute film.
+ if(item.specialLabel&&item.specialTime){
+  const x=34,y=36,h=132,max=365;
+  g.font='750 42px Outfit, sans-serif';const first=fitLine(g,item.specialLabel,max-44);
+  const labelWidth=g.measureText(first).width;
+  g.font='550 36px Outfit, sans-serif';const second=fitLine(g,item.specialTime,max-44);
+  const w=Math.min(max,Math.max(labelWidth,g.measureText(second).width)+44);
+  g.fillStyle='#54273bf0';g.strokeStyle='#ffcf93';g.lineWidth=2.5;g.beginPath();g.moveTo(x+22,y);g.lineTo(x+w-22,y);g.quadraticCurveTo(x+w,y,x+w,y+22);g.lineTo(x+w,y+h-22);g.quadraticCurveTo(x+w,y+h,x+w-22,y+h);g.lineTo(x+22,y+h);g.quadraticCurveTo(x,y+h,x,y+h-22);g.lineTo(x,y+22);g.quadraticCurveTo(x,y,x+22,y);g.fill();g.stroke();
+  g.font='750 42px Outfit, sans-serif';g.fillStyle='#ffde9f';g.fillText(first,x+22,y+51);
+  g.font='550 36px Outfit, sans-serif';g.fillStyle='#fff5e6';g.fillText(second,x+22,y+101);
+ }
  // Server-confirmed count; omit badge on unavailable or unknown count.
  if(Number.isSafeInteger(item.likeCount)&&item.likeCount>=0){
   const value=String(item.likeCount);
@@ -241,12 +256,17 @@ async function mount(){
   const next=event.detail;
   if(!Array.isArray(next)||next.length>capacity)return;
   const changedCount=next.length!==count;
+  const captionChanges=[];
   for(let i=0;i<capacity;i++){
    if(JSON.stringify(next[i])===JSON.stringify(items[i]))continue;
+   const old=items[i],updated=next[i];
+   // Updating a countdown or confirmed count doesn't interrupt the looping film.
+   if(old&&updated&&old.stageKey===updated.stageKey&&old.cover===updated.cover&&old.movie===updated.movie&&old.youtube===updated.youtube){captionChanges.push(i);continue}
    if(playing?.index===i)stopMovie();
    unload(i);
   }
   items=next;count=items.length;
+  for(const i of captionChanges)if(sheets.has(i))paint(i,playing?.index===i&&playing.ready?playing.video:sheets.get(i)?.image);
   if(changedCount){
    goal=current=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front'));
   }

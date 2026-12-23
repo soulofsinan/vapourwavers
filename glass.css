@@ -347,3 +347,32 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .deck .card-likes{position:absolute;top:5%;right:6%;left:auto;bottom:auto;display:flex;align-items:center;gap:5px;background:#1c0e25d9;color:#fff8fc;border-radius:999px;padding:6px 9px;font-size:clamp(11px,1.1vw,17px);font-weight:700;line-height:1;letter-spacing:0;z-index:2;pointer-events:none;box-shadow:0 1px 7px #0003}
 .deck .card-likes svg{width:clamp(13px,1.2vw,19px);height:clamp(13px,1.2vw,19px);flex:none;color:#f3a4e3}
 .deck .card-likes em{font-style:normal}
+
+/* Limited-time packages: distinguish actual offers without replacing films. */
+.special-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px 8px;width:fit-content;max-width:100%;border:1px solid #ffb86f66;border-radius:999px;background:#72394b;color:#fff1d6;padding:4px 9px;font-size:11px;line-height:1.3;font-weight:650;letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+.special-chip em,.special-chip>span{font-style:normal;font-weight:780;color:#ffda9a}
+.special-chip .special-time{font-weight:600;color:#fff1d6}
+.deck .card-special{position:absolute;top:5%;left:5%;max-width:59%;color:#fff6df;background:#54273beb;padding:6px 8px;border-radius:10px;border:1px solid #ffd59477;display:grid;gap:3px;text-align:left;line-height:1.1;font-size:clamp(10px,1.3vw,19px);font-weight:700;letter-spacing:0;text-transform:none;z-index:2;overflow-wrap:anywhere}
+.deck .card-special em{font-style:normal;color:#ffdd9b}
+.deck .card-special i{color:#fff4e5;font-size:.85em;font-style:normal;overflow-wrap:anywhere}
+.home-specials{position:relative;margin:12px auto 0;padding:12px 13px;width:min(100%,520px);border:1px solid #f5a65f60;border-radius:16px;background:#38203b;text-align:left}
+.home-specials h2{font-size:15px;line-height:1.3;font-weight:720;letter-spacing:0;text-transform:none;color:#ffda9a;margin:0 0 8px}
+.home-specials-list{display:grid;gap:6px}
+.home-specials-list a{display:flex;justify-content:space-between;align-items:center;gap:7px;min-width:0;padding:6px 0;color:var(--paper);text-decoration:none}
+.home-specials-list a strong{min-width:0;overflow-wrap:anywhere;font-size:13px}
+.home-specials-list a .special-chip{flex-shrink:0;max-width:55%;border:0;padding:4px 7px}
+.gallery .special-chip{margin:0 6px 5px}
+.rows .package-special{background:linear-gradient(115deg,#60405766,#ffffff08);border-color:#f3b76a88}
+.rows .special-chip{margin-top:8px;font-size:12px}
+.reel-overlay .reel-special{margin:0;max-width:calc(100% - 65px);font-size:11px;line-height:1.3}
+@media(max-width:760px){.deck .card-special{font-size:10px;padding:5px 6px}.home-specials{margin-top:10px;padding:11px}.gallery .special-chip{margin-inline:2px}}
+.original-price,.deck .card-original-price{color:#e1c9da;text-decoration:line-through;text-decoration-thickness:1.5px;font-size:12px;font-weight:550;line-height:1.2}
+.deck .card-original-price{max-width:calc(100% - 36px);font-size:clamp(11px,1.3vw,19px)}
+.gallery .original-price{margin:0 6px;font-size:13px}
+.reel-overlay .reel-original-price{color:#f0d7e6;font-size:14px;line-height:1.2}
+.rows .package-price-stack{display:grid;justify-items:end;flex:0 0 auto;gap:4px}
+.rows .package-price-stack .original-price{font-size:14px;color:#e1c9da}
+.home-specials-detail{display:grid;gap:4px;min-width:0}
+.home-specials-prices{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.home-specials-prices b{font-size:13px;color:var(--accent)}
+@media(max-width:760px){.gallery .original-price{margin-inline:2px}.deck .card-original-price{font-size:11px}}

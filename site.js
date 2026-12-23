@@ -57,7 +57,7 @@ if($('.form select')){
  window.updateChoices=packages=>{
   const choice=choicesLoaded?select.value:id;choicesLoaded=true;
   const general=new Option(siteCopy.get('contact_general_label','General enquiry'),'');general.dataset.copy='contact_general_label';select.replaceChildren(general);
-  for(const item of packages)select.add(new Option(item.name+' · '+money(item.price),item.id));
+  for(const item of [...packages].sort((a,b)=>Number(isSpecial(b))-Number(isSpecial(a))))select.add(new Option(item.name+' · '+money(item.price)+(specialOriginalPrice(item,packages)!==null?' ('+siteCopy.get('special_original_price')+' '+money(specialOriginalPrice(item,packages))+')':'')+(isSpecial(item)?' · '+specialText(item)+' '+siteCopy.get('special_remaining','left'):''),item.id));
   select.value=packages.some(p=>String(p.id)===String(choice))?String(choice):'';
   draft();
  };

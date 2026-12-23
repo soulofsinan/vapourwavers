@@ -151,7 +151,7 @@ const rows=[
  assert.equal(await page.locator('.reel-title').textContent(),'Alpha Film');
  assert.equal(await page.locator('.reel-category').textContent(),'Custom Highlight');
  assert.equal(await page.locator('.reel-price').textContent(),'₹0');
- assert(await page.locator('.reel-title + .reel-category + .reel-price').isVisible());
+ assert(await page.locator('.reel-title + .reel-category + .reel-original-price + .reel-price').isVisible());
  assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),false);
  assert.equal(await page.locator('.reel-count').textContent(),'02 / 02');
  await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.reel-media video').paused);
@@ -226,7 +226,7 @@ const rows=[
  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹450','₹1,250']);
  assert.deepEqual(await page.locator('.gallery-reel-package').allTextContents(),['','Custom Highlight']);
  assert(await page.locator('.gallery-reel-package').first().isHidden());
- assert.equal(await page.locator('.gallery button').last().evaluate(e=>[...e.children].slice(1,5).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250|Perumanna');
+ assert.equal(await page.locator('.gallery button').last().evaluate(e=>[...e.children].filter(n=>!n.hidden).slice(1,5).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250|Perumanna');
  assert.deepEqual(await page.locator('.gallery-reel-place').allTextContents(),['Kozhikode','Perumanna']);
  await page.locator('#search').fill('Perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Alpha Film');
  await page.getByRole('button',{name:'Watch Alpha Film'}).click();await page.waitForURL('**/reels.html?reel=film-a');await page.locator('.reel-theater').waitFor();
@@ -241,7 +241,7 @@ const rows=[
  assert.equal(await page.locator('.reel-description').getAttribute('open'),null);
  await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
  assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,250');
- assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Custom Highlight');assert.equal(await page.locator('[data-film="0"] .card-caption').evaluate(e=>[...e.children].map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250');
+ assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Custom Highlight');assert.equal(await page.locator('[data-film="0"] .card-caption').evaluate(e=>[...e.children].filter(n=>!n.hidden).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250');
  assert.equal(await page.evaluate(()=>window.stageItems[0].packageName),'Custom Highlight');
  assert.equal(await page.locator('[data-film="1"] .card-price').textContent(),'₹450');
  // A variable number larger than the feature limit should retain every reel in Gallery.

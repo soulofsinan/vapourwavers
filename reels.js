@@ -6,7 +6,7 @@
  const previous=$('.reel-previous'),next=$('.reel-next'),retry=$('.reel-retry'),state=$('#reel-state');
  const play=$('.reel-play'),mute=$('.reel-mute'),share=$('.reel-share'),toast=$('.reel-toast'),progress=$('.reel-progress'),seek=$('#reel-seek'),time=$('.reel-clock');
  const feed=document.createElement('div');feed.className='reel-feed';feed.setAttribute('role','region');feed.setAttribute('aria-label','Scrolling reels');
- let slides=[],slideSignature='',scrollFrame=0,resizeFrame=0;
+ let slides=[],slideSignature='',scrollFrame=0,resizeFrame=0,offerTimer=0,offerSignature='';
  const initialId=new URLSearchParams(location.search).get('reel');
  let films=[],packages=[],currentId=null,currentIndex=0,player=null,mediaKey='',busy=false,ready=false,first=true,toastTimer;
  // An explicit mute choice follows the current feed, but a fresh viewer starts with sound.
@@ -119,7 +119,7 @@
   }
   theater.hidden=false;setState('');layoutFeed(normalized,fromScroll);
   title.textContent=reel.title;
-  const pkg=packages.find(item=>item.id===reel.package_id);
+  const pkg=packageForReel(reel,packages);fillSpecialBadge($('.reel-special'),pkg);fillOriginalPrice($('.reel-original-price'),pkg,packages);
   category.textContent=pkg?.name||reel.section||'';category.hidden=!category.textContent;
   const amount=reelAmount(reel,pkg);
   price.hidden=amount===null;price.textContent=amount===null?'':money(amount);
@@ -134,6 +134,18 @@
   buildPlayer(reel);
   if(player instanceof HTMLVideoElement)player.setAttribute('aria-label','Video: '+reel.title);else if(player instanceof HTMLIFrameElement)player.title=reel.title;
  }
+ function scheduleOffers(){
+  clearTimeout(offerTimer);offerSignature=specialSignature(packages);
+  const delay=specialRefreshDelay(packages);
+  if(delay!==null)offerTimer=setTimeout(tickOffers,delay);
+ }
+ function tickOffers(){
+  const active=packages.filter(p=>packageIsActive(p)),expired=active.length!==packages.length;
+  packages=active;
+  const signature=specialSignature(packages);
+  if((expired||signature!==offerSignature)&&ready)render(currentIndex,false);
+  scheduleOffers();
+ }
  function step(delta){
   if(films.length<2)return;
   if(touchLayout.matches){
@@ -147,7 +159,7 @@
   try{
    const [filmResult,packageResult]=await Promise.allSettled([loadReels(),readTable('packages','position.asc,id.asc')]);
    if(packageResult.status==='fulfilled'&&Array.isArray(packageResult.value)){
-    packages=packageResult.value.filter(p=>p.active!==false);
+    packages=packageResult.value.filter(p=>packageIsActive(p));
    }
    if(filmResult.status==='fulfilled'&&Array.isArray(filmResult.value)){
     const target=first?initialId:currentId;
@@ -155,7 +167,8 @@
     ready=true;first=false;
     const match=films.findIndex(r=>r.id===target);
     render(match>=0?match:Math.min(currentIndex,Math.max(0,films.length-1)));window.reelEngagement?.refresh();
-   }else if(!ready){setState('reels_error',true)}
+   }else if(!ready){setState('reels_error',true)}else render(currentIndex,false);
+   scheduleOffers();
   }catch(error){if(!ready)setState('reels_error',true);console.warn('Reels unavailable',error)}
   finally{busy=false;retry.disabled=false}
  }
@@ -228,9 +241,9 @@
   if(document.hidden){
    if(player instanceof HTMLVideoElement)player.pause();
    else if(player instanceof HTMLIFrameElement)player.contentWindow?.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}), 'https://www.youtube-nocookie.com');
-  }else sync();
+  }else{tickOffers();sync()}
  });
  window.addEventListener('pagehide',()=>{if(player instanceof HTMLVideoElement)player.pause()});
  window.addEventListener('sitecopychange',()=>{if(ready)render(currentIndex,false);updateControls()});
- window.addEventListener('focus',sync);setInterval(sync,30000);sync();
+ window.addEventListener('focus',()=>{tickOffers();sync()});setInterval(sync,30000);sync();
 })();
