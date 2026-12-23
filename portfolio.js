@@ -6,7 +6,7 @@
  let reels=[],list=[],placeRows=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false,placesReady=false;
  let selectedPlace=placeKey(new URLSearchParams(location.search).get('place')),selectedPackage=new URLSearchParams(location.search).get('package')||'';
  let engagementCounts=new Map(),engagementSequence=0,offerTimer=0,offerSignature='',watchedReel=null;
- const enquire=p=>chatURL('Can I check availability for '+p.name+' ('+money(p.price)+')?');
+ const enquire=p=>chatURL('Can I check availability for '+p.name+' ('+money(p.price)+')?'+specialPrebookMessage(p));
  function watch(reel,pkg){
   if(!reel)return;
   const player=document.createElement(reel.youtube?'iframe':'video');
@@ -33,7 +33,7 @@
   const info=$('.info small'),parts=[pkg?.name||reel.section];
   if(specialOriginalPrice(pkg,list)!==null)parts.push(originalPriceBadge(pkg,list));
   if(amount!==null)parts.push(money(amount));
-  parts.push(reel.place,specialText(pkg));siteCopy.clear(info);
+  parts.push(reel.place,specialText(pkg),...(isSpecial(pkg)?[specialAdvanceText(pkg),specialValidityText()]:[]));siteCopy.clear(info);
   parts.filter(Boolean).forEach((item,index)=>{if(index)info.append(' · ');info.append(item)});
   $('.info a').href=reelEnquiry(reel,pkg);
  }
@@ -177,7 +177,7 @@
    if(isSpecial(p)){a.classList.add('package-special');details.append(specialBadge(p))}
    if(p.description?.trim()){const description=document.createElement('small');description.textContent=p.description;description.className='package-description';details.append(description)}
    amount.className='package-price';amount.textContent=money(p.price)+' ↗';
-   if(specialOriginalPrice(p,items)!==null){const prices=document.createElement('div');prices.className='package-price-stack';prices.append(originalPriceBadge(p,items),amount);a.append(details,prices)}else a.append(details,amount);
+   if(isSpecial(p)){const prices=document.createElement('div');prices.className='package-price-stack';const label=document.createElement('small');label.className='offer-price-label';label.textContent=specialPriceLabel();prices.append(label);if(specialOriginalPrice(p,items)!==null)prices.append(originalPriceBadge(p,items));prices.append(amount);const terms=document.createElement('small');terms.className='offer-terms';terms.textContent=specialAdvanceText(p)+' · '+specialValidityText();a.append(details,prices,terms)}else a.append(details,amount);
    const row=document.createElement('div');row.className='package-row';
    const galleryButton=document.createElement('button');galleryButton.type='button';galleryButton.className='package-gallery-button';
    galleryButton.setAttribute('aria-label',siteCopy.get('packages_gallery_aria','View gallery for')+' '+p.name);galleryButton.title=galleryButton.getAttribute('aria-label');
@@ -281,7 +281,7 @@
    const link=document.createElement('a'),label=document.createElement('strong');
    label.textContent=pkg.name;link.href='contact.html?package='+encodeURIComponent(pkg.id);
    const desc=document.createElement('div');desc.className='home-specials-detail';desc.append(label);
-   const prices=document.createElement('div');prices.className='home-specials-prices';const amount=document.createElement('b');amount.textContent=money(pkg.price);prices.append(originalPriceBadge(pkg,items),amount);desc.append(prices);
+   const prices=document.createElement('div');prices.className='home-specials-prices';const amount=document.createElement('b');amount.textContent=money(pkg.price);prices.append(originalPriceBadge(pkg,items),amount);const terms=document.createElement('small');terms.className='offer-terms';terms.textContent=specialAdvanceText(pkg)+' · '+specialValidityText();desc.append(prices,terms);
    link.append(desc,specialBadge(pkg));cards.append(link);
   }
  }

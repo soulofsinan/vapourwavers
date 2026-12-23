@@ -24,7 +24,7 @@
   return active.map(p=>{
    const special=isSpecial(p,now);
    return {id:p.id,name:p.name,price:p.price,description:typeof p.description==='string'?p.description.trim():'',special,
-    event:special?specialLabel(p):'',remaining:special?specialRemaining(p,now)+' '+get('special_remaining','left'):'',ends:special?asOf(specialDeadline(p)):'',original:specialOriginalPrice(p,active,now)};
+    advance:special?specialAdvanceText(p,now):'',validity:special?specialValidityText():'',event:special?specialLabel(p):'',remaining:special?specialRemaining(p,now)+' '+get('special_remaining','left'):'',ends:special?asOf(specialDeadline(p)):'',original:specialOriginalPrice(p,active,now)};
   });
  }
  const copyModel=()=>({brand:get('brand','Vapourwavers'),title:get('packages_heading','Packages'),regular:get('packages_poster_regular','Packages'),special:get('packages_poster_special','Limited-time specials'),asof:get('packages_poster_asof','Price list as of'),ends:get('packages_poster_ends','Ends'),footer:get('packages_poster_footer','Check current prices and availability before booking.'),book:get('packages_poster_whatsapp','Book on WhatsApp'),phone:'+'+siteCopy.phoneDigits()});
@@ -123,7 +123,7 @@
      if(entry.original!==null)h+=34;
      h+=70;
      if(entry.description){font(measure,430,25);entry.descriptionLines=wrap(measure,entry.description,w,n===1?3:4);h+=entry.descriptionLines.length*30+12}
-     if(entry.special){font(measure,620,22);entry.timeLines=wrap(measure,entry.remaining+' · '+copy.ends+' '+entry.ends,w,4);h+=entry.timeLines.length*27+14}
+     if(entry.special){font(measure,620,22);entry.timeLines=wrap(measure,entry.remaining+' · '+copy.ends+' '+entry.ends,w,4);h+=entry.timeLines.length*27+14;entry.advanceLines=wrap(measure,entry.advance,w,3);entry.validityLines=wrap(measure,entry.validity,w,6);h+=(entry.advanceLines.length+entry.validityLines.length)*27+10}
      h+=pad;
      return {entry,x:M+j*(C+gap),y,w:C,h,pad,title,titleLine:n===1?47:42,titleSize:n===1?40:36};
     });
@@ -165,7 +165,7 @@
     }
     ctx.fillStyle=entry.special?'#ffdba3':'#f1b4ec';fit(ctx,money(entry.price),max,58,760);ctx.fillText(money(entry.price),X,Y+56);Y+=70;
     if(entry.description){Y+=5;ctx.fillStyle='#e0cfe8';font(ctx,430,25);entry.descriptionLines.forEach(line=>{ctx.fillText(line,X,Y+25);Y+=30});Y+=7}
-    if(entry.special){Y+=8;ctx.fillStyle='#ffdda8';font(ctx,620,22);entry.timeLines.forEach(line=>{ctx.fillText(line,X,Y+22);Y+=27})}
+    if(entry.special){Y+=8;ctx.fillStyle='#ffdda8';font(ctx,620,22);entry.timeLines.forEach(line=>{ctx.fillText(line,X,Y+22);Y+=27});Y+=10;[...entry.advanceLines,...entry.validityLines].forEach(line=>{ctx.fillText(line,X,Y+22);Y+=27})}
    }
   }
   ctx.fillStyle='#f0b1e3';ctx.fillRect(M,footerStart,inner,2);

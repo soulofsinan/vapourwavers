@@ -45,7 +45,7 @@ if(dialog){$('.close').onclick=()=>dialog.close();
 if($('.form select')){
  const select=$('.form select');
  const id=new URLSearchParams(location.search).get('package');
- let choicesLoaded=false;
+ let choicesLoaded=false,bookingPackages=[];
 
  function draft(){
   const date=$('input[type=date]').value;
@@ -55,14 +55,22 @@ if($('.form select')){
   const clock=validTime?(Number(hours)%12||12)+':'+minutes+' '+(Number(hours)<12?'AM':'PM'):'';
   const venue=$('input[type=text]').value.trim();
   const item=select.value?select.selectedOptions[0].textContent:'an event';
-  const message='Can I check availability for '+item+(date?' on '+date.split('-').reverse().join('/'):'')+(clock?' at '+clock:'')+(venue?' at '+venue:'')+'?';
+  const pkg=bookingPackages.find(p=>String(p.id)===select.value);
+  const terms=$('.booking-offer'),advance=specialAdvance(pkg);
+  if(terms){terms.hidden=advance===null;
+   if(advance!==null){$('.booking-offer-price').textContent=specialPriceLabel()+' · '+money(pkg.price);
+    $('.booking-offer-advance').textContent=specialAdvanceText(pkg);
+    $('.booking-offer-validity').textContent=specialValidityText();
+   }
+  }
+  const message='Can I check availability for '+item+(date?' on '+date.split('-').reverse().join('/'):'')+(clock?' at '+clock:'')+(venue?' at '+venue:'')+'?'+specialPrebookMessage(pkg);
   all('.chat').forEach(a=>a.href=chatURL(message));
  }
  $('.form').oninput=draft;$('.form').onchange=draft;
  window.updateChoices=packages=>{
-  const choice=choicesLoaded?select.value:id;choicesLoaded=true;
+  const choice=choicesLoaded?select.value:id;choicesLoaded=true;bookingPackages=packages;
   const general=new Option(siteCopy.get('contact_general_label','General enquiry'),'');general.dataset.copy='contact_general_label';select.replaceChildren(general);
-  for(const item of [...packages].sort((a,b)=>Number(isSpecial(b))-Number(isSpecial(a))))select.add(new Option(item.name+' · '+money(item.price)+(specialOriginalPrice(item,packages)!==null?' ('+siteCopy.get('special_original_price')+' '+money(specialOriginalPrice(item,packages))+')':'')+(isSpecial(item)?' · '+specialText(item)+' '+siteCopy.get('special_remaining','left'):''),item.id));
+  for(const item of [...packages].sort((a,b)=>Number(isSpecial(b))-Number(isSpecial(a))))select.add(new Option(item.name+' · '+(isSpecial(item)?specialPriceLabel()+' ':'')+money(item.price)+(specialOriginalPrice(item,packages)!==null?' ('+siteCopy.get('special_original_price')+' '+money(specialOriginalPrice(item,packages))+')':'')+(isSpecial(item)?' · '+specialText(item)+' '+siteCopy.get('special_remaining','left'):''),item.id));
   select.value=packages.some(p=>String(p.id)===String(choice))?String(choice):'';
   draft();
  };

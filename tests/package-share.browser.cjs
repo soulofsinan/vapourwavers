@@ -47,7 +47,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   assert(await page.locator('.package-share-native').isHidden());
   assert.equal(await page.locator('.package-share-whatsapp').getAttribute('href'),'https://api.whatsapp.com/send?text='+encodeURIComponent('Vapourwavers Packages\nhttps://vapourwavers.pages.dev/packages'));
   const text=(await page.evaluate(()=>window.posterText)).join(' ');
-  for(const expected of ['Birthday Highlights','Cinematic Wedding Reel','Event Social Reel','Product Launch Edit','Birthday Celebrations Offer','Festive Film','Standalone Offer','NEW YEAR SPECIAL','FESTIVE WEEKEND','₹1,200','₹2,000','₹4,600','₹0','₹300'])assert(text.includes(expected),'Missing '+expected);
+  for(const expected of ['Birthday Highlights','Cinematic Wedding Reel','Event Social Reel','Product Launch Edit','Birthday Celebrations Offer','Festive Film','Standalone Offer','NEW YEAR SPECIAL','FESTIVE WEEKEND','₹1,200','₹2,000','₹4,600','₹0','₹300','10% advance','valid for 1 year'])assert(text.includes(expected),'Missing '+expected);
   for(const unexpected of ['Expired Festival','Archived Package','₹888','₹99 '])assert(!text.includes(unexpected),'Unexpected stale content '+unexpected);
   const image=await page.locator('.package-poster').evaluate(async img=>({width:img.naturalWidth,height:img.naturalHeight,bytes:[...new Uint8Array(await (await fetch(img.src)).arrayBuffer())]}));
   assert.equal(image.width,1080);assert(image.height>1000);assert.deepEqual(image.bytes.slice(0,8),[137,80,78,71,13,10,26,10]);

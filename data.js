@@ -31,7 +31,7 @@ function createPageShuffle(key,random=Math.random){
 // Reel prices are derived exclusively from their currently active package.
 const validPrice=value=>Number.isInteger(value)&&value>=0;
 const reelAmount=(_reel,pkg)=>packageIsActive(pkg)&&validPrice(pkg.price)?pkg.price:null;
-const reelEnquiry=(reel,pkg)=>chatURL('I’m interested in '+reel.title+(pkg?' ('+pkg.name+')':'')+(reelAmount(reel,pkg)!==null?' · '+money(reelAmount(reel,pkg)):'')+(reel.place?' · '+reel.place:'')+'.');
+const reelEnquiry=(reel,pkg)=>chatURL('I’m interested in '+reel.title+(pkg?' ('+pkg.name+')':'')+(reelAmount(reel,pkg)!==null?' · '+money(reelAmount(reel,pkg)):'')+(reel.place?' · '+reel.place:'')+'.'+specialPrebookMessage(pkg));
 const chatURL=text=>'https://wa.me/'+(window.siteCopy?.phoneDigits()||'919746968953')+'?text='+encodeURIComponent('Hi '+(window.siteCopy?.get('brand','Vapourwavers')||'Vapourwavers')+'! '+text);
 window.stageItems=[];
 async function readTable(name,order){
@@ -54,6 +54,13 @@ const packageIsActive=(p,now=Date.now())=>{
  return !!p&&p.active!==false&&(deadline===null||(Number.isFinite(deadline)&&deadline>now));
 };
 const isSpecial=(p,now=Date.now())=>specialDeadline(p)!==null&&packageIsActive(p,now);
+const specialAdvance=(p,now=Date.now())=>isSpecial(p,now)&&validPrice(p.price)?p.price/10:null;
+const advanceMoney=n=>'₹'+Number(n).toLocaleString('en-IN',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2});
+const offerCopy=(key,fallback)=>window.siteCopy?.get(key,fallback)||fallback;
+const specialAdvanceText=(p,now=Date.now())=>specialAdvance(p,now)===null?'':offerCopy('special_advance_label','10% advance')+' · '+advanceMoney(specialAdvance(p,now));
+const specialValidityText=()=>offerCopy('special_validity','Pay the 10% advance before the offer ends. Your confirmed offer price is valid for 1 year from booking.');
+const specialPriceLabel=()=>offerCopy('special_price_label','Special price');
+const specialPrebookMessage=p=>{const advance=specialAdvance(p);return advance===null?'':' I’d like to claim the offer at '+money(p.price)+' with a 10% advance of '+advanceMoney(advance)+'. Please confirm availability and payment details. I understand the advance must be paid before the offer ends and the confirmed offer price is valid for one year from booking.'};
 const specialBase=(offer,items,now=Date.now())=>isSpecial(offer,now)&&offer.special_base_id!=null?
  items.find(p=>p.id===offer.special_base_id&&packageIsActive(p,now)&&specialDeadline(p)===null)||null:null;
 const specialOriginalPrice=(offer,items,now=Date.now())=>{

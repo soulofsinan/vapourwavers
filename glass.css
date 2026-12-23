@@ -518,3 +518,21 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .gallery-filter-panel .filters button{padding:7px 10px;font-size:12px;min-height:36px;border-radius:10px}
 .gallery-filter-panel .gallery-reset{min-height:36px;font-size:12px;padding:6px 9px}
 @media(max-width:650px){.collection .gallery-tools{margin-top:16px}.gallery-filter-selects{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-filter-selects #sort{grid-column:1/-1}.gallery-filter-panel .gallery-filter-row{flex-direction:column;align-items:stretch}.gallery-filter-panel .gallery-reset{align-self:flex-end;max-width:100%}}
+
+/* Special offer pre-booking terms remain readable without crowding cards. */
+.offer-terms{display:block;margin-top:8px;font-size:12px;line-height:1.4;color:#f3d2ae;white-space:normal;overflow-wrap:anywhere;font-weight:500}
+.home-specials-detail .offer-terms{margin-top:2px}
+.offer-price-label{font-size:11px;color:#ffdba3;font-weight:650;text-align:right;white-space:normal}
+.booking-offer{display:grid;gap:7px;margin:14px 0;padding:14px;border:1px solid #dba26788;border-radius:14px;background:#402744;color:#ffdda8}
+.booking-offer[hidden]{display:none}
+.booking-offer-price{font-size:20px}
+.booking-offer-advance{font-weight:700;font-size:15px}
+.booking-offer small{color:#f1d9c4;font-size:13px;line-height:1.45}
+.booking-offer .booking-offer-confirmation{color:#e4cfe6}
+@media(max-width:430px){.rows .package-special{align-items:start}.rows .package-special .offer-terms{font-size:11px}.home-specials-list a{align-items:start}}
+
+.rows .package-special{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.rows .package-special .offer-terms{grid-column:1/-1;margin-top:0;border-top:1px solid #f3b76a33;padding-top:10px}
+.offer-terms,.offer-price-label,.booking-offer small{text-transform:none;letter-spacing:normal}
+
+.reel-description .reel-offer-terms{color:#ffdba3;font-size:12px;line-height:1.4;overflow-wrap:anywhere}

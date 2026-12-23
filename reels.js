@@ -139,7 +139,9 @@
   price.hidden=amount===null;price.textContent=amount===null?'':money(amount);
   const place=$('.reel-place'),description=$('.reel-description');
   place.textContent=reel.place||'';place.hidden=!place.textContent.trim();
-  description.hidden=!reel.description?.trim();description.querySelector('p').textContent=reel.description||'';
+  const terms=description.querySelector('.reel-offer-terms'),offer=isSpecial(pkg);
+  description.hidden=!reel.description?.trim()&&!offer;const body=description.querySelector('p');body.textContent=reel.description||'';body.hidden=!reel.description?.trim();
+  if(terms){terms.hidden=!offer;terms.textContent=offer?specialPriceLabel()+' · '+money(pkg.price)+' · '+specialAdvanceText(pkg)+' · '+specialValidityText():'';}
   if(oldId!==currentId)description.open=false;
   count.textContent=String(normalized+1).padStart(2,'0')+' / '+String(films.length).padStart(2,'0');
   previous.disabled=next.disabled=films.length<2;

@@ -35,6 +35,11 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.waitForFunction(()=>document.querySelectorAll('.package-row').length===5);
   assert.equal(await page.locator('.rows a').count(),5);assert.equal(await page.locator('.package-gallery-button').count(),5);
   assert(await page.getByRole('button',{name:'Share packages',exact:true}).isVisible());
+  const offer=page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Special$/})});
+  assert.match(await offer.innerText(),/Special price/);assert.match(await offer.innerText(),/10% advance · ₹120/);assert.match(await offer.innerText(),/valid for 1 year/);
+  assert.match(decodeURIComponent(await offer.locator('a').getAttribute('href')),/10% advance of ₹120/);
+  assert.match(decodeURIComponent(await offer.locator('a').getAttribute('href')),/one year from booking/);
+  assert(!await page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Reel$/})}).locator('.offer-terms').count());
   const birthday=page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Reel$/})});
   assert.match(await birthday.locator('a').getAttribute('href'),/^https:\/\/wa\.me\/.*\?text=/);
   for(const width of [320,390,1024,1280]){
@@ -91,6 +96,17 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    assert(date.x>=0&&date.x+date.width<=width+1);assert(time.x>=0&&time.x+time.width<=width+1);
    if(process.env.VW_SCREENSHOTS&&width===390)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'contact-time-mobile.png')});
   }
+  await page.goto(base+'contact.html?package=2');await page.waitForFunction(()=>document.querySelector('.form select').value==='2');
+  assert(await page.locator('.booking-offer').isVisible());assert.equal(await page.locator('.booking-offer-price').textContent(),'Special price · ₹1,200');
+  assert.match(await page.locator('.booking-offer-advance').textContent(),/₹120/);assert.match(await page.locator('.booking-offer-validity').textContent(),/1 year from booking/);
+  assert.match(await message(),/claim the offer at ₹1,200 with a 10% advance of ₹120/);
+  await page.locator('.form select').selectOption('0');assert(await page.locator('.booking-offer').isHidden());assert(!/10% advance/.test(await message()));
+  await page.setViewportSize({width:390,height:844});
+  packages=packages.map(p=>p.id===2?{...p,price:999,special_until:new Date(Date.now()+4000).toISOString()}:p);
+  await page.goto(base+'contact.html?package=2');await page.waitForFunction(()=>document.querySelector('.form select').value==='2');
+  assert.match(await page.locator('.booking-offer-advance').textContent(),/₹99.90/);
+  if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'contact-offer-mobile.png')});
+  await page.waitForFunction(()=>document.querySelector('.booking-offer').hidden,{},{timeout:8000});assert(!/10% advance/.test(await message()));
   assert.deepEqual(errors,[]);
   console.log('PASS booking time + package Gallery: separate booking and Gallery actions, exact package ID, featured/linked special films, place/reset/invalid and live expiry, accurate midnight/noon/PM WhatsApp date/time, 320–1280 responsive targets.');
  }finally{await browser?.close();server.close()}
