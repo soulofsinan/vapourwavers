@@ -16,6 +16,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
  try{
   browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--disable-webgl']});
   const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+   await ctx.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000});
   await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
   await ctx.route('https://www.youtube-nocookie.com/**',r=>r.fulfill({status:200,body:'fixture'}));
   await ctx.route('https://hcxxcqytnkdvdztnonjw.supabase.co/**',async route=>{

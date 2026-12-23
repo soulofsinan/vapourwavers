@@ -138,7 +138,7 @@ async function mount(){
  const capacity=buttons.length;
  let items=Array.isArray(window.stageItems)?window.stageItems.slice(0,capacity):[];
  let count=items.length;
- const wrap=x=>count?x-count*Math.round(x/count):0;
+ const wrap=x=>count?x-count*Math.ceil(x/count-.5):0;
  const sheets=new Map();
  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
  renderer.setClearColor(0,0);
@@ -271,7 +271,7 @@ async function mount(){
    goal=current=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front'));
   }
   reels.forEach((item,i)=>{if(i>=count)item.visible=false});
-  if(count)fit();else{stopMovie();renderer.clear();}
+  if(count)fit();else{stopMovie();renderer.clear();deck.dataset.renderedCards='0';}
   wake();
  }
  window.addEventListener('stageitems',updateItems);
@@ -289,22 +289,29 @@ async function mount(){
   rig.rotation.x+=((still?0:pitch+.04*Math.cos(elapsed*.9))-rig.rotation.x)*k;
   sun.position.y=2.2+.45*Math.sin(elapsed*.58);
   reels.forEach((item,i)=>{
-   // The shortest signed index distance gives a continuous circular path
-   // even at the seam. The fourth card passes behind the visible pair.
+   // A deep fan of the actual published films: three progressively smaller
+   // layers on each side of the dominant front card. Interpolate continuously
+   // between carousel slots, and let the outer cards turn behind the fan.
    if(i>=count){item.visible=false;unload(i);return}
-   const d=wrap(i-current),distance=Math.abs(d);
-   item.visible=distance<1.75;
+   const d=wrap(i-current),distance=Math.abs(d),side=Math.sign(d);
+   item.visible=distance<3.65;
    if(!item.visible){unload(i);return}
    loadSheet(i);
-   const a=Math.min(distance,1.5)*Math.PI*2/3,s=Math.sin(a)*Math.sign(d),c=Math.cos(a);
-   item.scale.setScalar(1-.42*T.MathUtils.smoothstep(distance,1,1.75));
-   item.position.set(1.75*s,.06*(c-1)+.035*Math.sin(elapsed*1.2+i),.89*(c-1));
-   item.rotation.set(-.045,.67*s-.135,-.045-.26*s);
+   const v=Math.min(distance,3),step=Math.floor(v),fraction=v-step;
+   const sample=values=>T.MathUtils.lerp(values[step],values[Math.min(step+1,3)],fraction);
+   const edge=T.MathUtils.smoothstep(distance,3,3.65);
+   const scale=sample([1,.87,.74,.61])*(1-.28*edge);
+   item.scale.setScalar(scale);
+   item.position.set(side*sample([0,1.27,2.01,2.53])*(1-.22*edge),
+    sample([0,-.035,-.11,-.21])+.027*Math.sin(elapsed*1.2+i),sample([0,-.6,-1.22,-1.82])-.8*edge);
+   item.rotation.set(-.045,side*sample([0,.43,.57,.69])-.135,-.045-side*sample([0,.13,.19,.24]));
    const spark=highlights[i];
    spark.position.set(-1.076,1.26+.24*Math.sin(elapsed*.88+rig.rotation.y*5),.05);
-   spark.material.opacity=Math.max(0,c)*(.62+.34*Math.sin(elapsed*1.4+rig.rotation.y*9));
-   item.children[0].material.color.setScalar(.73+.21*c);
+   spark.material.opacity=Math.max(0,1-distance*.42)*(.62+.34*Math.sin(elapsed*1.4+rig.rotation.y*9));
+   item.children[0].material.color.setScalar(sample([.94,.88,.8,.72])*(1-.2*edge));
   });
+  const rendered=String(reels.reduce((total,item)=>total+Number(item.visible),0));
+  if(deck.dataset.renderedCards!==rendered)deck.dataset.renderedCards=rendered;
   preview(still||Math.abs(goal-current)>.08?-1:((goal%count)+count)%count,now);
   renderer.render(scene,camera);
   if(!still)raf=requestAnimationFrame(draw);
@@ -315,7 +322,8 @@ async function mount(){
   if(!w||!h)return;
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,1350/w));
   renderer.setSize(w,h,false);camera.aspect=w/h;
-  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(4.34,5.25/camera.aspect)/14.5));
+  const span=count>=5?5.65:5.25;
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(4.34,span/camera.aspect)/14.5));
   camera.updateProjectionMatrix();wake();
  }
  const size=new ResizeObserver(fit);size.observe(deck);
@@ -345,7 +353,7 @@ async function mount(){
   e.stopImmediatePropagation();
   if(hit)buttons[reels.indexOf(hit.object)].click();
  },true);
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();visible=false;stopMovie();deck.classList.remove('lit')});
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();visible=false;stopMovie();deck.classList.remove('lit');delete deck.dataset.renderedCards});
  canvas.addEventListener('webglcontextrestored',()=>{visible=true;deck.classList.add('lit');fit()});
  deck.classList.add('lit');fit();
  addEventListener('pagehide',e=>{

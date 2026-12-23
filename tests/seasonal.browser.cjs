@@ -9,7 +9,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
  const now=Date.now(),stamp=ms=>new Date(ms).toISOString();
  const regular={id:0,name:'Regular Package',position:0,price:2000,active:true,special_until:null,reel_id:'basefeat'};
  let packages=[regular,{id:1,name:'Seasonal A',position:1,price:1000,active:true,reel_id:'featured',special_base_id:0,special_event:'Eid Offer',special_until:stamp(now+2*86400000+5*3600000)},
- {id:2,name:'Seasonal B',position:2,price:0,active:true,special_until:stamp(now+2*3600000)},
+ {id:2,name:'Seasonal B',position:2,price:0,active:true,special_original_price:799,special_until:stamp(now+2*3600000)},
  {id:3,name:'Expired',position:3,price:99,active:true,special_until:stamp(now-1000)},
  {id:4,name:'No-film special',position:4,price:333,active:true,special_until:stamp(now+86400000)}];
  const films=[
@@ -21,6 +21,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    const original=packages.map(p=>({...p}));
    async function pageFor(url,width=390,height=844){
     const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
+   await context.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000});
     const page=await context.newPage();
     await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
     await context.route('https://hcxxcqytnkdvdztnonjw.supabase.co/**',async route=>{
@@ -45,7 +46,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    assert.equal(await home.locator('[data-film="0"] .card-price').textContent(),'₹1,000');
    assert.equal(await home.locator('[data-film="0"] .card-original-price').textContent(),'₹2,000');
    assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='regular').price),1000);
-   assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='regular').originalPrice),2000);
+   assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='regular').originalPrice),2000);assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='b').originalPrice),799);
    assert.equal(await home.locator('[data-film="0"] .card-special').getAttribute('hidden'),null);
    assert.equal(await home.locator('[data-film="0"] .card-special em').textContent(),'Eid Offer');
    assert.equal(await home.evaluate(()=>stageItems[0].specialLabel),'Eid Offer');
@@ -65,11 +66,11 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    await reels.waitForFunction(()=>document.querySelector('.reel-title')?.textContent==='Special direct A');
    assert.equal(await gallery.locator('.gallery .special-chip:not([hidden])').count(),6);
    assert.equal(await gallery.getByRole('button',{name:'Watch Regular film'}).locator('.original-price').textContent(),'₹2,000');
-   assert.equal(await gallery.getByRole('button',{name:'Watch Regular film'}).locator('.gallery-reel-price').textContent(),'₹1,000');
+   assert.equal(await gallery.getByRole('button',{name:'Watch Regular film'}).locator('.gallery-reel-price').textContent(),'₹1,000');assert.equal(await gallery.getByRole('button',{name:'Watch Second special'}).locator('.original-price').textContent(),'₹799');
    await baseReel.waitForFunction(()=>document.querySelector('.reel-title')?.textContent==='Regular film');
    assert.equal(await baseReel.locator('.reel-price').textContent(),'₹1,000');assert.equal(await baseReel.locator('.reel-original-price').textContent(),'₹2,000');
    assert.equal(await pricing.locator('.rows a').filter({hasText:'Regular Package'}).locator('.package-price').textContent(),'₹2,000 ↗');
-   assert.equal(await pricing.locator('.rows a').filter({hasText:'Seasonal B'}).locator('.original-price').count(),0);
+   assert.equal(await pricing.locator('.rows a').filter({hasText:'Seasonal B'}).locator('.original-price').textContent(),'₹799');assert.equal(await pricing.locator('.rows a').filter({hasText:'No-film special'}).locator('.original-price').count(),0);
    assert.equal(await pricing.locator('.rows .package-special').count(),3);
    assert.equal(await pricing.locator('.rows a').first().locator('.package-name').textContent(),'Seasonal A');
    assert.equal(await pricing.locator('.rows a').filter({hasText:'Seasonal B'}).locator('.package-price').textContent(),'₹0 ↗');
@@ -92,7 +93,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
     reels.waitForFunction(()=>document.querySelector('.reel-special').hidden&&document.querySelector('.reel-price').hidden),
     baseReel.waitForFunction(()=>document.querySelector('.reel-special').hidden&&document.querySelector('.reel-original-price').hidden&&document.querySelector('.reel-price').textContent==='₹2,000')
    ]);
-   assert.equal(await home.evaluate(()=>stageItems[0].stageKey),'b');
+   assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='b').originalPrice),799);
    assert.equal(await home.locator('.home-specials-list a').count(),2);
    assert.equal(await gallery.locator('.gallery button').count(),7);
    assert.equal(await baseReel.locator('.reel-category').textContent(),'Regular Package');

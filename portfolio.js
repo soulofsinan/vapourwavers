@@ -29,7 +29,11 @@
  function updateWatchedOffer(pkg){
   if(!watchedReel)return;
   const reel=watchedReel,amount=reelAmount(reel,pkg);
-  siteCopy.clear($('.info small'),[pkg?.name||reel.section,specialOriginalPrice(pkg,list)!==null?siteCopy.get('special_original_price')+' '+money(specialOriginalPrice(pkg,list)):null,amount!==null?money(amount):null,reel.place,specialText(pkg)].filter(Boolean).join(' · '));
+  const info=$('.info small'),parts=[pkg?.name||reel.section];
+  if(specialOriginalPrice(pkg,list)!==null)parts.push(originalPriceBadge(pkg,list));
+  if(amount!==null)parts.push(money(amount));
+  parts.push(reel.place,specialText(pkg));siteCopy.clear(info);
+  parts.filter(Boolean).forEach((item,index)=>{if(index)info.append(' · ');info.append(item)});
   $('.info a').href=reelEnquiry(reel,pkg);
  }
  function writePlaceURL(name){
@@ -144,6 +148,7 @@
   const max=Math.max(...[...title.children].map(s=>s.scrollWidth));
   if(max>title.clientWidth)title.style.fontSize=parseFloat(getComputedStyle(title).fontSize)*title.clientWidth/max*.98+'px';
  }
+ const shuffleHomePackages=createPageShuffle(p=>p.id),shuffleHomeReels=createPageShuffle(r=>r.id),shuffleDeck=createPageShuffle(r=>r.stageKey);
  function renderHome(items,settings){
   if(!home)return;
   if(settings){
@@ -157,7 +162,7 @@
   // Each populated package gets its selected/latest uploaded film first.
   // Fill unused showcase slots with other published uploads, even when a
   // package already has its featured film. The full Gallery keeps every film.
-  const used=new Set(),featured=[];
+  const used=new Set();let featured=[];
   const add=(reel,pkg)=>{
    if(!reel||!(reel.movie||reel.youtube)||used.has(reel.id)||featured.length>=cards.length)return;
    used.add(reel.id);
@@ -167,18 +172,19 @@
   if(filmsReady){
    const associated=p=>reels.filter(r=>r.package_id===p.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||String(a.id).localeCompare(String(b.id)));
    // All real seasonal films get first access to the limited carousel.
-   for(const pkg of items.filter(p=>isSpecial(p))){
+   for(const pkg of shuffleHomePackages(items.filter(p=>isSpecial(p)))){
     const appendCandidate=reel=>{if(reel&&packageForReel(reel,items)?.id===pkg.id)add(reel,pkg)};
     appendCandidate(reels.find(r=>r.id===pkg.reel_id));
     for(const reel of associated(pkg))appendCandidate(reel);
     const base=specialBase(pkg,items);
     if(base){appendCandidate(reels.find(r=>r.id===base.reel_id));for(const reel of associated(base))appendCandidate(reel)}
    }
-   for(const pkg of items.filter(p=>!isSpecial(p))){
+   for(const pkg of shuffleHomePackages(items.filter(p=>!isSpecial(p)))){
     const reel=reels.find(r=>r.id===pkg.reel_id)||associated(pkg)[0];if(reel)add(reel,packageForReel(reel,items)||pkg);
    }
-   for(const reel of reels)add(reel,packageForReel(reel,items));
+   for(const reel of shuffleHomeReels(reels))add(reel,packageForReel(reel,items));
   }
+  featured=shuffleDeck(featured);
   const priorId=window.stageItems?.[active]?.stageKey;
   renderHomeSpecials(items);
   window.stageItems=featured;

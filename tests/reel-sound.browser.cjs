@@ -28,6 +28,7 @@ const films=[
   const base='http://127.0.0.1:'+server.address().port+'/reels.html';
   async function context(options={}){
    const ctx=await browser.newContext(options);
+   await ctx.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000});
    await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
    await ctx.route('https://hcxxcqytnkdvdztnonjw.supabase.co/**',async route=>{
     const req=route.request(),u=new URL(req.url()),headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':'apikey','access-control-allow-private-network':'true'};

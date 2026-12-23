@@ -8,6 +8,7 @@
  const feed=document.createElement('div');feed.className='reel-feed';feed.setAttribute('role','region');feed.setAttribute('aria-label','Scrolling reels');
  let slides=[],slideSignature='',scrollFrame=0,resizeFrame=0,offerTimer=0,offerSignature='';
  const initialId=new URLSearchParams(location.search).get('reel');
+ const shuffleFeed=createPageShuffle(r=>r.id);
  let films=[],packages=[],currentId=null,currentIndex=0,player=null,mediaKey='',busy=false,ready=false,first=true,toastTimer;
  // An explicit mute choice follows the current feed, but a fresh viewer starts with sound.
  let soundMuted=false;
@@ -163,7 +164,7 @@
    }
    if(filmResult.status==='fulfilled'&&Array.isArray(filmResult.value)){
     const target=first?initialId:currentId;
-    films=filmResult.value.filter(r=>r.movie||/^[\w-]{11}$/.test(r.youtube||''));
+    films=shuffleFeed(filmResult.value.filter(r=>r.movie||/^[\w-]{11}$/.test(r.youtube||'')));
     ready=true;first=false;
     const match=films.findIndex(r=>r.id===target);
     render(match>=0?match:Math.min(currentIndex,Math.max(0,films.length-1)));window.reelEngagement?.refresh();

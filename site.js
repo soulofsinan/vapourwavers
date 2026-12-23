@@ -70,13 +70,16 @@ const cards=all('.deck button');
 let active=0,lastMove=Date.now();
 const cardCount=()=>window.stageItems?.length||0;
 function showReel(index){
- const count=cardCount();
+ const count=cardCount(),deck=$('.deck');
+ if(deck)deck.dataset.layers=String(Math.min(7,count));
  active=count?((index%count)+count)%count:0;
  cards.forEach((card,i)=>{
   const available=i<count;
-  const offset=available?(i-active+count)%count:-1;
+  const offset=available?(i-active+count)%count:0;
+  const distance=offset>Math.floor(count/2)?offset-count:offset;
   card.hidden=!available;
-  card.dataset.slot=offset===0?'front':offset===1?'right':offset===count-1&&available?'left':'hidden';
+  const side=distance<0?'left':'right',layer=Math.abs(distance);
+  card.dataset.slot=!available||layer>3?'hidden':layer===0?'front':layer===1?side:side+'-'+layer;
   card.tabIndex=offset===0?0:-1;
   card.setAttribute('aria-hidden',String(card.dataset.slot==='hidden'));
   card.setAttribute('aria-expanded',String(available&&i===active));
@@ -104,15 +107,22 @@ if(cards.length){
  });
  showReel(0);
  setInterval(()=>{
-  if(cardCount()<2||Date.now()-lastMove<6500||reduced.matches||document.hidden||document.body.classList.contains('paused')||dialog.open||
-   $('.showcase').matches(':focus-within')||deck.getBoundingClientRect().bottom<80||deck.getBoundingClientRect().top>innerHeight||deck.matches(':active'))return;
-  showReel(active+1);
- },500);
+  const rect=deck.getBoundingClientRect();
+  // Only keyboard-style focus pauses the motion: a tap on a phone must not
+  // leave the deck permanently stopped. All user/editor/offscreen pauses
+  // restart the dwell instead of unexpectedly jumping as soon as they end.
+  const blocked=cardCount()<2||reduced.matches||document.hidden||document.body.classList.contains('paused')||dialog?.open||
+   !!$('.showcase').querySelector(':focus-visible')||rect.bottom<80||rect.top>innerHeight||deck.matches(':active');
+  if(blocked){lastMove=Date.now();return}
+  if(Date.now()-lastMove>=4000)showReel(active+1);
+ },250);
+ document.addEventListener('visibilitychange',()=>{lastMove=Date.now()});
+ reduced.addEventListener('change',()=>{lastMove=Date.now()});
  const [prev,next,pause]=all('.transport button');
  prev.onclick=()=>showReel(active-1);
  next.onclick=()=>showReel(active+1);
  pause.onclick=()=>{
-  const stopped=document.body.classList.toggle('paused');
+  const stopped=document.body.classList.toggle('paused');lastMove=Date.now();
   siteCopy.attr(pause,'aria-label',stopped?'home_resume':'home_pause',stopped?'Resume motion':'Pause motion');
   pause.textContent=stopped?'▶':'Ⅱ';
  };

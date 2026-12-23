@@ -1,5 +1,14 @@
 window.vapour={url:'https://hcxxcqytnkdvdztnonjw.supabase.co',key:'sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6'};
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
+// Choose a fresh random rank for each item once per page visit. Retain ranks
+// through background data refreshes so the viewer does not jump or reshuffle.
+function createPageShuffle(key,random=Math.random){
+ const ranks=new Map();
+ return rows=>{
+  for(const row of rows){const id=key(row);if(!ranks.has(id))ranks.set(id,random())}
+  return [...rows].sort((a,b)=>ranks.get(key(a))-ranks.get(key(b)));
+ };
+}
 // Reel prices are derived exclusively from their currently active package.
 const validPrice=value=>Number.isInteger(value)&&value>=0;
 const reelAmount=(_reel,pkg)=>packageIsActive(pkg)&&validPrice(pkg.price)?pkg.price:null;
@@ -29,7 +38,10 @@ const isSpecial=(p,now=Date.now())=>specialDeadline(p)!==null&&packageIsActive(p
 const specialBase=(offer,items,now=Date.now())=>isSpecial(offer,now)&&offer.special_base_id!=null?
  items.find(p=>p.id===offer.special_base_id&&packageIsActive(p,now)&&specialDeadline(p)===null)||null:null;
 const specialOriginalPrice=(offer,items,now=Date.now())=>{
- const base=specialBase(offer,items,now);return base&&validPrice(base.price)&&validPrice(offer.price)&&base.price>offer.price?base.price:null;
+ if(!isSpecial(offer,now)||!validPrice(offer.price))return null;
+ const base=specialBase(offer,items,now);
+ const original=offer.special_base_id!=null?base?.price:offer.special_original_price;
+ return validPrice(original)&&original>offer.price?original:null;
 };
 const packageForReel=(reel,items,now=Date.now())=>{
  const direct=items.find(p=>p.id===reel.package_id&&packageIsActive(p,now));

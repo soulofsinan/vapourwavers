@@ -416,3 +416,23 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
  .mobile-nav svg{width:23px;height:23px}
 }
 @media(max-width:350px){.mobile-nav a{font-size:8.5px}.mobile-nav svg{width:21px;height:21px}.place-details{padding:9px}.place-details h2{font-size:16px}}
+
+/* A layered perspective fan: retain the front film at readable size, with
+   three progressively deeper real film cards on either side as available. */
+.deck[data-layers="4"] button,.deck[data-layers="5"] button,.deck[data-layers="6"] button,.deck[data-layers="7"] button{inset:1% 25%}
+.deck [data-slot="front"]{z-index:7}
+.deck [data-slot="left"],.deck [data-slot="right"]{z-index:6}
+.deck [data-slot="left-2"],.deck [data-slot="right-2"]{z-index:5}
+.deck [data-slot="left-3"],.deck [data-slot="right-3"]{z-index:4}
+.deck[data-layers="4"] [data-slot="left"],.deck[data-layers="5"] [data-slot="left"],.deck[data-layers="6"] [data-slot="left"],.deck[data-layers="7"] [data-slot="left"]{transform:perspective(1150px) translate3d(-40%,1%,-55px) rotateY(23deg) rotateZ(-9deg) scale(.86)}
+.deck[data-layers="4"] [data-slot="right"],.deck[data-layers="5"] [data-slot="right"],.deck[data-layers="6"] [data-slot="right"],.deck[data-layers="7"] [data-slot="right"]{transform:perspective(1150px) translate3d(40%,1%,-55px) rotateY(-23deg) rotateZ(9deg) scale(.86)}
+.deck [data-slot="left-2"]{transform:perspective(1150px) translate3d(-63%,3%,-105px) rotateY(29deg) rotateZ(-13deg) scale(.73)}
+.deck [data-slot="right-2"]{transform:perspective(1150px) translate3d(63%,3%,-105px) rotateY(-29deg) rotateZ(13deg) scale(.73)}
+.deck [data-slot="left-3"]{transform:perspective(1150px) translate3d(-82%,5%,-145px) rotateY(32deg) rotateZ(-17deg) scale(.60)}
+.deck [data-slot="right-3"]{transform:perspective(1150px) translate3d(82%,5%,-145px) rotateY(-32deg) rotateZ(17deg) scale(.60)}
+.deck [data-slot$="-2"]:after{background-color:#1b102440}
+.deck [data-slot$="-3"]:after{background-color:#1b102466}
+.deck [data-slot="hidden"]{z-index:0}
+@media(min-width:761px) and (orientation:landscape){
+ .deck[data-layers="4"],.deck[data-layers="5"],.deck[data-layers="6"],.deck[data-layers="7"]{width:94%;margin-inline:auto}
+}

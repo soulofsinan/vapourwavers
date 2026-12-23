@@ -17,6 +17,7 @@ const rows=[
  for(const webgl of process.env.VW_SKIP_WEBGL==='1'?[false]:[false,true]){
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox',...(webgl?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--disable-webgl'])]});
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+   await context.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000});
  await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  const page=await context.newPage();let data={packages,homepage,reels:rows,site_copy:[]},failed=false;
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -98,8 +99,8 @@ const rows=[
  // Refresh preserves the selected package by its stable ID, while position and title can change.
  data={...data,packages:[...packages.slice(1),{...packages[0],name:'Updated Package',position:8}]};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await page.waitForFunction(()=>document.querySelector('[data-film="1"] .card-package').textContent==='Updated Package');
- assert.equal(await page.locator('.showcase output').textContent(),'02 / 02');
+ await page.waitForFunction(()=>document.querySelector('[data-film="0"] .card-package').textContent==='Updated Package');
+ assert.equal(await page.locator('.showcase output').textContent(),'01 / 02');
  // A removed video immediately disappears from Home; a single remaining video
  // must still be playable, and no placeholders are shown at zero uploads.
  data={...data,reels:[rows[0]]};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
