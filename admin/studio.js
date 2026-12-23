@@ -553,14 +553,25 @@ packageForm.elements.specialBase.onchange=()=>{
   const nextName=('Special Offer – '+base.name).slice(0,40);
   if(!f.packageName.value.trim()||f.packageName.value===suggestedOfferName)f.packageName.value=nextName;
   suggestedOfferName=nextName;
-  if(f.price.value.trim()&&Number(f.price.value)>=base.price)f.price.value='';
+  if(f.newSpecialPrice.value.trim()&&Number(f.newSpecialPrice.value)>=base.price)f.newSpecialPrice.value='';
  }else suggestedOfferName='';
- showBaseHelp();
+ showBaseHelp();updateSpecialEventMode();
 };
 function updateSpecialEventMode(){
- const special=selectedPackage===null?packageForm.elements.packageType.value==='special':!!selectedPackageRow?.special_until;
- $('#packagePriceLabel').textContent=special?'Special Offer Amount (₹)':'Price in rupees';
- $('#specialEventFields').hidden=!special;packageForm.elements.specialEvent.disabled=!special;
+ const f=packageForm.elements,creating=selectedPackage===null;
+ const special=creating?f.packageType.value==='special':!!selectedPackageRow?.special_until;
+ const base=special?packages.find(p=>String(p.id)===String(creating?f.specialBase.value:selectedPackageRow?.special_base_id)):null;
+ // Regular-price input is never used for a special offer's amount.
+ $('#packagePriceLabel').textContent='Price in rupees';
+ $('#regularPriceField').hidden=special&&!base;
+ f.price.disabled=special;f.price.required=!special;
+ if(special)f.price.value=base?.price??'';
+ f.newSpecialPrice.disabled=!creating||!special;f.newSpecialPrice.required=creating&&special;
+ f.offerPrice.disabled=creating;f.offerPrice.required=!!selectedPackageRow?.special_until;
+ const eventFields=$('#specialEventFields');
+ const priceLabel=(creating?f.newSpecialPrice:f.offerPrice).closest('label');
+ if(eventFields.nextElementSibling!==priceLabel)priceLabel.before(eventFields);
+ eventFields.hidden=creating&&!special;f.specialEvent.disabled=creating&&!special;
 }
 function syncSeasonCreate(){
  const special=packageForm.elements.packageType.value==='special';
@@ -569,7 +580,13 @@ function syncSeasonCreate(){
  const field=packageForm.elements.seasonDays;
  field.disabled=!special||selectedPackage!==null;field.required=special&&selectedPackage===null;updateSpecialEventMode();
 }
-packageForm.elements.packageType.onchange=syncSeasonCreate;
+let regularDraftPrice='';
+packageForm.elements.packageType.onchange=()=>{
+ const f=packageForm.elements;
+ if(f.packageType.value==='special')regularDraftPrice=f.price.value;
+ else f.price.value=regularDraftPrice;
+ syncSeasonCreate();
+};
 function updateSeasonEdit(){
  const p=selectedPackageRow;
  $('#seasonStatus').textContent=seasonText(p);
@@ -577,6 +594,8 @@ function updateSeasonEdit(){
  $('#clearSeason').hidden=!p?.special_until;
  const base=packages.find(row=>row.id===p?.special_base_id);
  $('#linkedOfferStatus').hidden=!base;
+ $('#applySeason').disabled=!!p&&!p.special_until&&!availablePackage(p);
+
  if(base){const warning=Number(p.price)>=Number(base.price)?' This offer is no longer lower than the original price. Update its amount to restore the discount.':'';$('#linkedOfferStatus').textContent='Linked discount for '+base.name+' · Original '+labelPrice(base.price)+'. Making this package regular removes the discount link.'+warning;}
 }
 function packageFormMode(){
@@ -594,7 +613,7 @@ function packageFormMode(){
 function clearPackage(focus=false){
  selectedPackage=null;selectedPackageRow=null;
  const f=packageForm.elements;
- f.packageName.value='';f.price.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.packageType.value='regular';f.specialBase.value='';suggestedOfferName='';showBaseHelp();f.seasonDays.value='7';f.renewDays.value='7';
+ f.packageName.value='';f.price.value='';regularDraftPrice='';f.newSpecialPrice.value='';f.offerPrice.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.packageType.value='regular';f.specialBase.value='';suggestedOfferName='';showBaseHelp();f.seasonDays.value='7';f.renewDays.value='7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.remove('active');
  if(focus){packageForm.scrollIntoView({block:'center'});f.packageName.focus({preventScroll:true})}
@@ -605,24 +624,38 @@ function choosePackage(p){
  selectedPackage=p.id;selectedPackageRow=p;
  const f=packageForm.elements;
  f.packageName.value=p.name;
- f.price.value=p.price;
+ f.price.value=p.price;f.offerPrice.value=p.special_until?p.price:'';
  f.description.value=p.description||'';f.specialEvent.value=p.special_event||'';
  f.featured.value=p.reel_id||'';f.renewDays.value='7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.toggle('active',item.dataset.id===String(p.id));
 }
+function wholePrice(field){
+ const price=Number(field.value);
+ if(!field.value.trim()||!Number.isInteger(price)||price<0||price>999999)throw Error('Enter a whole rupee price between 0 and 999999.');
+ return price;
+}
+function offerAmount(field,base){
+ const price=wholePrice(field);
+ if(base&&price>=Number(base.price))throw Error('Offer price must be lower than '+labelPrice(base.price)+'.');
+ return price;
+}
+function eventName(f){
+ const value=f.specialEvent.value.trim()||null;
+ if(value&&value.length>80)throw Error('Event name must be 80 characters or fewer.');
+ return value;
+}
 packageForm.onsubmit=e=>{
  e.preventDefault();
  run(async()=>{
   const f=packageForm.elements;
-  const name=f.packageName.value.trim(),price=Number(f.price.value),description=f.description.value.trim(),reel_id=f.featured.value||null;
-  const special_event=f.specialEvent.disabled?null:f.specialEvent.value.trim()||null;
-  if(special_event&&special_event.length>80)throw Error('Event name must be 80 characters or fewer.');
+  const name=f.packageName.value.trim(),description=f.description.value.trim(),reel_id=f.featured.value||null;
+  const special=selectedPackageRow?!!selectedPackageRow.special_until:f.packageType.value==='special';
+  const price=wholePrice(special?(selectedPackageRow?f.offerPrice:f.newSpecialPrice):f.price);
+  const special_event=special?eventName(f):null;
   if(!name||name.length>40)throw Error('Enter a package name of 1–40 characters.');
-  if(!f.price.value.trim()||!Number.isInteger(price)||price<0||price>999999)throw Error('Enter a whole rupee price between 0 and 999999.');
   if(description.length>500)throw Error('Description must be 500 characters or fewer.');
   if(!selectedPackageRow){
-   const special=f.packageType.value==='special';
    const args={p_name:name,p_price:price,p_description:description};
    let linked=false;
    if(special){
@@ -661,11 +694,33 @@ async function setSpecial(days){
   await refresh();throw result.error;
  }
  const value=Array.isArray(result.data)?result.data[0]:result.data;
- if(selectedPackageRow?.id===p.id){selectedPackageRow={...selectedPackageRow,special_until:value.special_until,special_base_id:value.special_base_id??null,special_event:value.special_event??null};if(days==null)packageForm.elements.specialEvent.value='';}
+ if(selectedPackageRow?.id===p.id){selectedPackageRow={...selectedPackageRow,special_until:value.special_until,special_base_id:value.special_base_id??null,special_event:value.special_event??null};if(days==null){packageForm.elements.specialEvent.value='';packageForm.elements.price.value=value.price??p.price;packageForm.elements.offerPrice.value='';}}
  await refresh();
  notify(days==null?'Package is now regular.':'Special duration saved. The package expires automatically.');
 }
-$('#applySeason').onclick=()=>run(()=>setSpecial(seasonDuration(packageForm.elements.renewDays)));
+$('#applySeason').onclick=()=>run(async()=>{
+ const p=selectedPackageRow,f=packageForm.elements;
+ if(!p)return;
+ const days=seasonDuration(f.renewDays);
+ if(!p.special_until){
+  if(!availablePackage(p))throw Error('Restore this regular package before starting a special offer.');
+  if(f.packageName.value.trim()!==p.name||Number(f.price.value)!==Number(p.price)||f.description.value.trim()!==(p.description||'')||(f.featured.value||null)!==(p.reel_id==null?null:String(p.reel_id)))throw Error('Save your regular package edits before starting a special offer.');
+  const price=offerAmount(f.offerPrice,p);
+  const result=await checked(api.rpc('create_linked_seasonal_offer',{p_base_id:p.id,p_name:('Special Offer – '+p.name).slice(0,40),p_price:price,p_description:p.description||'',p_days:days,p_event:eventName(f)}));
+  const row=Array.isArray(result)?result[0]:result;
+  await refresh();choosePackage(packages.find(x=>x.id===row?.id));
+  notify('Separate special offer started. Regular price is unchanged.');return;
+ }
+ const base=packages.find(x=>x.id===p.special_base_id),price=offerAmount(f.offerPrice,base),special_event=eventName(f);
+ if(price!==p.price||special_event!==(p.special_event??null)){
+  // Save price and event against the unchanged original offer, then renew with server time.
+  let request=api.from('packages').update({price,special_event}).eq('id',p.id).eq('price',p.price).eq('special_until',p.special_until).eq('active',activePackage(p));
+  request=p.special_event?request.eq('special_event',p.special_event):request.is('special_event',null);
+  const saved=await checked(request.select().single());
+  selectedPackageRow=saved;
+  try{await setSpecial(days)}catch(error){throw Error('Special price saved, but duration was not renewed. Try renewing again: '+error.message)}
+ }else await setSpecial(days);
+});
 $('#clearSeason').onclick=()=>run(()=>setSpecial(null));
 function orderControls(type,rows,row,visible=rows){
  const bar=document.createElement('aside');
@@ -849,7 +904,7 @@ async function refresh(){
   initial?checked(api.from('homepage').select('*').eq('id',1).single()):null,
   checked(api.from('places').select('name').order('name'))
  ]);
- const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&packageForm.elements.specialEvent.value===(selectedPackageRow.special_event||'')&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
+ const isPackageClean=selectedPackageRow&&(selectedPackageRow.special_until||!packageForm.elements.offerPrice.value.trim())&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number((selectedPackageRow.special_until?packageForm.elements.offerPrice:packageForm.elements.price).value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&packageForm.elements.specialEvent.value===(selectedPackageRow.special_event||'')&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
  reels=rows;packages=offers;places=locationRows;
  updateSpecialBaseChoices();
  updatePlaceChoices();drawPlaces();

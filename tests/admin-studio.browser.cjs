@@ -183,6 +183,7 @@ const mock=String.raw`
   await page.locator('[data-view=packages]').click();await page.locator('#newPackage').click();
   await page.locator('#packageForm [name=packageName]').fill('Festival offer');await page.locator('#packageForm [name=price]').fill('600');
   await page.locator('#packageForm [name=packageType]').selectOption('special');
+  await page.locator('#packageForm [name=newSpecialPrice]').fill('600');
   const days=page.locator('#packageForm [name=seasonDays]');assert(await days.isVisible());await days.fill('0');assert.equal(await days.evaluate(el=>el.checkValidity()),false);await days.fill('1');
   await page.getByRole('button',{name:'Create package',exact:true}).click();
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('#packageList article b')).some(b=>b.textContent==='Festival offer'));
@@ -203,26 +204,42 @@ const mock=String.raw`
   // Create a separate discount offer linked to the newly regular Festival base.
   await page.locator('[data-view=packages]').click();await page.locator('#newPackage').click();
   await page.locator('#packageForm [name=packageType]').selectOption('special');
-  assert.equal(await page.locator('#packagePriceLabel').innerText(),'Special Offer Amount (₹)');await page.locator('#packageForm [name=specialEvent]').fill('Eid Offer');
+  assert.equal(await page.locator('#packagePriceLabel').textContent(),'Price in rupees');assert(await page.locator('#packageForm [name=newSpecialPrice]').isVisible());await page.locator('#packageForm [name=specialEvent]').fill('Eid Offer');
   const baseChoice=page.locator('#packageForm [name=specialBase]');await baseChoice.selectOption(String(special.id));
   assert.equal(await page.locator('#packageForm [name=packageName]').inputValue(),'Special Offer – Festival offer');
   assert.match(await page.locator('#specialBaseHelp').innerText(),/Original Festival offer.*₹600/);
-  await page.locator('#packageForm [name=price]').fill('600');
+  assert.equal(await page.locator('#packageForm [name=price]').inputValue(),'600');assert(await page.locator('#packageForm [name=price]').isDisabled());
+  await page.locator('#packageForm [name=newSpecialPrice]').fill('600');
   await page.getByRole('button',{name:'Create package',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('must be lower'));
-  await page.locator('#packageForm [name=price]').fill('400');
+  await page.locator('#packageForm [name=newSpecialPrice]').fill('400');
   await page.getByRole('button',{name:'Create package',exact:true}).click();await page.waitForFunction(()=>window.__mock.db.packages.some(p=>p.name==='Special Offer – Festival offer'));
   const linkedOffer=(await getDB()).packages.find(p=>p.name==='Special Offer – Festival offer');
   assert.equal(linkedOffer.special_event,'Eid Offer');assert.equal(linkedOffer.special_base_id,special.id);assert.notEqual(linkedOffer.id,special.id);assert.equal(linkedOffer.price,400);assert.equal((await getDB()).packages.find(p=>p.id===special.id).price,600);
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('#packageList article')).some(a=>a.textContent.includes('Discount on Festival offer')));
   assert.match(await page.locator('#linkedOfferStatus').innerText(),/Original ₹600/);
-  await page.locator('#packageForm [name=price]').fill('700');await page.getByRole('button',{name:'Save package',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('must be lower'));assert.equal((await getDB()).packages.find(p=>p.id===linkedOffer.id).price,400);
-  await page.locator('#packageForm [name=price]').fill('400');await page.locator('#packageForm [name=specialEvent]').fill('Eid Special');await page.getByRole('button',{name:'Save package',exact:true}).click();await page.waitForFunction(()=>window.__mock.db.packages.find(p=>p.name==='Special Offer – Festival offer').special_event==='Eid Special');
+  assert.equal(await page.locator('#packageForm [name=price]').inputValue(),'600');assert(await page.locator('#packageForm [name=price]').isDisabled());
+  await page.locator('#packageForm [name=offerPrice]').fill('700');await page.getByRole('button',{name:'Save package',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('must be lower'));assert.equal((await getDB()).packages.find(p=>p.id===linkedOffer.id).price,400);
+  await page.locator('#packageForm [name=offerPrice]').fill('400');await page.locator('#packageForm [name=specialEvent]').fill('Eid Special');await page.getByRole('button',{name:'Save package',exact:true}).click();await page.waitForFunction(()=>window.__mock.db.packages.find(p=>p.name==='Special Offer – Festival offer').special_event==='Eid Special');
   await page.locator('#packageForm [name=renewDays]').fill('10');await page.getByRole('button',{name:'Renew special',exact:true}).click();
   await page.waitForFunction(()=>window.__mock.log.some(row=>row[1]==='set_package_special'&&row[2].p_id===window.__mock.db.packages.find(p=>p.name==='Special Offer – Festival offer').id));
   assert.equal((await getDB()).packages.find(p=>p.id===linkedOffer.id).special_base_id,special.id);assert.equal((await getDB()).packages.find(p=>p.id===linkedOffer.id).special_event,'Eid Special');
   await page.getByRole('button',{name:'Make regular',exact:true}).click();
   await page.waitForFunction(()=>window.__mock.db.packages.find(p=>p.name==='Special Offer – Festival offer').special_base_id===null);
   assert.equal((await getDB()).packages.find(p=>p.id===linkedOffer.id).special_until,null);assert.equal((await getDB()).packages.find(p=>p.id===linkedOffer.id).special_event,null);assert.equal(await page.locator('#packagePriceLabel').innerText(),'Price in rupees');
+  // Start a separate promo directly from a regular package, never overwrite the original price/expiry.
+  await page.locator('#packageList article').filter({has:page.locator('b',{hasText:/^Festival offer$/})}).getByRole('button',{name:'Edit',exact:true}).click();
+  const regular=await page.locator('#packageForm [name=price]').inputValue();assert.equal(regular,'600');
+  const promoField=page.locator('#packageForm [name=offerPrice]');assert(await promoField.isVisible());assert.equal(await promoField.inputValue(),'');
+  assert.equal(await promoField.evaluate(el=>el.closest('label').nextElementSibling.querySelector('input').name),'renewDays');
+  await promoField.fill('600');await page.getByRole('button',{name:'Start special',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('must be lower'));
+  await promoField.fill('350');await page.locator('#packageForm [name=specialEvent]').fill('Holiday offer');await page.getByRole('button',{name:'Start special',exact:true}).click();
+  await page.waitForFunction(()=>window.__mock.db.packages.some(p=>p.special_event==='Holiday offer'));
+  const originalAfter=(await getDB()).packages.find(p=>p.id===special.id);assert.equal(originalAfter.price,600);assert.equal(originalAfter.special_until,null);
+  const promo=(await getDB()).packages.find(p=>p.special_event==='Holiday offer');assert.equal(promo.special_base_id,special.id);assert.equal(promo.price,350);assert(promo.special_until);
+  await page.waitForFunction(()=>document.querySelector('#applySeason').textContent==='Renew special');
+  assert.equal(await page.locator('#packageForm [name=price]').inputValue(),'600');assert.equal(await promoField.inputValue(),'350');
+  await promoField.fill('300');await page.getByRole('button',{name:'Renew special',exact:true}).click();await page.waitForFunction(()=>window.__mock.log.some(l=>l[1]==='set_package_special'&&l[2].p_id===window.__mock.db.packages.find(p=>p.special_event==='Holiday offer').id));
+  assert.equal((await getDB()).packages.find(p=>p.id===promo.id).price,300);assert.equal((await getDB()).packages.find(p=>p.id===special.id).price,600);
   for(const viewport of [{width:320,height:700},{width:390,height:844},{width:820,height:1180},{width:1280,height:800}]){await page.setViewportSize(viewport);for(const view of ['new','reels','packages','places','home','content']){await page.locator('[data-view='+view+']').click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${view} overflow at ${viewport.width}px`);}}
   if(process.env.VW_SCREENSHOTS){await page.locator('#notice').waitFor({state:'hidden'});fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});for(const viewport of [{width:320,height:700},{width:390,height:844},{width:1280,height:800}]){await page.setViewportSize(viewport);for(const view of ['new','reels','packages','places','home','content']){await page.locator('[data-view='+view+']').click();await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,view+'-'+viewport.width+'.png'),fullPage:true});}}await page.emulateMedia({colorScheme:'dark'});await page.setViewportSize({width:390,height:844});for(const view of ['new','reels','packages','places','home','content']){await page.locator('[data-view='+view+']').click();await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,view+'-390-dark.png'),fullPage:true});}}
   // A page reload and a new tab in the same browser context restore editor access.
