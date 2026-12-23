@@ -1,4 +1,15 @@
 window.vapour={url:'https://hcxxcqytnkdvdztnonjw.supabase.co',key:'sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6'};
+// Public, owner-controlled Worker endpoint. No R2 or service credentials.
+window.VW_R2_ENDPOINT = 'https://vapourwavers-media.m-sinu2005-3.workers.dev';
+const movieProvider=row=>row?.movie_provider==='r2'?'r2':'supabase';
+function r2MediaURL(path){
+ const endpoint=window.VW_R2_ENDPOINT;
+ if(typeof endpoint!=='string'||!endpoint||!path)return null;
+ const url=new URL(endpoint);
+ if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('Invalid R2 endpoint');
+ return url.href.replace(/\/+$/,'')+'/media/'+encodeURIComponent(path);
+}
+const movieURL=row=>!row?.movie?null:movieProvider(row)==='r2'?r2MediaURL(row.movie):vapour.url+'/storage/v1/object/public/films/'+encodeURIComponent(row.movie);
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
 // Choose a fresh random rank for each item once per page visit. Retain ranks
 // through background data refreshes so the viewer does not jump or reshuffle.
@@ -23,7 +34,7 @@ async function readTable(name,order){
 }
 window.loadReels=async()=>{
  const root=vapour.url+'/storage/v1/object/public/films/';
- return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(({amount:legacyAmount,...r})=>({...r,cover:r.cover?root+encodeURIComponent(r.cover):null,movie:r.movie?root+encodeURIComponent(r.movie):null}));
+ return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(({amount:legacyAmount,...r})=>({...r,cover:r.cover?root+encodeURIComponent(r.cover):null,movie:movieURL(r)}));
 };
 
 // Seasonal packages expire at the server-provided deadline. The public RLS

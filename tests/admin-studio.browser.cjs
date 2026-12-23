@@ -64,12 +64,29 @@ const mock=String.raw`
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
-  let r2Requests=0,r2Response={usedBytes:2250000000,limitBytes:8000000000},r2HttpStatus=200;
+  await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(new URL(u).origin===origin&&new URL(u).pathname==='/data.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'data.js'),'utf8').replace(/window\.VW_R2_ENDPOINT = '[^']*';/, "window.VW_R2_ENDPOINT = '';")});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
+  let r2Requests=0,r2Response={usedBytes:2250000000,limitBytes:8000000000},r2HttpStatus=200;const r2Objects=new Map(),r2Operations=[];
   await page.route('https://r2.example.invalid/**',async route=>{
-   const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET, OPTIONS','access-control-allow-headers':'authorization, accept','cache-control':'no-store'};
+   const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET, PUT, DELETE, OPTIONS','access-control-allow-headers':'authorization, accept, content-type','cache-control':'no-store'};
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
-   assert.equal(route.request().method(),'GET');assert.equal(route.request().url(),'https://r2.example.invalid/api/usage');
+   const url=new URL(route.request().url()),method=route.request().method();
+   if(url.pathname.includes('/media/'))return route.fulfill({status:200,headers,contentType:'video/mp4',body:videoFixture});
+   if(url.pathname.includes('/upload/')){
+    assert.equal(route.request().headers().authorization,'Bearer synthetic-access-token');
+    const key=url.pathname.split('/').pop();
+    if(method==='PUT'){
+     assert.equal(route.request().headers()['content-type'],'video/mp4');
+     const body=route.request().postDataBuffer();assert(body.length>0);
+     r2Objects.set(key,body);r2Operations.push(['PUT',key]);
+     return route.fulfill({status:201,headers,contentType:'application/json',body:JSON.stringify({key,size:body.length})});
+    }
+    if(method==='DELETE'){
+     r2Objects.delete(key);r2Operations.push(['DELETE',key]);
+     return route.fulfill({status:200,headers,contentType:'application/json',body:'{"removed":true}'});
+    }
+    throw Error('Unexpected media method');
+   }
+   assert.equal(method,'GET');assert.equal(route.request().url(),'https://r2.example.invalid/api/usage');
    assert.equal(route.request().headers().authorization,'Bearer synthetic-access-token');
    r2Requests++;
    return route.fulfill({status:r2HttpStatus,headers,contentType:'application/json',body:JSON.stringify(r2Response)});
@@ -313,7 +330,14 @@ const mock=String.raw`
   await back();await source('Upload video');assert(await page.locator('#upload [name=movie]').isVisible());assert.equal(await page.locator('#upload [name=movie]').evaluate(e=>e.checkValidity()),false);
   await page.evaluate(()=>{window.__mock.compressions=0;window.compressReel=async(file,{onProgress,signal})=>{window.__mock.compressions++;onProgress(.25,1);await new Promise(r=>setTimeout(r,350));if(signal.aborted)throw Error('Cancelled');onProgress(.75,1);await new Promise(r=>setTimeout(r,350));return new File([file],'converted.mp4',{type:'video/mp4'})}});
   await movie.setInputFiles({name:'converted.mov',mimeType:'video/quicktime',buffer:videoFixture});assert.equal(await page.evaluate(()=>window.__mock.compressions),0);await next();assert.equal(await page.evaluate(()=>window.__mock.compressions),0);await next();await next();assert.equal(await page.evaluate(()=>window.__mock.compressions),0);assert(await page.locator('#prepareVideo').isVisible());await prepare();await page.waitForFunction(()=>document.querySelector('#size').textContent.includes('Compressing 25%'));assert(await page.locator('#processing progress').isVisible());assert.equal(await page.locator('#processing progress').evaluate(p=>p.value),.25);if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'wizard-compression-390.png')});await page.waitForFunction(()=>document.querySelector('#thumbnailStatus').textContent.includes('Automatic thumbnail ready'));assert.equal(await page.evaluate(()=>window.__mock.compressions),1);
-  await page.getByRole('button',{name:'Save changes'}).click();await page.waitForFunction(()=>document.querySelector('#publicationStatus').textContent==='Reel updated');const converted=(await getDB()).reels.find(r=>r.id===linked.id);assert(converted.movie);assert.equal(converted.youtube,null);
-  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, package-derived sections and inline package creation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore/delete from 0 and 10 packages with reel retention, homepage and all manifest website copy, search/validation/reset, required new reel details, package-only pricing, places catalog and editable descriptions, legacy compatibility, independent Supabase and R2 usage with disconnected/connected/error handling, engagement counts, comment removal and like reset, refresh and errors, seasonal packages, automatic expiry, renewal and regular conversion, linked discount offers, standalone original price validation and renewal, event labels and preservation, and overflow checks.');
+  await page.evaluate(()=>window.VW_R2_ENDPOINT='https://r2.example.invalid/api');
+  await page.getByRole('button',{name:'Save changes'}).click();await page.waitForFunction(()=>document.querySelector('#publicationStatus').textContent==='Reel updated');const converted=(await getDB()).reels.find(r=>r.id===linked.id);assert(converted.movie);assert.equal(converted.youtube,null);assert.equal(converted.movie_provider,'r2');assert(r2Objects.has(converted.movie));assert.equal(await page.evaluate(key=>window.__mock.media[key],converted.movie),undefined);
+  await page.locator('[data-view=reels]').click();await page.locator('#library article').filter({hasText:'Linked reel'}).getByRole('button',{name:'Edit',exact:true}).click();
+  assert.match(await page.locator('.previews video').getAttribute('src'),new RegExp('/media/'+converted.movie));
+  await page.locator('#clearReel').click();await page.locator('[data-view=reels]').click();page.once('dialog',d=>d.accept());await page.locator('#library article').filter({hasText:'Linked reel'}).getByRole('button',{name:'Remove'}).click();
+  await page.waitForFunction(()=>!window.__mock.db.reels.some(r=>r.title==='Linked reel'));
+  for(let i=0;i<40&&r2Objects.has(converted.movie);i++)await page.waitForTimeout(100);
+  assert(!r2Objects.has(converted.movie));assert(r2Operations.some(([verb,id])=>verb==='DELETE'&&id===converted.movie));
+  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, package-derived sections and inline package creation, automatic JPEG frame extraction, custom thumbnail override and cleanup, upload progress/error/retry, upload/edit/remove, custom package create/description/featured/order/archive/restore/delete from 0 and 10 packages with reel retention, homepage and all manifest website copy, search/validation/reset, required new reel details, package-only pricing, places catalog and editable descriptions, legacy compatibility, independent Supabase and R2 usage with disconnected/connected/error handling, R2 upload/preview/removal and legacy Supabase retention, engagement counts, comment removal and like reset, refresh and errors, seasonal packages, automatic expiry, renewal and regular conversion, linked discount offers, standalone original price validation and renewal, event labels and preservation, and overflow checks.');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

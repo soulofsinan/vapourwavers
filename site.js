@@ -49,12 +49,16 @@ if($('.form select')){
 
  function draft(){
   const date=$('input[type=date]').value;
+  const time=$('input[type=time]')?.value||'';
+  const validTime=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+  const [hours,minutes]=validTime?time.split(':'):[];
+  const clock=validTime?(Number(hours)%12||12)+':'+minutes+' '+(Number(hours)<12?'AM':'PM'):'';
   const venue=$('input[type=text]').value.trim();
   const item=select.value?select.selectedOptions[0].textContent:'an event';
-  const message='Can I check availability for '+item+(date?' on '+date.split('-').reverse().join('/'):'')+(venue?' at '+venue:'')+'?';
+  const message='Can I check availability for '+item+(date?' on '+date.split('-').reverse().join('/'):'')+(clock?' at '+clock:'')+(venue?' at '+venue:'')+'?';
   all('.chat').forEach(a=>a.href=chatURL(message));
  }
- $('.form').oninput=draft;
+ $('.form').oninput=draft;$('.form').onchange=draft;
  window.updateChoices=packages=>{
   const choice=choicesLoaded?select.value:id;choicesLoaded=true;
   const general=new Option(siteCopy.get('contact_general_label','General enquiry'),'');general.dataset.copy='contact_general_label';select.replaceChildren(general);

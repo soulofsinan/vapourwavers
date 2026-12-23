@@ -464,3 +464,38 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .package-share-hint,.package-share-feedback{margin:0;font-size:11px;color:#d1bdd9;line-height:1.35;text-align:center;max-width:none}
 .package-share-feedback{font-size:12px;color:var(--accent)}
 @media(max-width:760px){.package-actions{gap:8px}.package-share-trigger{min-height:44px;padding:11px 14px;font-size:14px}.package-share-header{padding:14px 15px 11px}.package-share-preview{padding:10px 12px}.package-share-bottom{padding:11px 14px max(12px,env(safe-area-inset-bottom));gap:6px}.package-share-dialog{max-height:88dvh}.package-share-header h2{font-size:21px}.package-share-actions button{font-size:13px}}
+
+/* Separate package actions: keep the original booking link and make the film
+   gallery independently reachable with a real 44px+ touch target. */
+.package-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,82px);gap:7px;align-items:stretch;min-width:0}
+.rows .package-row>a{min-width:0;margin:0;gap:10px}
+.rows .package-row>a:hover{transform:none}
+.package-gallery-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 7px;border:1px solid #e9b4eb55;border-radius:15px;background:#ffffff0a;color:var(--accent);font-size:12px;font-weight:700;min-width:44px;min-height:48px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.package-gallery-button svg{width:23px;height:23px;flex:none}
+.package-gallery-button:hover{border-color:var(--accent);background:#ffffff15}
+.gallery-package-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid #e9b4eb40;background:#ffffff09;border-radius:15px;padding:15px 17px;margin:18px 0 0;max-width:900px}
+.gallery-package-banner>div{display:grid;gap:5px;min-width:0}
+.gallery-package-banner small{font-size:11px;color:#ddc1e6;letter-spacing:.04em}
+.gallery-selected-package{font-size:clamp(17px,2vw,25px);line-height:1.2;overflow-wrap:anywhere}
+.gallery-package-unavailable{font-size:15px;line-height:1.3;color:#ffcda3}
+.gallery-package-banner .gallery-package-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gallery-package-actions a,.gallery-package-actions button{min-height:42px;display:flex;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #ffffff30;border-radius:10px;color:var(--accent);background:transparent;font-size:13px;font-weight:650;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.gallery-package-actions a:hover,.gallery-package-actions button:hover{border-color:var(--accent)}
+.gallery-tools{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(135px,1fr));max-width:1050px}
+.gallery-package-banner:not([hidden])+.gallery-tools{margin-top:12px}
+.booking-datetime{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.booking-datetime label{min-width:0}
+.booking-datetime input{width:100%;min-width:0;padding:12px 10px}
+@media(max-width:1000px){.gallery-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-tools #search{grid-column:auto}}
+@media(max-width:760px){
+ .package-row{grid-template-columns:minmax(0,1fr) 64px;gap:6px}
+ .package-gallery-button{font-size:11px;padding:8px 4px;border-radius:14px}
+ .package-gallery-button svg{width:21px;height:21px}
+ .rows .package-row>a{padding:13px 12px;gap:7px}
+ .gallery-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gallery-tools #search{grid-column:auto}
+ .gallery-package-banner{padding:12px;gap:9px}
+ .gallery-package-actions a,.gallery-package-actions button{font-size:12px;min-height:44px;padding:8px 11px}
+ .booking-datetime{gap:8px}
+ .booking-datetime input{padding-inline:7px;font-size:14px}
+}
+@media(max-width:350px){.booking-datetime{grid-template-columns:1fr;gap:0}.package-row{grid-template-columns:minmax(0,1fr) 56px}}

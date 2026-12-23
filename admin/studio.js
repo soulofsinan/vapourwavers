@@ -326,7 +326,7 @@ async function prepare(){
  if(changed&&editing&&!source&&thumbnailMode.value==='auto')thumbnailMode.value='keep';
  applyThumbnailMode();
  if(!source){
-  if(editing?.movie)preview($('video'),storage.getPublicUrl(editing.movie).data.publicUrl);
+  if(editing?.movie)preview($('video'),movieURL(editing));
   return;
  }
  $('#processing').hidden=false;
@@ -387,7 +387,7 @@ function syncSourceMode(changed=false){
   else applyThumbnailMode();
   preview($('.previews video'),null);
  }else{
-  if(changed&&editing?.movie&&!fields.movie.files[0])preview($('.previews video'),storage.getPublicUrl(editing.movie).data.publicUrl);
+  if(changed&&editing?.movie&&!fields.movie.files[0])preview($('.previews video'),movieURL(editing));
   if(changed&&!editing&&thumbnailMode.value==='custom'&&!fields.cover.files[0])setThumbnailMode('auto');
   else applyThumbnailMode();
  }
@@ -406,7 +406,7 @@ function sourceFileChanged(){
  if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
  if(changed&&editing&&!source&&thumbnailMode.value==='auto')thumbnailMode.value='keep';
  if(source&&source.type==='video/mp4')preview($('video'),URL.createObjectURL(source));
- else if(!source&&editing?.movie)preview($('video'),storage.getPublicUrl(editing.movie).data.publicUrl);
+ else if(!source&&editing?.movie)preview($('video'),movieURL(editing));
  applyThumbnailMode();updatePublish();
 }
 fields.movie.onchange=sourceFileChanged;
@@ -479,7 +479,7 @@ function edit(row){
  fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
  fields.source_mode.value=row.youtube?'youtube':'upload';lastSourceMode=fields.source_mode.value;
  syncSourceMode();setThumbnailMode('keep');
- preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
+ preview($('video'),movieURL(row));
  $('#editorTitle').textContent='Edit Reel';
  $('#clearReel').textContent='Cancel edit';
  showView('new');
@@ -497,6 +497,7 @@ form.onreset=()=>{
 // A different device may have replaced the media since this form was opened.
 function matching(request,row){
  let q=request.eq('id',row.id).eq('cover',row.cover).eq('title',row.title).eq('section',row.section);
+ if(row.movie_provider)q=q.eq('movie_provider',row.movie_provider);
  for(const key of ['package_id','place','description']){q=row[key]==null?q.is(key,null):q.eq(key,row[key]);}
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
@@ -1128,7 +1129,7 @@ function drawReels(){
    await checked(matching(api.from('reels').delete(),row).select().single());
    if(editing?.id===row.id)form.reset();
    await refresh();
-   await cleanupUnused([row.movie,row.cover]);notify('Reel removed.');
+   await cleanupUnused([ownedMovie(row),ownedCover(row)]);notify('Reel removed.');
   });
   info.append(tag,name,details,badge,update,manage,remove);article.append(img,info);if(canOrder)article.append(orderControls('reels',reels,row));$('#library').append(article);
  }
@@ -1236,20 +1237,43 @@ $('#resetLikes').onclick=()=>run(async()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#studio').hidden&&!$('#reels').hidden)void refreshEngagement()});
 setInterval(()=>{if(!document.hidden&&!$('#studio').hidden&&!$('#reels').hidden&&!engagementDialog.open&&!locked)void refreshEngagement()},30000);
 
-async function cleanup(paths){
- const files=paths.filter(Boolean);
- if(files.length){
-  const {error}=await storage.remove(files);
+const mediaFile=(path,provider='supabase')=>path?{path,provider}:null;
+const ownedMovie=row=>mediaFile(row?.movie,movieProvider(row));
+const ownedCover=row=>mediaFile(row?.cover);
+const sameMedia=(a,b)=>a?.path===b?.path&&a?.provider===b?.provider;
+async function r2MediaRequest(method,path,blob){
+ const endpoint=r2MediaURL(path);
+ if(!endpoint)throw Error('Cloudflare R2 is not connected.');
+ const {session}=await checked(api.auth.getSession());
+ if(!session?.access_token)throw Error('Sign in again to access Cloudflare R2.');
+ const url=endpoint.replace('/media/','/upload/');
+ const headers={Authorization:'Bearer '+session.access_token};
+ if(blob)headers['Content-Type']='video/mp4';
+ const response=await fetch(url,{method,headers,body:blob,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+ const result=await response.json().catch(()=>null);
+ if(!response.ok)throw Error(typeof result?.error==='string'?result.error:'Cloudflare media request failed.');
+ return result;
+}
+async function cleanup(files){
+ const supabase=files.filter(file=>file.provider==='supabase').map(file=>file.path);
+ const r2=files.filter(file=>file.provider==='r2');
+ if(supabase.length){
+  const {error}=await storage.remove(supabase);
   void refreshStorage();
   if(error)throw Error('Gallery updated. Check Supabase Storage for leftover files.');
  }
+ if(r2.length){
+  try{for(const file of r2)await r2MediaRequest('DELETE',file.path)}
+  catch(error){throw Error('Gallery updated. Check Cloudflare R2 for leftover files. '+error.message)}
+  finally{void refreshR2Storage()}
+ }
 }
-async function cleanupUnused(paths){
- const candidates=[...new Set(paths.filter(Boolean))];
+async function cleanupUnused(files){
+ const candidates=files.filter(Boolean).filter((file,i,all)=>all.findIndex(f=>sameMedia(f,file))===i);
  if(!candidates.length)return;
- const {data,error}=await api.from('reels').select('cover,movie');
- if(error)throw Error('Gallery updated. Check Supabase Storage for leftover files.');
- await cleanup(candidates.filter(path=>!data.some(r=>r.cover===path||r.movie===path)));
+ const {data,error}=await api.from('reels').select('cover,movie,movie_provider');
+ if(error)throw Error('Gallery updated. Check storage for leftover files.');
+ await cleanup(candidates.filter(file=>!data.some(r=>sameMedia(ownedCover(r),file)||sameMedia(ownedMovie(r),file))));
 }
 function youtubeID(value){
  if(!value)return null;
@@ -1287,11 +1311,20 @@ form.onsubmit=e=>{
   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image?.type];
   if(image&&(!ext||!image.size||image.size>5000000))throw Error('Choose a JPG, PNG or WebP thumbnail up to 5 MB.');
   const added=[];
-  async function upload(blob,suffix){
+  async function upload(blob,suffix,provider='supabase'){
    const path=crypto.randomUUID()+'.'+suffix;
-   try{await checked(storage.upload(path,blob,{contentType:blob.type,cacheControl:'31536000',upsert:false}));}
-   finally{void refreshStorage()}
-   added.push(path);
+   // Remember the candidate before network I/O: a lost response may still
+   // have committed the object. Cleanup checks that no saved reel uses it.
+   added.push(mediaFile(path,provider));
+   if(provider==='r2'){
+    try{
+     const result=await r2MediaRequest('PUT',path,blob);
+     if(result?.key!==path||result.size!==blob.size)throw Error('Cloudflare did not confirm the entire video upload.');
+    }finally{void refreshR2Storage()}
+   }else{
+    try{await checked(storage.upload(path,blob,{contentType:blob.type,cacheControl:'31536000',upsert:false}));}
+    finally{void refreshStorage()}
+   }
    return path;
   }
   let row;
@@ -1299,17 +1332,18 @@ form.onsubmit=e=>{
   const editable=[...form.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];
   editable.forEach(el=>el.disabled=true);
   try{
-   let cover=prior?.cover,movie=uploadMode?prior?.movie:null;
+   let cover=prior?.cover,movie=uploadMode?prior?.movie:null,movie_provider=uploadMode?movieProvider(prior):'supabase';
    if(image){
     publicationPhase('Uploading thumbnail…',mb(image.size)+' · Keep this tab open.');
     cover=await upload(image,ext);publicationStepDone();
    }
    if(file){
-    publicationPhase('Uploading video…',mb(file.size)+' · Keep this tab open.');
-    movie=await upload(file,'mp4');publicationStepDone();
+    movie_provider=window.VW_R2_ENDPOINT?'r2':'supabase';
+    publicationPhase('Uploading video…',mb(file.size)+' · '+(movie_provider==='r2'?'Cloudflare R2':'Supabase')+' · Keep this tab open.');
+    movie=await upload(file,'mp4',movie_provider);publicationStepDone();
    }
    publicationPhase(prior?'Saving reel changes…':'Publishing reel…','Waiting for the gallery database.');
-   row={title,section,youtube,cover,movie,package_id,place,description};
+   row={title,section,youtube,cover,movie,movie_provider,package_id,place,description};
    if(!prior)row.sort_order=Math.max(-1,...reels.map(r=>r.sort_order||0))+1;
    const db=api.from('reels');
    const result=await (prior?matching(db.update(row),prior):db.insert(row)).select().single();
@@ -1318,15 +1352,14 @@ form.onsubmit=e=>{
   }catch(error){
    publicationFinished(false,'Publication not confirmed',publishDone+' of '+publishTotal+' steps confirmed. Check your connection and Gallery before retrying.');
    // Only remove files confirmed to be unreferenced after a failed request.
-   const {data}=await api.from('reels').select('cover,movie');
-   if(data)await cleanup(added.filter(path=>!data.some(r=>r.cover===path||r.movie===path)));
+   if(added.length)await cleanupUnused(added);
    throw error;
   }finally{editable.forEach(el=>el.disabled=false);updatePlaceMode();syncSourceMode()}
   form.reset();
   publicationFinished(true,prior?'Reel updated':'Reel published',publishTotal+' of '+publishTotal+' steps confirmed. Your changes are saved.');
   $('#wizardResult').append(publicationBox);$('#wizardResult').hidden=false;
   await refresh();
-  if(prior)await cleanupUnused([prior.movie,prior.cover].filter(p=>p!==row.movie&&p!==row.cover));
+  if(prior)await cleanupUnused([ownedMovie(prior),ownedCover(prior)].filter(p=>p&&!sameMedia(p,ownedMovie(row))&&!sameMedia(p,ownedCover(row))));
   notify(prior?'Reel updated in Gallery.':'Published. Your reel is now in Gallery.');
  });
 };
