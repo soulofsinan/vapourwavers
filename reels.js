@@ -11,7 +11,7 @@
  const shuffleFeed=createPageShuffle(r=>r.id);
  let films=[],packages=[],currentId=null,currentIndex=0,player=null,mediaKey='',busy=false,ready=false,first=true,toastTimer;
  // An explicit mute choice follows the current feed, but a fresh viewer starts with sound.
- let soundMuted=false;
+ let soundMuted=false,userPaused=false,videoElement=null,playAttempt=0;
  const fmt=s=>Number.isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
  function setState(key,retryable=false){
   if(key)siteCopy.bind(state,key,key);else siteCopy.clear(state);state.hidden=!key;retry.hidden=!retryable;
@@ -31,57 +31,73 @@
   time.textContent=fmt(current)+' / '+fmt(duration);
  }
  function clearMedia(){
-  surface.classList.remove('reel-needs-play');
+  playAttempt++;
+  surface.classList.remove('reel-needs-play','portrait-video');
   if(player instanceof HTMLVideoElement){
-   player.pause();player.removeAttribute('src');player.load();
+   player.autoplay=false;player.pause();player.removeAttribute('src');player.load();player.removeAttribute('poster');
   }
   media.replaceChildren();player=null;mediaKey='';
   play.hidden=mute.hidden=progress.hidden=true;
  }
  function requestPlay(video){
-  // Never mute to bypass autoplay rules. If the browser blocks audible playback,
-  // leave sound on and expose the user-gesture play control.
+  if(player!==video||userPaused||document.hidden)return;
+  const attempt=++playAttempt;
+  // Never mute to bypass browser autoplay rules or retry in a loop.
   video.play().catch(error=>{
-   if(player!==video||!video.paused)return;
+   if(attempt!==playAttempt||player!==video||!video.paused||userPaused)return;
    if(error.name==='NotAllowedError')surface.classList.add('reel-needs-play');
    updateControls();
   });
  }
  function togglePlay(){
   if(!(player instanceof HTMLVideoElement))return;
-  if(player.paused)requestPlay(player);
-  else player.pause();
+  if(player.paused){userPaused=false;requestPlay(player)}
+  else {userPaused=true;playAttempt++;player.autoplay=false;player.pause()}
  }
- function buildPlayer(reel){
-  const key=JSON.stringify([reel.id,reel.movie,reel.youtube,reel.cover]);
-  if(key===mediaKey)return;
-  clearMedia();mediaKey=key;
-  const isYouTube=/^[\w-]{11}$/.test(reel.youtube||'');
-  if(isYouTube){
-   player=document.createElement('iframe');player.title=reel.title;
-   player.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(reel.youtube)+'?autoplay='+(!reduced.matches&&!document.hidden?'1':'0')+'&mute='+(soundMuted?'1':'0')+'&playsinline=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin);
-   player.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';player.allowFullscreen=true;
-   media.append(player);surface.classList.add('youtube-reel');return;
-  }
-  surface.classList.remove('youtube-reel');
-  const video=document.createElement('video');player=video;
-  video.playsInline=true;video.muted=soundMuted;video.loop=true;video.preload='metadata';
-  video.setAttribute('aria-label','Video: '+reel.title);
-  if(reel.cover)video.poster=reel.cover;
-  video.src=reel.movie;
+ function getVideo(){
+  // Reuse a single media element so browsers with per-element autoplay
+  // permissions can carry a viewer's initial Play gesture across sources.
+  if(videoElement)return videoElement;
+  const video=document.createElement('video');videoElement=video;
+  video.playsInline=true;video.loop=true;video.preload='auto';
   for(const name of ['play','pause','volumechange','loadedmetadata','durationchange','timeupdate','ended']){
    video.addEventListener(name,()=>{if(player===video)updateControls()});
   }
   video.addEventListener('loadedmetadata',()=>{if(player===video)surface.classList.toggle('portrait-video',video.videoHeight>video.videoWidth)});
-  surface.classList.remove('portrait-video');
   video.addEventListener('error',()=>{
-   if(player!==video)return;
+   if(player!==video||!video.error||!video.hasAttribute('src'))return;
+   media.querySelector('.reel-playback-error')?.remove();
    const notice=document.createElement('p');notice.className='reel-playback-error';siteCopy.bind(notice,'reels_playback_error','This video could not be played. Try the next reel.');notice.role='status';
    media.append(notice);play.hidden=true;mute.hidden=true;progress.hidden=true;
   });
-  media.append(video);play.hidden=mute.hidden=progress.hidden=false;updateControls();
-  // Autoplay with the user’s sound preference; a blocked start stays unmuted.
-  if(!reduced.matches&&!document.hidden)requestPlay(video);
+  return video;
+ }
+ function buildPlayer(reel){
+  const key=JSON.stringify([reel.id,reel.movie,reel.youtube,reel.cover]);
+  if(key===mediaKey)return;
+  userPaused=false;playAttempt++;
+  const isYouTube=/^[\w-]{11}$/.test(reel.youtube||'');
+  if(isYouTube){
+   clearMedia();mediaKey=key;
+   player=document.createElement('iframe');player.title=reel.title;
+   player.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(reel.youtube)+'?autoplay='+(!document.hidden?'1':'0')+'&mute='+(soundMuted?'1':'0')+'&playsinline=1&loop=1&playlist='+encodeURIComponent(reel.youtube)+'&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+   player.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';player.allowFullscreen=true;
+   media.append(player);surface.classList.add('youtube-reel');return;
+  }
+  if(!(player instanceof HTMLVideoElement))clearMedia();
+  mediaKey=key;surface.classList.remove('youtube-reel','portrait-video','reel-needs-play');
+  media.querySelector('.reel-playback-error')?.remove();
+  const video=getVideo();player=video;
+  // Do not detach/recreate the video between ordinary Reels.
+  video.autoplay=!document.hidden;video.muted=soundMuted;
+  video.setAttribute('aria-label','Video: '+reel.title);
+  if(reel.cover)video.poster=reel.cover;else video.removeAttribute('poster');
+  if(video.parentElement!==media)media.append(video);
+  video.src=reel.movie;
+  play.hidden=mute.hidden=progress.hidden=false;updateControls();
+  // Entering the Reel viewer is intentional media viewing. Reduced motion
+  // disables transitions, not the requested video playback.
+  requestPlay(video);
  }
  function layoutFeed(index,fromScroll=false){
   if(!touchLayout.matches){
@@ -148,7 +164,7 @@
   if(films.length<2)return;
   if(touchLayout.matches){
    const target=Math.max(0,Math.min(films.length-1,currentIndex+delta));
-   feed.scrollTo({top:target*feed.clientHeight,behavior:reduced.matches?'auto':'smooth'});
+   if(target!==currentIndex)render(target);
   }else render(currentIndex+delta);
  }
  async function sync(){
@@ -172,7 +188,7 @@
  }
  play.addEventListener('click',togglePlay);
  mute.addEventListener('click',()=>{
-  if(player instanceof HTMLVideoElement){soundMuted=!player.muted;player.muted=soundMuted;updateControls();if(!soundMuted&&player.paused)requestPlay(player)}
+  if(player instanceof HTMLVideoElement){soundMuted=!player.muted;player.muted=soundMuted;updateControls();if(player.paused&&!userPaused)requestPlay(player)}
  });
  share.addEventListener('click',async()=>{
   if(!currentId)return;
@@ -235,13 +251,22 @@
  }
  touchLayout.addEventListener('change',()=>{if(ready&&films.length)layoutFeed(currentIndex)});
  window.addEventListener('resize',resizeFeed);
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){
-   if(player instanceof HTMLVideoElement)player.pause();
-   else if(player instanceof HTMLIFrameElement)player.contentWindow?.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}), 'https://www.youtube-nocookie.com');
-  }else{tickOffers();sync()}
- });
- window.addEventListener('pagehide',()=>{if(player instanceof HTMLVideoElement)player.pause()});
+ function pauseInBackground(){
+  playAttempt++;
+  if(player instanceof HTMLVideoElement){player.autoplay=false;player.pause()}
+  // Browser/YouTube handles its own media state; don't send pause commands
+  // that we cannot distinguish from explicit user pauses in the iframe.
+ }
+ function resumeVisible(){
+  if(document.hidden)return;
+  if(player instanceof HTMLVideoElement&&!userPaused&&player.paused&&!player.error){
+   player.autoplay=true;requestPlay(player);
+  }
+  tickOffers();sync();
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseInBackground();else resumeVisible()});
+ window.addEventListener('pagehide',pauseInBackground);
+ window.addEventListener('pageshow',e=>{if(e.persisted)resumeVisible()});
  window.addEventListener('sitecopychange',()=>{if(ready)render(currentIndex,false);updateControls()});
  window.addEventListener('focus',()=>{tickOffers();sync()});setInterval(sync,30000);sync();
 })();

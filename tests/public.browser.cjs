@@ -156,7 +156,7 @@ const rows=[
  assert(await page.locator('.reel-title + .reel-category + .reel-original-price + .reel-price').isVisible());
  assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),false);
  assert.equal(await page.locator('.reel-count').textContent(),'02 / 02');
- await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.reel-media video').paused);
+ if(await page.locator('.reel-media video').evaluate(v=>v.paused))await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.reel-media video').paused);
  await page.getByRole('button',{name:'Pause',exact:true}).click();assert(await page.locator('.reel-media video').evaluate(v=>v.paused));
  await page.getByRole('button',{name:'Mute',exact:true}).click();assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),true);
  // Phone fits exactly one Reel between the top edge and fixed tab bar.
@@ -218,7 +218,7 @@ const rows=[
  data={...data,reels:[...customFilms,{...rows[1],id:'youtube-film',title:'YouTube upload',youtube:'abcdefghijk',movie:null,package_id:null}]};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.querySelector('.reel-count').textContent.endsWith('/ 03'));
  await page.goto(base+'reels.html?reel=youtube-film');await page.locator('.reel-media iframe').waitFor();
- assert.match(await page.locator('.reel-media iframe').getAttribute('src'),/autoplay=0&mute=0/);
+ assert.match(await page.locator('.reel-media iframe').getAttribute('src'),/autoplay=1&mute=0/);
  assert(await page.locator('.reel-play').isHidden());assert(await page.locator('.reel-share').isVisible());
  await page.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight);await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Alpha Film');
  // Legacy video amounts must be ignored; the active package supplies the only price.
