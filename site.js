@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
-$('aside button').onclick = () => $('aside').remove();
+
 function menu(open){
  $('nav').classList.toggle('open',open);
  $('.menu').setAttribute('aria-expanded',String(open));
@@ -10,40 +10,14 @@ $('.menu').onclick=()=>menu(!$('nav').classList.contains('open'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape') menu(false)});
 document.addEventListener('click',e=>{if(!e.target.closest('.menu')) menu(false)});
 
-// Add local MP4 paths here when the final reels are ready.
-const projects = [
- {name:'Wedding',video:''},
- {name:'Haldi',video:''},
- {name:'Mehandi',video:''}
-];
 const dialog=$('dialog');
-all('[data-film]').forEach(button=>{
- const project=projects[button.dataset.film];
- if(project.video && button.querySelector('small'))button.querySelector('small').textContent='Watch reel';
- button.onclick=()=>{
-  if(button.getAttribute('aria-expanded')==='false'){
-   showReel(Number(button.dataset.film));
-   return;
-  }
-  const media=document.createElement(project.video?'video':'img');
-  media.src=project.video||button.querySelector('img').src;
-  media.controls=true;
-  media.playsInline=true;
-  media.alt=project.name;
-  $('#media').replaceChildren(media);
-  $('#film').textContent=project.name+' Reel';
-  $('.info small').textContent=project.video?'Vapourwavers':'AI concept preview';
-  $('.info a').href='https://wa.me/919746968953?text='+encodeURIComponent('Hi Vapourwavers! Can I check availability for a '+project.name+' Reel?');
-  dialog.showModal();
- };
-});
 $('.close').onclick=()=>dialog.close();
 dialog.onclose=()=>$('#media').replaceChildren();
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
-if($('select')){
- const select=$('select');
+if($('.form select')){
+ const select=$('.form select');
  const id=new URLSearchParams(location.search).get('package');
- if(/^[0-8]$/.test(id))select.value=id;
+
  function draft(){
   const date=$('input[type=date]').value;
   const venue=$('input[type=text]').value.trim();
@@ -52,23 +26,47 @@ if($('select')){
   all('.chat').forEach(a=>a.search='?text='+encodeURIComponent(message));
  }
  $('.form').oninput=draft;
+ window.updateChoices=packages=>{
+  const choice=select.options.length>1?select.value:id;
+  select.replaceChildren(new Option('General enquiry',''));
+  for(const item of packages)select.add(new Option(item.name+' · '+money(item.price),item.id));
+  select.value=packages.some(p=>String(p.id)===String(choice))?String(choice):'';
+  draft();
+ };
  draft();
 }
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const cards=all('.deck button');
-let active=0;
+let active=0,lastMove=Date.now();
 function showReel(index){
  active=(index+cards.length)%cards.length;
  cards.forEach((card,i)=>{
-  card.dataset.slot=['front','right','left'][(i-active+cards.length)%cards.length];
+  const offset=(i-active+cards.length)%cards.length;
+  card.dataset.slot=offset===0?'front':offset===1?'right':offset===cards.length-1?'left':'hidden';
+  card.tabIndex=offset===0?0:-1;
+  card.setAttribute('aria-hidden',String(card.dataset.slot==='hidden'));
   card.setAttribute('aria-expanded',String(i===active));
  });
- $('output').textContent='0'+(active+1)+' / 03';
+ $('output').textContent=String(active+1).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0');
+ all('.dots button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+ lastMove=Date.now();
 }
 if(cards.length){
  all('.star b').forEach((layer,i)=>layer.style.setProperty('--z',(i-3.5)*1.25+'px'));
  const deck=$('.deck');
+ cards.forEach((card,i)=>{
+  const dot=document.createElement('button');
+  dot.type='button';dot.onclick=()=>showReel(i);
+  dot.setAttribute('aria-label','Package '+(i+1));
+  $('.dots').append(dot);
+ });
+ showReel(0);
+ setInterval(()=>{
+  if(cards.every(card=>card.disabled)||Date.now()-lastMove<6500||reduced.matches||document.hidden||document.body.classList.contains('paused')||dialog.open||
+   $('.showcase').matches(':focus-within')||deck.getBoundingClientRect().bottom<80||deck.getBoundingClientRect().top>innerHeight||deck.matches(':active'))return;
+  showReel(active+1);
+ },500);
  const [prev,next,pause]=all('.transport button');
  prev.onclick=()=>showReel(active-1);
  next.onclick=()=>showReel(active+1);
@@ -81,7 +79,7 @@ if(cards.length){
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
    e.preventDefault();
    showReel(active+(e.key==='ArrowRight'?1:-1));
-   cards[active].focus({preventScroll:true});
+   if(!cards[active].disabled)cards[active].focus({preventScroll:true});
   }
  };
  let start,swiped=false;

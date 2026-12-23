@@ -13,7 +13,7 @@ function notify(message,error=false){
 async function run(job){
  if(locked)return;
  locked=true;
- const buttons=[...document.querySelectorAll('button')];
+ const buttons=[...document.querySelectorAll('button:not(:disabled)')];
  buttons.forEach(b=>b.disabled=true);
  try{await job()}catch(e){notify(e.message||'Request failed. Check the connection and try again.',true)}
  finally{locked=false;buttons.forEach(b=>b.disabled=false);updatePublish()}
@@ -60,7 +60,7 @@ function preview(el,url){
  el.hidden=!url;
  if(url)el.src=url;else el.removeAttribute('src');
 }
-fields.cover.onchange=()=>preview($('.previews img'),fields.cover.files.length?URL.createObjectURL(fields.cover.files[0]):null);
+fields.cover.onchange=()=>preview($('.previews img'),fields.cover.files.length?URL.createObjectURL(fields.cover.files[0]):editing?storage.getPublicUrl(editing.cover).data.publicUrl:null);
 const sizeText=$('#size'),meter=$('#processing progress');
 const mb=bytes=>(bytes/1000000).toFixed(2)+' MB';
 const target=()=>Number(fields.sizeMB.value)*1000000;
@@ -86,6 +86,7 @@ async function prepare(){
   return;
  }
  $('#processing').hidden=false;
+ if(editing?.youtube&&fields.youtube.value==='https://youtu.be/'+editing.youtube)fields.youtube.value='';
  const job=new AbortController();
  pending=job;
  try{
@@ -131,16 +132,16 @@ $('#cancel').onclick=()=>{
  $('#processing').hidden=$('#retry').hidden=false;
  sizeText.textContent='Compression cancelled. Retry or remove this video.';
 };
-$('#clearVideo').onclick=()=>{fields.movie.value='';prepare()};
+$('#clearVideo').onclick=()=>{fields.movie.value='';if(editing?.youtube&&!fields.youtube.value)fields.youtube.value='https://youtu.be/'+editing.youtube;prepare()};
 function edit(row){
  form.reset();
- editing=row;
- fields.title.value=row.title;fields.section.value=row.section;fields.youtube.value=row.youtube||'';
+ editing=row;fields.package_id.value=row.package_id??'';
+ fields.title.value=row.title;fields.section.value=row.section;fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
  preview($('.previews img'),storage.getPublicUrl(row.cover).data.publicUrl);
  preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
  $('form#upload h2').textContent='Edit reel';
  $('#upload [type=submit]').textContent='Save changes';
- fields.title.focus();
+ form.scrollIntoView({block:'start'});fields.title.focus({preventScroll:true});
 }
 form.onreset=()=>{
  editing=null;
@@ -152,30 +153,186 @@ form.onreset=()=>{
 // A different device may have replaced the media since this form was opened.
 function matching(request,row){
  let q=request.eq('id',row.id).eq('cover',row.cover).eq('title',row.title).eq('section',row.section);
+ q=row.package_id==null?q.is('package_id',null):q.eq('package_id',row.package_id);
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
+let packages=[],reels=[],selectedPackage=null,selectedPackageRow=null;
+const labelPrice=n=>'₹'+Number(n).toLocaleString('en-IN');
+const packageForm=$('#packageForm'),homeForm=$('#homeForm');
+for(const btn of document.querySelectorAll('nav button')){
+ btn.onclick=()=>{
+  for(const view of document.querySelectorAll('.view'))view.hidden=view.id!==btn.dataset.view;
+  for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item===btn));
+  window.scrollTo(0,0);
+ };
+}
+function previewHome(){
+ const f=homeForm.elements;
+ $('#sample h2').textContent=f.headline.value;
+ $('#sample p').textContent=f.intro.value;
+ $('#sample b').textContent=f.cta.value+' →';
+}
+homeForm.oninput=previewHome;
+homeForm.onsubmit=e=>{
+ e.preventDefault();
+ run(async()=>{
+  const f=homeForm.elements;
+  const lines=f.headline.value.split('\n').map(line=>line.trim());
+  const intro=f.intro.value.trim(),cta=f.cta.value.trim();
+  if(lines.length!==4||lines.some(l=>!l||l.length>18))throw Error('Enter four lines of 1–18 characters each.');
+  if(!intro||!cta)throw Error('Enter an introduction and button label.');
+  await checked(api.from('homepage').update({headline:lines.join('\n'),intro,cta}).eq('id',1).select().single());
+  notify('Homepage saved.');
+ });
+};
+function latestForPackage(p){
+ return reels.filter(r=>r.package_id===p.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+}
+function featuredForPackage(p){
+ return reels.find(r=>r.id===p.reel_id)||latestForPackage(p);
+}
+function updateFeaturedPreview(){
+ const p=packages.find(p=>p.id===selectedPackage);
+ const f=packageForm.elements;
+ const reel=f.featured.value?reels.find(r=>r.id===f.featured.value):p?latestForPackage(p):null;
+ const block=$('#featuredPreview');
+ block.hidden=!reel;
+ if(reel){block.querySelector('img').src=storage.getPublicUrl(reel.cover).data.publicUrl;block.querySelector('span').textContent=(f.featured.value?'Selected: ':'Automatic: ')+reel.title;}
+ else block.querySelector('img').removeAttribute('src');
+}
+packageForm.elements.featured.onchange=updateFeaturedPreview;
+function choosePackage(p){
+ if(!p)return;
+ selectedPackage=p.id;selectedPackageRow=p;
+ const f=packageForm.elements;
+ f.packageName.value=p.name;
+ f.price.value=p.price;
+ f.featured.value=p.reel_id||'';
+ updateFeaturedPreview();
+ for(const item of document.querySelectorAll('#packageList article'))item.classList.toggle('active',item.dataset.id===String(p.id));
+}
+packageForm.onsubmit=e=>{
+ e.preventDefault();
+ run(async()=>{
+  const f=packageForm.elements;
+  const name=f.packageName.value.trim(),price=Number(f.price.value),reel_id=f.featured.value||null;
+  if(!name||name.length>40)throw Error('Enter a package name of 1–40 characters.');
+  if(!f.price.value.trim()||!Number.isInteger(price)||price<0||price>999999)throw Error('Enter a whole rupee price between 0 and 999999.');
+  if(!selectedPackageRow)throw Error('Select a package first.');
+  const prior=selectedPackageRow;
+  let update=api.from('packages').update({name,price,reel_id}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price);
+  update=prior.reel_id?update.eq('reel_id',prior.reel_id):update.is('reel_id',null);
+  const result=await update.select().single();
+  if(result.error){if(result.error.code==='PGRST116'){await refresh();choosePackage(packages.find(p=>p.id===selectedPackage));throw Error('This package was edited elsewhere. The latest version has loaded; please try again.');}throw result.error;}
+  await refresh();
+  choosePackage(packages.find(p=>p.id===selectedPackage));
+  notify('Package saved.');
+ });
+};
+function orderControls(type,rows,row,visible=rows){
+ const bar=document.createElement('aside');
+ const i=visible.indexOf(row);
+ for(const step of [-1,1]){
+  const other=visible[i+step];
+  const button=document.createElement('button');
+  button.textContent=step<0?'↑':'↓';
+  button.setAttribute('aria-label','Move '+(row.title||row.name)+(step<0?' up':' down'));
+  button.disabled=!other;
+  button.onclick=()=>run(async()=>{
+   if(!other)return;
+   const ids=rows.map(r=>r.id);
+   const from=rows.indexOf(row),to=rows.indexOf(other);
+   ids.splice(from,1);ids.splice(to,0,row.id);
+   await checked(api.rpc('order_'+type,{ids}));
+   await refresh();
+   notify('Order updated.');
+  });
+  bar.append(button);
+ }
+ return bar;
+}
+function drawPackages(){
+ $('#packageList').replaceChildren();
+ for(const p of packages){
+  const article=document.createElement('article'),info=document.createElement('div');
+  article.dataset.id=p.id;
+  article.classList.toggle('active',p.id===selectedPackage);
+  const title=document.createElement('b'),tag=document.createElement('small'),button=document.createElement('button');
+  title.textContent=p.name;
+  const reel=featuredForPackage(p);
+  tag.textContent=labelPrice(p.price)+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
+  const thumb=reel?new Image():document.createElement('span');
+  if(reel){thumb.src=storage.getPublicUrl(reel.cover).data.publicUrl;thumb.alt='';thumb.loading='lazy';}else{thumb.className='reel-placeholder';thumb.textContent='◇';thumb.setAttribute('aria-hidden','true');}
+  button.textContent='Edit';
+  button.onclick=()=>{
+   choosePackage(p);
+   packageForm.scrollIntoView({block:'center'});
+   packageForm.elements.packageName.focus({preventScroll:true});
+  };
+  info.append(tag,title,button);
+  article.append(thumb,info,orderControls('packages',packages,p));$('#packageList').append(article);
+ }
+}
+function options(select,list){
+ const previous=select.value;
+ select.replaceChildren(...list.map(([title,id])=>new Option(title,id)));
+ if(list.some(([,id])=>String(id)===previous))select.value=previous;
+}
 async function refresh(){
- const rows=await checked(api.from('reels').select('*').order('created_at',{ascending:false}));
+ const initial=selectedPackage===null;
+ const [rows,offers,home]=await Promise.all([
+  checked(api.from('reels').select('*').order('sort_order').order('created_at',{ascending:false})),
+  checked(api.from('packages').select('*').order('position').order('id')),
+  initial?checked(api.from('homepage').select('*').eq('id',1).single()):null
+ ]);
+ const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
+ reels=rows;packages=offers;
+ if(initial){
+  for(const key of ['headline','intro','cta'])homeForm.elements[key].value=home[key];
+  previewHome();
+ }
  const sections=new Set(['Wedding','Haldi','Mehandi','Events','Birthday','Baby Shower',...rows.map(r=>r.section)]);
  $('#sections').replaceChildren(...[...sections].map(section=>new Option(section,section)));
+ options($('#filter'),[['All sections',''],...[...new Set(rows.map(r=>r.section))].sort().map(s=>[s,s])]);
+ options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[p.name,p.id])]);
+ options(fields.package_id,[['No package',''],...packages.map(p=>[p.name,p.id])]);
+ options(packageForm.elements.featured,[['Automatic',''],...rows.map(r=>[r.title+' · '+r.section,r.id])]);
+ if(initial)choosePackage(packages[0]);
+ else if(isPackageClean)choosePackage(packages.find(p=>p.id===selectedPackage));
+ else updateFeaturedPreview();
+ drawPackages();
+ drawReels();
+}
+$('#search').oninput=$('#filter').onchange=$('#packageFilter').onchange=$('#reelSort').onchange=drawReels;
+function drawReels(){
+ const term=$('#search').value.toLowerCase().trim();
+ const section=$('#filter').value;
+ const category=$('#packageFilter').value,sort=$('#reelSort').value;
+ const rows=reels.filter(r=>(!section||section===r.section)&&(!category||(category==='none'?r.package_id==null:String(r.package_id)===category))&&[r.title,r.section,packages.find(p=>p.id===r.package_id)?.name].join(' ').toLowerCase().includes(term));
+ if(sort==='title')rows.sort((a,b)=>a.title.localeCompare(b.title));
+ if(sort==='newest'||sort==='oldest')rows.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(sort==='newest'?1:-1));
+ const canOrder=sort==='manual'&&!term&&!section&&!category;
+ $('#orderHelp').textContent=canOrder?'Use the arrows to change the public gallery order.':'To rearrange the public gallery, clear filters and select Gallery order.';
+ $('#reelCount').textContent=rows.length===reels.length?reels.length+' reels':rows.length+' of '+reels.length;
+ $('#empty').textContent=reels.length?'No matching reels.':'Your published work will appear here.';
  $('#library').replaceChildren();
  $('#empty').hidden=!!rows.length;
  for(const row of rows){
   const article=document.createElement('article'),img=new Image(),info=document.createElement('div');
   img.alt='';img.src=storage.getPublicUrl(row.cover).data.publicUrl;
   const name=document.createElement('b'),tag=document.createElement('small');
-  name.textContent=row.title;tag.textContent=row.section;
+  name.textContent=row.title;tag.textContent=[row.section,packages.find(p=>p.id===row.package_id)?.name].filter(Boolean).join(' · ');
   const update=document.createElement('button'),remove=document.createElement('button');
   update.textContent='Edit';update.onclick=()=>{if(!locked)edit(row)};
-  remove.textContent='Remove';
+  remove.className='remove';remove.textContent='Remove';
   remove.onclick=()=>run(async()=>{
    if(!confirm('Remove “'+row.title+'” from the site and delete its uploaded files?'))return;
    await checked(matching(api.from('reels').delete(),row).select().single());
    if(editing?.id===row.id)form.reset();
    await refresh();
-   await cleanup([row.movie,row.cover]);notify('Reel removed.');
+   await cleanupUnused([row.movie,row.cover]);notify('Reel removed.');
   });
-  info.append(tag,name,update,remove);article.append(img,info);$('#library').append(article);
+  info.append(tag,name,update,remove);article.append(img,info);if(canOrder)article.append(orderControls('reels',reels,row));$('#library').append(article);
  }
 }
 async function cleanup(paths){
@@ -184,6 +341,13 @@ async function cleanup(paths){
   const {error}=await storage.remove(files);
   if(error)throw Error('Gallery updated. Check Supabase Storage for leftover files.');
  }
+}
+async function cleanupUnused(paths){
+ const candidates=[...new Set(paths.filter(Boolean))];
+ if(!candidates.length)return;
+ const {data,error}=await api.from('reels').select('cover,movie');
+ if(error)throw Error('Gallery updated. Check Supabase Storage for leftover files.');
+ await cleanup(candidates.filter(path=>!data.some(r=>r.cover===path||r.movie===path)));
 }
 function youtubeID(value){
  if(!value)return null;
@@ -222,7 +386,8 @@ form.onsubmit=e=>{
    notify('Uploading files… Keep this tab open.');
    const cover=image?await upload(image,ext):prior.cover;
    const movie=youtube?null:file?await upload(file,'mp4'):prior.movie;
-   row={title,section,youtube,cover,movie};
+   row={title,section,youtube,cover,movie,package_id:fields.package_id.value===''?null:Number(fields.package_id.value)};
+   if(!prior)row.sort_order=Math.max(-1,...reels.map(r=>r.sort_order||0))+1;
    const db=api.from('reels');
    const result=await (prior?matching(db.update(row),prior):db.insert(row)).select().single();
    if(result.error)throw result.error;
@@ -234,7 +399,7 @@ form.onsubmit=e=>{
   }finally{form.inert=false}
   form.reset();
   await refresh();
-  if(prior)await cleanup([prior.movie,prior.cover].filter(p=>p!==row.movie&&p!==row.cover));
-  notify('Published. Your reel is now in Our Work.');
+  if(prior)await cleanupUnused([prior.movie,prior.cover].filter(p=>p!==row.movie&&p!==row.cover));
+  notify(prior?'Reel updated in Gallery.':'Published. Your reel is now in Gallery.');
  });
 };

@@ -1,25 +1,31 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#152b23">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f2f2f7">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="studio.css">
-<script defer src="../data.js"></script><script defer src="auth.js"></script><script defer src="compressor.js"></script><script defer src="studio.js"></script>
+<link rel="stylesheet" href="studio.css?v=10">
+<script defer src="../data.js?v=10"></script><script defer src="auth.js"></script><script defer src="compressor.js"></script><script defer src="studio.js?v=10"></script>
 </head>
 <body>
-<header><a href="../index.html" class="logo"><span></span>Vapourwavers</a><a href="../work.html" target="_blank" rel="noopener">View site ↗</a><button id="out" hidden>Sign out</button></header>
+<header><a href="../index.html" class="logo"><span></span>Vapourwavers</a><a href="../index.html" target="_blank" rel="noopener">View site ↗</a><button id="out" hidden>Sign out</button></header>
 <main>
-<section id="login"><small>Vapourwavers / Private studio</small><h1>Sign in<i>.</i></h1>
+<section id="login"><small>Private studio</small><h1>Sign in</h1>
 <form id="access"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button class="cta">Sign in →</button><button type="button" id="activate">First sign-in</button><p>New here? Enter your approved email and a new password, then choose First sign-in. Confirm your email and return here to sign in.</p></form></section>
 <section id="studio" hidden>
-<small>Vapourwavers / Portfolio</small><h1>Studio<i>.</i></h1>
+<nav aria-label="Studio">
+<button data-view="reels" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="4"/><path d="M2 10h20M7 5l3 5m3-5 3 5"/></svg>Gallery</button>
+<button data-view="packages" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h10l9 9-9 9-10-10Z"/><circle cx="8" cy="9" r="1"/></svg>Packages</button>
+<button data-view="home" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg>Homepage</button>
+</nav>
+<div id="reels" class="view"><h1>Gallery</h1>
 <div class="desk">
 <form id="upload">
 <h2>New reel</h2>
 <label>Title<input name="title" required maxlength="80" placeholder="Enter a title"></label>
 <label>Section<input name="section" required maxlength="40" list="sections" placeholder="Choose or type a new section"></label>
 <datalist id="sections"></datalist>
+<label>Package<select name="package_id"><option value="">No package</option></select></label>
 <label>Video<input name="movie" type="file" accept="video/mp4,video/quicktime,.mp4,.mov"></label>
 <div class="compress">
 <label>Target size<select name="sizeMB"><option value="10">10 MB · Compact</option><option value="25">25 MB · Balanced</option><option value="49">49 MB · Higher quality</option></select></label>
@@ -31,13 +37,36 @@
 </div>
 </div>
 <label>YouTube link instead<input name="youtube" type="url" placeholder="https://youtu.be/…"></label>
-<label>Thumbnail<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>Thumbnail · JPG, PNG or WebP up to 5 MB<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <div class="previews"><video hidden playsinline controls preload="metadata"></video><img hidden alt="Thumbnail preview"></div>
-<p>Only publish media you have permission to share publicly.</p>
+<p>Leave media fields unchanged when editing to keep the existing files. Only publish media you have permission to share publicly.</p>
 <button class="cta" type="submit">Publish reel ↗</button> <button type="reset">Clear</button>
 </form>
-<div><h2>Published reels</h2><p id="empty">Your published work will appear here.</p><div id="library"></div></div>
-</div></section>
+<div class="list"><div class="list-title"><h2>Published reels</h2><span id="reelCount" aria-live="polite"></span></div>
+<div class="tools studio-filters"><label class="wide">Search<input type="search" id="search" placeholder="Search reels"></label><label>Section<select id="filter" aria-label="Filter by section"></select></label><label>Package<select id="packageFilter" aria-label="Filter by package"></select></label><label class="wide">Sort<select id="reelSort"><option value="manual">Gallery order</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></label></div><p id="orderHelp">Use the arrows to change the public gallery order.</p><p id="empty">Your published work will appear here.</p><div id="library"></div></div>
+</div></div>
+<div id="packages" class="view" hidden><h1>Packages</h1>
+<div class="desk">
+<form id="packageForm">
+<h2>Edit package</h2>
+<label>Package name<input name="packageName" required maxlength="40"></label>
+<label>Price in rupees<input name="price" type="number" min="0" max="999999" inputmode="numeric" required></label>
+<label>Featured reel<select name="featured"></select></label>
+<p>Automatic shows the latest video assigned to this package. Select a specific reel to replace the homepage video.</p>
+<div id="featuredPreview" hidden><img alt="Featured thumbnail"><span></span></div>
+<button class="cta">Save package</button></form>
+<div class="list"><h2>Package order</h2><p>Move a package up or down to change its place in the 3D homepage showcase.</p><div id="packageList"></div></div></div></div>
+<div id="home" class="view" hidden><h1>Homepage</h1>
+<div class="desk">
+<form id="homeForm">
+<h2>Hero text</h2>
+<label>Headline<textarea name="headline" rows="4" required maxlength="75"></textarea></label>
+<p>Use four lines, each up to 18 characters.</p>
+<label>Introduction<textarea name="intro" maxlength="180" rows="4" required></textarea></label>
+<label>Button label<input name="cta" maxlength="30" required></label>
+<button class="cta">Save homepage</button></form>
+<div id="sample"><small>Text preview</small><h2></h2><p></p><b></b></div>
+</div></div></section>
 <div id="notice" role="status" hidden></div>
 </main>
 </body></html>

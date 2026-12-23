@@ -1,73 +1,176 @@
-// Keep the public gallery in sync without interrupting a playing video.
 (()=>{
- const gallery=document.querySelector('.gallery');
- const description=gallery?.previousElementSibling;
- const initial=description?.textContent;
- const concepts=gallery?[...gallery.children]:[];
- const filters=document.createElement('div');
- filters.className='filters';
- gallery?.before(filters);
- let key='', section='',busy=false;
- function watch(reel){
+ const gallery=$('.gallery'),home=$('.intro'),rows=$('.rows'),booking=$('.form select');
+ const dots=all('.dots button'),order=$('#sort'),search=$('#search');
+ const star=home?.querySelector('.star');
+ let reels=[],list=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false;
+ const enquire=p=>chatURL('Can I check availability for '+p.name+' ('+money(p.price)+')?');
+ function watch(reel,pkg){
+  if(!reel)return;
   const player=document.createElement(reel.youtube?'iframe':'video');
   if(reel.youtube){
    player.title=reel.title;
    player.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';
+   player.allowFullscreen=true;
    player.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(reel.youtube)+'?autoplay=1';
   }else{
-  player.controls=true;player.playsInline=true;
-  player.poster=reel.cover;player.src=reel.movie;
-  player.onerror=()=>{document.querySelector('.info small').textContent='Could not play this file. Try a different browser.'};
+   player.controls=true;player.playsInline=true;
+   player.poster=reel.cover;player.src=reel.movie;
+   player.onerror=()=>$('.info small').textContent='Playback unavailable. Try another browser.';
   }
-  document.querySelector('#media').replaceChildren(player);
-  document.querySelector('#film').textContent=reel.title;
-  document.querySelector('.info small').textContent=reel.section;
-  document.querySelector('.info a').href='https://wa.me/919746968953?text='+encodeURIComponent('Hi Vapourwavers! I’m interested in a reel like '+reel.title+'.');
-  document.querySelector('dialog').showModal();
+  $('#media').replaceChildren(player);
+  $('#film').textContent=reel.title;
+  $('.info small').textContent=pkg?pkg.name+' · '+money(pkg.price):reel.section;
+  $('.info a').href=pkg?enquire(pkg):chatURL('I’m interested in a reel like '+reel.title+'.');
+  dialog.showModal();
   player.play?.().catch(()=>{});
  }
- function render(reels){
-  if(!gallery)return;
-  filters.replaceChildren();gallery.replaceChildren();
-  if(!reels.length){
-   gallery.append(...concepts);description.textContent=initial;return;
-  }
-  description.textContent='Choose a section or tap a thumbnail to watch a reel.';
+ function renderGallery(){
+  if(!gallery || !filmsReady)return;
   const groups=['',...new Set(reels.map(r=>r.section))];
   if(!groups.includes(section))section='';
-  for(const group of groups){
-   const button=document.createElement('button');
-   button.textContent=group||'All reels';
-   button.setAttribute('aria-pressed',String(group===section));
-   button.onclick=()=>{section=group;render(reels)};
-   filters.append(button);
+  const filters=$('.filters');
+  if(JSON.stringify(groups)!==filters.dataset.groups){
+   filters.replaceChildren();
+   for(const group of groups){
+    const button=document.createElement('button');
+    button.type='button';button.textContent=group||'All videos';button.dataset.section=group;
+    button.onclick=()=>{section=group;renderGallery()};
+    filters.append(button);
+   }
+   filters.dataset.groups=JSON.stringify(groups);
   }
-  for(const reel of reels.filter(r=>!section||r.section===section)){
-   const button=document.createElement('button');
+  all('.filters button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.section===section)));
+  const query=search.value.trim().toLowerCase();
+  const filtered=reels.filter(r=>(!section||r.section===section)&&(r.title+' '+r.section).toLowerCase().includes(query));
+  if(order.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title));
+  if(order.value==='latest'||order.value==='oldest')filtered.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(order.value==='latest'?1:-1));
+  $('#empty').hidden=!!filtered.length;
+  $('#empty').textContent=reels.length?'No videos match your search.':'Our first films will appear here soon.';
+  gallery.setAttribute('aria-busy','false');gallery.replaceChildren();
+  for(const reel of filtered){
+   const button=document.createElement('button');button.type='button';
    const img=new Image();img.loading='lazy';img.src=reel.cover;img.alt='';
-   const title=document.createElement('strong');title.textContent=reel.title+' ↗';
-   const tag=document.createElement('small');tag.textContent='▶ '+reel.section;
+   img.onerror=()=>{img.hidden=true;button.classList.add('no-cover')};
+   const title=document.createElement('strong');title.textContent=reel.title;
+   const tag=document.createElement('small');tag.textContent='▶︎  '+reel.section;
    button.append(img,title,tag);button.onclick=()=>watch(reel);
    gallery.append(button);
   }
  }
+ if(gallery){order.onchange=renderGallery;search.oninput=renderGallery}
+ function packageList(items){
+  if(!packagesReady)return;
+  window.updateChoices?.(items);
+  if(booking)$('.booking-status').textContent='';
+  if(!rows)return;
+  rows.setAttribute('aria-busy','false');rows.replaceChildren();
+  for(const p of items){
+   const a=document.createElement('a'),amount=document.createElement('span');
+   a.href=enquire(p);a.textContent=p.name;amount.textContent=money(p.price)+' ↗';
+   a.append(amount);rows.append(a);
+  }
+ }
+ function fitTitle(){
+  if(!home)return;
+  const title=home.querySelector('h1');
+  title.style.fontSize='';
+  const max=Math.max(...[...title.children].map(s=>s.scrollWidth));
+  if(max>title.clientWidth)title.style.fontSize=parseFloat(getComputedStyle(title).fontSize)*title.clientWidth/max*.98+'px';
+ }
+ function renderHome(items,settings){
+  if(!home)return;
+  if(settings){
+   settings.headline.split('\n').slice(0,4).forEach((line,i)=>{
+    const span=home.querySelector('h1').children[i];span.textContent=line;
+    if(i===2&&line.length<8&&star)span.append(' ',star);
+   });
+   home.querySelector('p').textContent=settings.intro;
+   home.querySelector('a').firstChild.textContent=settings.cta+' ';
+  }
+  // The Studio's Automatic option features the newest actual uploaded reel
+  // assigned to this package. A manually selected reel always takes priority.
+  const featured=items.map(pkg=>{
+   const reel=filmsReady?(reels.find(r=>r.id===pkg.reel_id)||reels.filter(r=>r.package_id===pkg.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||String(a.id).localeCompare(String(b.id)))[0]):null;
+   return {...pkg,reel,cover:reel?.cover||null,movie:reel?.movie||null,youtube:reel?.youtube||null};
+  });
+  const priorId=window.stageItems?.[active]?.id;
+  window.stageItems=featured;
+  featured.forEach((p,i)=>{
+   const button=cards[i],img=button.querySelector('img');
+   const price=p.price===null?'':money(p.price), title=[p.name,price].filter(Boolean).join(' · ');
+   button.querySelector('b').textContent=p.name;
+   button.querySelector('.card-price').textContent=price;
+   button.querySelector('span').textContent=p.reel?'▶︎':'↗';
+   button.dataset.empty=p.cover?'false':'true';
+   button.disabled=!!p.unavailable;
+   button.setAttribute('aria-label',title+(p.reel?' · Play film':p.unavailable?' · Not available':' · Enquire on WhatsApp'));
+   dots[i].setAttribute('aria-label',title);dots[i].title=title;
+   if(p.cover){
+    img.src=p.cover;img.hidden=false;
+    img.onerror=()=>{img.hidden=true;button.dataset.empty='true'};
+   }else{img.hidden=true;img.removeAttribute('src')}
+   button.onclick=()=>{
+    if(active!==i)return showReel(i);
+    if(p.reel)watch(p.reel,p);else if(!p.unavailable)location.href=enquire(p);
+   };
+  });
+  if(packagesReady){
+   $('.deck').setAttribute('aria-busy','false');
+   const replacement=featured.findIndex(p=>p.id===priorId);
+   if(replacement>=0&&replacement!==active)showReel(replacement);
+  }
+  $('.showcase-status').textContent=packagesReady
+   ? (filmsReady?(featured.some(p=>p.reel)?'Browse nine packages · Tap a film to watch.':'Browse nine packages · Films coming soon.')
+     :'Browse nine packages · Films are temporarily unavailable.')
+   :'Loading packages…';
+  window.dispatchEvent(new CustomEvent('stageitems',{detail:featured}));
+  requestAnimationFrame(fitTitle);
+ }
+ if(home){
+  renderHome(emptyPackages);
+  window.addEventListener('resize',fitTitle);document.fonts.ready.then(fitTitle);
+ }
+ // Fetch each necessary public table independently. A temporary media error
+ // must not take down pricing, or replace previously loaded content.
  async function sync(){
-  if(busy||document.hidden||!window.loadReels)return;
+  if(busy||document.hidden)return;
   busy=true;
   try{
-   const reels=await window.loadReels();
-   const next=JSON.stringify(reels);
-   if(key!==next){render(reels);key=next}
-   document.querySelectorAll('.deck [data-film]').forEach((card,i)=>{
-    const label=card.querySelector('b').textContent.toLowerCase();
-    const reel=reels.find(r=>r.section.toLowerCase().startsWith(label));
-    if(!card.preview)card.preview=card.onclick;
-    card.onclick=()=>reel && card.dataset.slot==='front'?watch(reel):card.preview();
-   });
-  }catch(error){console.warn('Reel gallery unavailable',error)}
-  finally{busy=false}
+   const needPackages=!!(home||rows||booking),needFilms=!!(home||gallery);
+   const [packResult,reelResult,copyResult]=await Promise.allSettled([
+    needPackages?readTable('packages','position.asc,id.asc'):Promise.resolve([]),
+    needFilms?loadReels():Promise.resolve([]),
+    home?readTable('homepage','id.asc'):Promise.resolve([])
+   ]);
+   if(needPackages){
+    if(packResult.status==='fulfilled'&&packResult.value.length===9){
+     list=packResult.value;packagesReady=true;
+    }else if(!packagesReady){
+     if(rows){rows.textContent='Prices unavailable. Contact us for a quote.';rows.setAttribute('aria-busy','false')}
+     if(booking)$('.booking-status').textContent='Packages unavailable. You can still send a general enquiry.';
+    }
+   }
+   if(needFilms){
+    if(reelResult.status==='fulfilled'){reels=reelResult.value;filmsReady=true}
+    else if(!filmsReady&&gallery){$('#empty').textContent='Unable to load videos. Refresh to try again.';gallery.setAttribute('aria-busy','false')}
+   }
+   if(copyResult.status==='fulfilled'&&copyResult.value[0])copy=copyResult.value[0];
+   const key=JSON.stringify([list,reels,copy,packagesReady,filmsReady]);
+   if(last!==key){
+    renderGallery();packageList(list);
+    renderHome(packagesReady?list:emptyPackages,copy);
+    last=key;
+   }
+   if(home&&!packagesReady){
+    $('.deck').setAttribute('aria-busy','false');
+    $('.showcase-status').textContent='Packages unavailable. Please refresh or contact us for a quote.';
+   }
+  }catch(error){
+   console.warn('Website data unavailable',error);
+  }finally{busy=false}
  }
- sync();window.addEventListener('focus',sync);
- document.addEventListener('visibilitychange',sync);
- setInterval(sync,60000);
+ if(home||gallery||rows||booking){
+  sync();window.addEventListener('focus',sync);
+  document.addEventListener('visibilitychange',sync);setInterval(sync,30000);
+ }
 })();
