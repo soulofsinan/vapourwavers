@@ -34,7 +34,15 @@ const rows=[
  await context.route('https://www.youtube-nocookie.com/**',r=>r.fulfill({status:200,body:'test'}));
  const wait=()=>page.waitForFunction(()=>document.querySelector('.deck')?.getAttribute('aria-busy')==='false');
  await page.goto(base);await wait();assert.equal(await page.locator('.deck button:not([hidden])').count(),2);assert.equal(await page.locator('.dots button:not([hidden])').count(),2);
- assert.equal(await page.locator('.intro p').textContent(),homepage[0].intro);
+ assert.equal(await page.locator('.intro > p').textContent(),homepage[0].intro);
+ assert.equal(await page.locator('.light.split').count(),0);
+ assert.equal(await page.locator('a[href="services.html"]').count(),0);
+ assert.equal(await page.locator('.mobile-nav a').count(),5);
+ assert(await page.locator('.home-actions a.cta').isVisible());
+ assert(await page.locator('.home-packages').isVisible());
+ await page.locator('.about-toggle').click();assert(await page.locator('#home-about').isVisible());
+ await page.locator('.about-toggle').click();assert(await page.locator('#home-about').isHidden());
+ assert.equal((await context.request.get(base+'services.html')).status(),404);
  assert.equal(await page.locator('[data-film="0"] b').textContent(),'Wedding Test');
  assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,001');
  assert.equal(await page.locator('[data-film="0"] img').getAttribute('src'),'https://hcxxcqytnkdvdztnonjw.supabase.co/storage/v1/object/public/films/test.webp');
@@ -117,11 +125,11 @@ const rows=[
  assert.equal(await page.locator('.reel-category').textContent(),'Custom Highlight');
  assert.equal(await page.locator('.reel-price').textContent(),'₹0');
  assert(await page.locator('.reel-title + .reel-category + .reel-price').isVisible());
- assert(await page.locator('.reel-media video').evaluate(v=>v.muted));
+ assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),false);
  assert.equal(await page.locator('.reel-count').textContent(),'02 / 02');
  await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.reel-media video').paused);
  await page.getByRole('button',{name:'Pause',exact:true}).click();assert(await page.locator('.reel-media video').evaluate(v=>v.paused));
- await page.getByRole('button',{name:'Unmute',exact:true}).click();assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),false);
+ await page.getByRole('button',{name:'Mute',exact:true}).click();assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),true);
  // Phone fits exactly one Reel between the top edge and fixed tab bar.
  const phoneBounds=await page.evaluate(()=>{const f=document.querySelector('.reel-feed'),b=document.querySelector('.mobile-nav'),s=document.querySelector('.reel-surface');return {height:innerHeight,feed:f.getBoundingClientRect().toJSON(),bar:b.getBoundingClientRect().toJSON(),surface:s.getBoundingClientRect().toJSON(),scroll:f.scrollTop}});
  assert.equal(phoneBounds.feed.top,0);assert.equal(phoneBounds.feed.bottom,phoneBounds.bar.top);
@@ -132,6 +140,7 @@ const rows=[
  await page.locator('.reel-feed').evaluate(f=>f.scrollTop=0);
  await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Zebra Story');
  assert.equal(await page.locator('.reel-category').textContent(),'Events');assert(await page.locator('.reel-price').isHidden());assert(await page.locator('.reel-media video').evaluate(v=>v.muted));
+ await page.getByRole('button',{name:'Unmute',exact:true}).click();assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),false);
  await page.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight);
  await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Alpha Film');
  if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-reels-'+(webgl?'gl':'css')+'-phone.png')});
@@ -180,9 +189,28 @@ const rows=[
  data={...data,reels:[...customFilms,{...rows[1],id:'youtube-film',title:'YouTube upload',youtube:'abcdefghijk',movie:null,package_id:null}]};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.querySelector('.reel-count').textContent.endsWith('/ 03'));
  await page.goto(base+'reels.html?reel=youtube-film');await page.locator('.reel-media iframe').waitFor();
- assert.match(await page.locator('.reel-media iframe').getAttribute('src'),/autoplay=1&mute=1/);
+ assert.match(await page.locator('.reel-media iframe').getAttribute('src'),/autoplay=0&mute=0/);
  assert(await page.locator('.reel-play').isHidden());assert(await page.locator('.reel-share').isVisible());
  await page.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight);await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Alpha Film');
+ // Individual amount overrides package price, including a reel whose package was archived/deleted.
+ const detailedFilms=[{...customFilms[0],amount:450,place:'Kozhikode',description:'A very detailed film description.'},{...customFilms[1],amount:1250,place:'Perumanna',description:'An authored description for the film.'}];
+ data={...data,reels:detailedFilms};
+ await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();
+ assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹450','₹1,250']);
+ assert.deepEqual(await page.locator('.gallery-reel-place').allTextContents(),['Kozhikode','Perumanna']);
+ await page.locator('#search').fill('Perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Alpha Film');
+ await page.getByRole('button',{name:'Watch Alpha Film'}).click();await page.waitForURL('**/reels.html?reel=film-a');await page.locator('.reel-theater').waitFor();
+ assert.equal(await page.locator('.reel-title').textContent(),'Alpha Film');
+ assert.equal(await page.locator('.reel-category').textContent(),'Custom Highlight');
+ assert.equal(await page.locator('.reel-price').textContent(),'₹1,250');
+ assert.equal(await page.locator('.reel-place').textContent(),'Perumanna');
+ await page.locator('.reel-description summary').click();assert(await page.locator('.reel-description p').isVisible());assert.equal(await page.locator('.reel-description p').textContent(),'An authored description for the film.');
+ assert.match(decodeURIComponent(await page.locator('.reel-enquire').getAttribute('href')),/₹1,250/);
+ await page.locator('.reel-feed').evaluate(f=>f.scrollTop=0);await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Zebra Story');
+ assert.equal(await page.locator('.reel-price').textContent(),'₹450');assert.equal(await page.locator('.reel-place').textContent(),'Kozhikode');
+ assert.equal(await page.locator('.reel-description').getAttribute('open'),null);
+ await page.goto(base);await wait();assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,250');
+ assert.equal(await page.locator('[data-film="1"] .card-price').textContent(),'₹450');
  // A variable number larger than the feature limit should retain every reel in Gallery.
  const many=Array.from({length:12},(_,i)=>({id:100+i,name:'Film Package '+i,price:500+i,position:i,active:true,reel_id:'many-'+i}));
  const manyFilms=many.map((p,i)=>({...rows[0],id:'many-'+i,title:'Film '+i,sort_order:i,package_id:p.id}));
@@ -197,7 +225,7 @@ const rows=[
  await page.goto(base);await wait();assert.equal(await page.locator('.deck button:not([hidden])').count(),9);assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'');
  // Studio copy edits are applied as plain text, and the actual WhatsApp and
  // telephone URLs follow the validated contact number rather than only labels.
- data={...data,packages:custom,site_copy:[{key:'brand',value:'<img src=x onerror=alert(1)>'},{key:'nav_reels',value:'Film Feed'},{key:'gallery_heading',value:'Our edited gallery'},{key:'contact_phone',value:'+44 7700 900123'},{key:'contact_general_label',value:'Ask anything'},{key:'packages_heading',value:'Custom offers'},{key:'reels_heading',value:'Film Stream'}]};
+ data={...data,packages:custom,site_copy:[{key:'brand',value:'<img src=x onerror=alert(1)>'},{key:'nav_reels',value:'Film Feed'},{key:'gallery_heading',value:'Our edited gallery'},{key:'home_about_button',value:'About the studio'},{key:'home_about_description',value:'Updated description'},{key:'contact_phone',value:'+44 7700 900123'},{key:'contact_general_label',value:'Ask anything'},{key:'packages_heading',value:'Custom offers'},{key:'reels_heading',value:'Film Stream'}]};
  await page.goto(base+'contact.html?package=42');await page.waitForFunction(()=>document.querySelector('a[href^="tel:"]').href==='tel:+447700900123');
  assert.equal(await page.locator('.logo .copy-inline').textContent(),'<img src=x onerror=alert(1)>');assert.equal(await page.locator('.logo img').count(),0);
  await page.waitForFunction(()=>document.querySelector('.form select').value==='42');
@@ -205,6 +233,7 @@ const rows=[
  assert.match(await page.locator('.chat').last().getAttribute('href'),/^https:\/\/wa\.me\/447700900123\?/);
  assert.match(await page.locator('header .cta').getAttribute('href'),/^https:\/\/wa\.me\/447700900123\?/);
  assert.equal(await page.locator('nav a[href="reels.html"]').textContent(),'Film Feed');
+ await page.goto(base);await wait();await page.getByRole('button',{name:'About the studio'}).click();assert.equal(await page.locator('#home-about').innerText(),'Updated description');
  await page.goto(base+'gallery.html');await page.waitForFunction(()=>document.querySelector('h1').textContent==='Our edited gallery');
  await page.goto(base+'packages.html');await page.waitForFunction(()=>document.querySelector('h1').textContent==='Custom offers.');await page.locator('.rows a').first().waitFor();
  assert.match(await page.locator('.rows a').first().getAttribute('href'),/^https:\/\/wa\.me\/447700900123\?/);

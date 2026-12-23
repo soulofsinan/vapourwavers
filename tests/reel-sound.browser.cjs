@@ -1,0 +1,93 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
+const root = path.resolve(__dirname, '..');
+// A real audio track is essential; browsers may allow a soundless movie to autoplay.
+const bytes = execFileSync('ffmpeg', [
+  '-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=black:s=64x96:r=12:d=3',
+  '-f','lavfi','-i','sine=frequency=440:duration=3','-c:v','libvpx','-c:a','libopus',
+  '-shortest','-f','webm','pipe:1'
+]);
+const contentTypes={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const server = http.createServer((req,res)=>{
+ const p=path.join(root,new URL(req.url,'http://local').pathname);
+ if(!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);return res.end()}
+ res.setHeader('content-type',contentTypes[path.extname(p)]||'application/octet-stream');res.end(fs.readFileSync(p));
+});
+const films=[
+ {id:'a',title:'Sound check one',movie:'sound.webm',package_id:null},
+ {id:'b',title:'Sound check two',movie:'sound.webm',package_id:null},
+ {id:'yt',title:'YouTube sound check',youtube:'abcdefghijk',package_id:null}
+];
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let browser;
+ try {
+  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']});
+  const base='http://127.0.0.1:'+server.address().port+'/reels.html';
+  async function context(options={}){
+   const ctx=await browser.newContext(options);
+   await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+   await ctx.route('https://hcxxcqytnkdvdztnonjw.supabase.co/**',async route=>{
+    const req=route.request(),u=new URL(req.url()),headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':'apikey','access-control-allow-private-network':'true'};
+    if(req.method()==='OPTIONS')return route.fulfill({status:200,headers,body:''});
+    assert.equal(req.method(),'GET');
+    if(u.pathname.startsWith('/rest/v1/'))return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(u.pathname.endsWith('/reels')?films:[])});
+    if(u.pathname.endsWith('.webm'))return route.fulfill({status:200,headers,contentType:'video/webm',body:bytes});
+    return route.abort();
+   });
+   await ctx.route('https://www.youtube-nocookie.com/**',route=>route.fulfill({status:200,body:'test'}));
+   return ctx;
+  }
+  async function open(ctx,id='a'){
+   const page=await ctx.newPage();
+   await page.goto(base+'?reel='+id);await page.locator('.reel-theater').waitFor();return page;
+  }
+  const desktop=await context({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
+  const page=await open(desktop);
+  const video=page.locator('.reel-media video');
+  await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+  await page.waitForTimeout(400);
+  assert.equal(await video.evaluate(v=>v.muted),false);
+  assert.equal(await video.evaluate(v=>v.paused),true,'Fresh Chrome unmuted autoplay must be blocked without user gesture');
+  assert(await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
+  const surface=await page.locator('.reel-surface').boundingBox(),button=await page.getByRole('button',{name:'Play',exact:true}).boundingBox();assert(Math.abs(button.x+button.width/2-surface.x-surface.width/2)<3);assert(Math.abs(button.y+button.height/2-surface.y-surface.height/2)<3);
+  await page.getByRole('button',{name:'Play',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
+  assert(!await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
+  assert.equal(await video.evaluate(v=>v.muted),false);
+  await page.getByRole('button',{name:'Next reel',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
+  assert(!await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
+  assert.equal(await video.evaluate(v=>v.muted),false);
+  await page.getByRole('button',{name:'Mute',exact:true}).click();
+  await page.getByRole('button',{name:'Previous reel',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
+  assert.equal(await video.evaluate(v=>v.muted),true);
+  await page.getByRole('button',{name:'Unmute',exact:true}).click();
+  await page.getByRole('button',{name:'Previous reel',exact:true}).click();
+  await page.locator('.reel-media iframe').waitFor();
+  assert.match(await page.locator('iframe').getAttribute('src'),/autoplay=1&mute=0/);
+  await desktop.close();
+  const phone=await context({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  const touch=await open(phone);
+  await touch.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+  assert.equal(await touch.locator('video').evaluate(v=>v.paused),true);
+  assert.equal(await touch.locator('video').evaluate(v=>v.muted),false);
+  await touch.getByRole('button',{name:'Play',exact:true}).click();
+  await touch.waitForFunction(()=>document.querySelector('video').currentTime>.1);
+  await touch.getByRole('button',{name:'Mute',exact:true}).click();
+  await touch.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight);
+  await touch.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Sound check two');
+  assert.equal(await touch.locator('video').evaluate(v=>v.muted),true);
+  assert.equal(await touch.locator('video').evaluate(v=>v.paused),true);
+  await touch.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight*2);
+  await touch.locator('iframe').waitFor();
+  assert.match(await touch.locator('iframe').getAttribute('src'),/autoplay=0&mute=1/);
+  const fresh=await open(phone,'yt');
+  assert.match(await fresh.locator('iframe').getAttribute('src'),/autoplay=0&mute=0/);
+  await phone.close();
+  console.log('Reel sound: real audio track; Chrome autoplay blocked, gesture and next audible, explicit mute retained, fresh view audible, reduced-motion and YouTube parameters pass.');
+ }finally{if(browser)await browser.close();server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

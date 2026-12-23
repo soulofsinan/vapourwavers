@@ -331,7 +331,7 @@ $('#clearVideo').onclick=()=>{fields.movie.value='';if(editing?.youtube&&!fields
 function edit(row){
  form.reset();
  editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
- fields.title.value=row.title;setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
+ fields.title.value=row.title;fields.place.value=row.place??'';fields.amount.value=row.amount??'';fields.description.value=row.description??'';updateReelDetailsMode();setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
  setThumbnailMode('keep');
  preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
  $('form#upload h2').textContent='Edit reel';
@@ -341,7 +341,7 @@ function edit(row){
 form.onreset=()=>{
  editing=null;lastVideoSource=null;
  preview($('.previews img'),null);discardVideo();
- queueMicrotask(()=>{updateSectionMode();updateUploadPackageChoices();setThumbnailMode(editing?'keep':'auto');updatePublish()});
+ queueMicrotask(()=>{updateSectionMode();updateUploadPackageChoices();updateReelDetailsMode();setThumbnailMode(editing?'keep':'auto');updatePublish()});
  $('#upload h2').textContent='New reel';
  $('#upload [type=submit]').textContent='Publish reel ↗';
  publicationBox.hidden=true;
@@ -349,7 +349,7 @@ form.onreset=()=>{
 // A different device may have replaced the media since this form was opened.
 function matching(request,row){
  let q=request.eq('id',row.id).eq('cover',row.cover).eq('title',row.title).eq('section',row.section);
- q=row.package_id==null?q.is('package_id',null):q.eq('package_id',row.package_id);
+ for(const key of ['package_id','place','amount','description']){q=row[key]==null?q.is(key,null):q.eq(key,row[key]);}
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
 let packages=[],reels=[],selectedPackage=null,selectedPackageRow=null,homeLoaded=false;
@@ -629,12 +629,20 @@ function options(select,list){
  select.replaceChildren(...list.map(([title,id])=>new Option(title,id)));
  if(list.some(([,id])=>String(id)===previous))select.value=previous;
 }
+function updateReelDetailsMode(){
+ // A legacy reel may have unknown details; preserve unknown values until filled in.
+ fields.place.required=!editing||editing.place!=null;
+ fields.amount.required=!editing||editing.amount!=null;
+ fields.package_id.required=!editing||editing.package_id!=null;
+ $('#reelDetailsHelp').textContent=editing?'Existing reels may keep previously unknown details. Place, amount and package can be edited here.':'Title, place, amount and package are required for new reels. Description is optional.';
+}
 function updateUploadPackageChoices(){
  const previous=fields.package_id.value;
  const choices=packages.filter(p=>activePackage(p)||p.id===editing?.package_id);
- options(fields.package_id,[['No package',''],...choices.map(p=>[packageLabel(p),p.id])]);
+ updateReelDetailsMode();
+ options(fields.package_id,[[fields.package_id.required?'Select a package…':'No package',''],...choices.map(p=>[packageLabel(p),p.id])]);
  const unavailable=previous&&!choices.some(p=>String(p.id)===previous);
- $('#uploadPackageHelp').textContent=unavailable?'The selected package is no longer active. Choose another package or continue without one.':choices.length?'Choose a package you created in Packages, or leave this reel unassigned.':'No active packages yet. Create one in Packages or leave this reel unassigned.';
+ $('#uploadPackageHelp').textContent=unavailable?'The selected package is no longer available. Choose another package.':choices.length?(fields.package_id.required?'Choose a package you created in Packages.':'Choose a package, or keep this existing reel unassigned.'):(fields.package_id.required?'No active packages yet. Create one in Packages before uploading.':'No active packages yet. This existing reel may remain unassigned.');
 }
 async function refresh(){
  const initial=!homeLoaded;
@@ -645,6 +653,7 @@ async function refresh(){
  ]);
  const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
  reels=rows;packages=offers;
+ $('#existingPlaces').replaceChildren(...[...new Set(rows.map(r=>r.place).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(place=>new Option(place,place)));
  if(initial){
   for(const key of ['headline','intro','cta'])homeForm.elements[key].value=home[key];
   previewHome();homeLoaded=true;
@@ -665,7 +674,7 @@ function drawReels(){
  const term=$('#search').value.toLowerCase().trim();
  const section=$('#filter').value;
  const category=$('#packageFilter').value,sort=$('#reelSort').value;
- const rows=reels.filter(r=>(!section||section===r.section)&&(!category||(category==='none'?r.package_id==null:String(r.package_id)===category))&&[r.title,r.section,packages.find(p=>p.id===r.package_id)?.name].join(' ').toLowerCase().includes(term));
+ const rows=reels.filter(r=>(!section||section===r.section)&&(!category||(category==='none'?r.package_id==null:String(r.package_id)===category))&&[r.title,r.section,r.place,r.description,packages.find(p=>p.id===r.package_id)?.name].join(' ').toLowerCase().includes(term));
  if(sort==='title')rows.sort((a,b)=>a.title.localeCompare(b.title));
  if(sort==='newest'||sort==='oldest')rows.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(sort==='newest'?1:-1));
  const canOrder=sort==='manual'&&!term&&!section&&!category;
@@ -679,6 +688,9 @@ function drawReels(){
   img.alt='';img.src=storage.getPublicUrl(row.cover).data.publicUrl;
   const name=document.createElement('b'),tag=document.createElement('small');
   name.textContent=row.title;tag.textContent=[row.section,packages.find(p=>p.id===row.package_id)?packageLabel(packages.find(p=>p.id===row.package_id)):null].filter(Boolean).join(' · ');
+  const details=document.createElement('div');details.className='reel-meta';
+  const place=document.createElement('span');place.textContent=row.place||'Place not set';details.append(place);
+  const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=row.amount==null?'Amount not set':labelPrice(row.amount);details.append(amount);
   const update=document.createElement('button'),remove=document.createElement('button');
   update.textContent='Edit';update.onclick=()=>{if(!locked)edit(row)};
   remove.className='remove';remove.textContent='Remove';
@@ -689,7 +701,7 @@ function drawReels(){
    await refresh();
    await cleanupUnused([row.movie,row.cover]);notify('Reel removed.');
   });
-  info.append(tag,name,update,remove);article.append(img,info);if(canOrder)article.append(orderControls('reels',reels,row));$('#library').append(article);
+  info.append(tag,name,details,update,remove);article.append(img,info);if(canOrder)article.append(orderControls('reels',reels,row));$('#library').append(article);
  }
 }
 async function cleanup(paths){
@@ -720,6 +732,16 @@ form.onsubmit=e=>{
  run(async()=>{
   const prior=editing;
   const title=fields.title.value.trim(),section=selectedSection();
+  const place=fields.place.value.trim()||null,description=fields.description.value.trim();
+  const amount=fields.amount.value.trim()===''?null:Number(fields.amount.value);
+  const package_id=fields.package_id.value===''?null:Number(fields.package_id.value);
+  if((!prior||prior.place!=null)&&!place)throw Error('Enter a place.');
+  if(place&&place.length>120)throw Error('Place must be 120 characters or fewer.');
+  if((!prior||prior.amount!=null)&&amount==null)throw Error('Enter an amount in rupees.');
+  if(amount!=null&&(!Number.isInteger(amount)||amount<0||amount>999999))throw Error('Enter a whole rupee amount between 0 and 999999.');
+  if(description.length>1000)throw Error('Description must be 1000 characters or fewer.');
+  if((!prior||prior.package_id!=null)&&package_id==null)throw Error('Choose a package.');
+  if(package_id!=null&&!packages.some(p=>p.id===package_id&&(activePackage(p)||p.id===prior?.package_id)))throw Error('Choose an available package.');
   const source=fields.movie.files[0],image=chosenThumbnail();
   if(source&&(prepared?.source!==source||prepared.limit!==target()))throw Error('Finish preparing the video or remove it first.');
   const file=source?prepared.file:null;
@@ -755,7 +777,7 @@ form.onsubmit=e=>{
     movie=await upload(file,'mp4');publicationStepDone();
    }
    publicationPhase(prior?'Saving reel changes…':'Publishing reel…','Waiting for the gallery database.');
-   row={title,section,youtube,cover,movie,package_id:fields.package_id.value===''?null:Number(fields.package_id.value)};
+   row={title,section,youtube,cover,movie,package_id,place,amount,description};
    if(!prior)row.sort_order=Math.max(-1,...reels.map(r=>r.sort_order||0))+1;
    const db=api.from('reels');
    const result=await (prior?matching(db.update(row),prior):db.insert(row)).select().single();

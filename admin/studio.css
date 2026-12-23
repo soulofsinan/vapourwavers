@@ -175,3 +175,12 @@ article aside{flex:none}
 #storageSummary,#storageStatus,.storage-explanation{font-size:12px}
 #storageStatus.error{color:var(--red)}
 .storage-explanation{margin-bottom:0}
+
+
+/* Per-reel editorial details, independent of the package's price. */
+.reel-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.reel-description-field{grid-column:1/-1}
+#reelDetailsHelp{font-size:12px;margin-top:2px}
+.reel-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--secondary);margin:5px 0}
+.reel-meta .reel-amount{color:var(--ink);font-weight:600}
+@media(max-width:420px){.reel-details{grid-template-columns:1fr}}

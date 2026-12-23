@@ -7,7 +7,6 @@ const navIcons={
  nav_home:'<path d="m3 10 9-7 9 7v10H15v-6H9v6H3z"/>',
  nav_gallery:'<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
  nav_reels:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M7 3l4 6m3-6 4 6m-8 4 5 3-5 3z"/>',
- nav_services:'<path d="M3 8h18v13H3zM3 8l4-5h10l4 5M9 8v4h6V8"/>',
  nav_packages:'<path d="M3 4h10l8 8-9 9-9-9z"/><circle cx="8" cy="9" r="1"/>',
  nav_contact:'<path d="M21 11.5a9 9 0 0 1-9 9 9 9 0 0 1-4-.9L3 21l1.4-5a9 9 0 1 1 16.6-4.5z"/><path d="M8 12h8"/>'
 };
@@ -24,6 +23,11 @@ document.body.append(mobileNav);
 function markTouchLayout(){document.body.classList.toggle('touch-layout',touchLayout.matches)}
 touchLayout.addEventListener('change',markTouchLayout);markTouchLayout();
 
+const aboutToggle=$('.about-toggle');
+if(aboutToggle){
+ const about=$('#home-about');
+ aboutToggle.addEventListener('click',()=>{about.hidden=!about.hidden;aboutToggle.setAttribute('aria-expanded',String(!about.hidden))});
+}
 function menu(open){
  $('nav').classList.toggle('open',open);
  $('.menu').setAttribute('aria-expanded',String(open));

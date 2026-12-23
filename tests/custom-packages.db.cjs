@@ -36,6 +36,7 @@ const sql=name=>fs.readFileSync(path.join(__dirname,'../src/',name),'utf8');
     insert into public.reels(id,title,section,movie,cover,package_id) values
       ('00000000-0000-4000-8000-000000000009','Test reel','Test','00000000-0000-4000-8000-000000000003.mp4','00000000-0000-4000-8000-000000000004.jpg',0);
   `);
+  await db.exec(sql('reel-details.sql'));
   await db.exec("set role authenticated; set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
   assert.deepEqual((await q("select public.media_storage_usage() as usage"))[0].usage,{bytes_used:0,object_count:0,unknown_count:0});
   await db.exec("reset role; insert into storage.objects(bucket_id,name,metadata) values ('films','test1','{\"size\":30000000}'),('films','test2','{\"size\":554512}'),('films','test3','{}'),('other','ignored','{\"size\":999999999}'); set role authenticated");
@@ -49,6 +50,25 @@ const sql=name=>fs.readFileSync(path.join(__dirname,'../src/',name),'utf8');
   const created=(await q("select * from public.create_package('  Custom package  ', 1500, 'Edit and delivery')"))[0];
   assert.equal(created.name,'Custom package');assert.equal(created.price,1500);assert.equal(created.id,9);assert.equal(created.description,'Edit and delivery');assert(created.active);
   const second=(await q("select * from public.create_package('Second',0,'')"))[0];assert.equal(second.id,10);assert.equal(second.position,10);
+  // Legacy reels keep null details; new uploads require complete, valid details and an active package.
+  assert.deepEqual((await q("select place,amount,description from public.reels"))[0],{place:null,amount:null,description:''});
+  const insertReel="insert into public.reels(title,section,youtube,cover,package_id,place,amount,description) values ";
+  const reelPrefix="('New reel','Event','9bZkp7q19f0','00000000-0000-4000-8000-000000000009.jpg',";
+  await assert.rejects(()=>q(insertReel+reelPrefix+"9,null,1200,'')"));
+  await assert.rejects(()=>q(insertReel+reelPrefix+"9,'Calicut',null,'')"));
+  await assert.rejects(()=>q(insertReel+reelPrefix+"null,'Calicut',1200,'')"));
+  await assert.rejects(()=>q(insertReel+reelPrefix+"9,'Calicut',-1,'')"));
+  await assert.rejects(()=>q(insertReel+reelPrefix+"9,'   ',1200,'')"));
+  await assert.rejects(()=>q(insertReel+reelPrefix+"9,'Calicut',1200,repeat('x',1001))"));
+  await db.exec("update public.packages set active=false where id=9");
+  await assert.rejects(()=>q(insertReel+reelPrefix+"9,'Calicut',1200,'')"));
+  await db.exec("update public.packages set active=true where id=9");
+  await db.exec(insertReel+reelPrefix+"9,'Calicut',1200,'New campaign')");
+  assert.deepEqual((await q("select place,amount,description from public.reels where title='New reel'"))[0],{place:'Calicut',amount:1200,description:'New campaign'});
+  await db.exec("update public.reels set place='Kozhikode',amount=1400,description='Updated' where title='New reel'");
+  assert.deepEqual((await q("select place,amount,description from public.reels where title='New reel'"))[0],{place:'Kozhikode',amount:1400,description:'Updated'});
+  await db.exec("delete from public.reels where title='New reel'");
+  await db.exec("update public.reels set place='Kozhikode',amount=1000,description='Legacy details added' where title='Test reel'");
   // Archive a default without changing the reel's foreign key.
   await db.exec("update public.packages set active=false where id=0");
   assert.equal((await q("select package_id from public.reels"))[0].package_id,0);
@@ -91,6 +111,6 @@ const sql=name=>fs.readFileSync(path.join(__dirname,'../src/',name),'utf8');
   await db.exec("reset role; set role anon");
   assert.equal((await q("select count(*)::int as count from public.packages"))[0].count,9);
   assert.equal((await q("select count(*)::int as count from public.reels"))[0].count,1);
-  console.log('PASS isolated catalog migration: creation beyond nine, price/details validation, order, archive/restore/delete, preserved reel, editable website copy and editor-only writes and media storage usage.');
+  console.log('PASS isolated catalog migration: creation beyond nine, price/details validation, order, archive/restore/delete, preserved reel, editable website copy and editor-only writes and media storage usage, required/editable reel details and legacy retention.');
  }finally{await db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

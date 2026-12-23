@@ -19,8 +19,10 @@
   }
   $('#media').replaceChildren(player);
   $('#film').textContent=reel.title;
-  siteCopy.clear($('.info small'),pkg?pkg.name+' · '+money(pkg.price):reel.section);
-  $('.info a').href=pkg?enquire(pkg):chatURL('I’m interested in a reel like '+reel.title+'.');
+  const amount=reelAmount(reel,pkg);
+  siteCopy.clear($('.info small'),[pkg?.name||reel.section,amount!==null?money(amount):null,reel.place].filter(Boolean).join(' · '));
+  const desc=$('.film-description');if(desc){desc.hidden=!reel.description?.trim();desc.textContent=reel.description||'';}
+  $('.info a').href=reelEnquiry(reel,pkg);
   dialog.showModal();
   player.play?.().catch(()=>{});
  }
@@ -42,7 +44,7 @@
   }
   all('.filters button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.section===section)));
   const query=search.value.trim().toLowerCase();
-  const filtered=reels.filter(r=>(!section||r.section===section)&&(r.title+' '+r.section).toLowerCase().includes(query));
+  const filtered=reels.filter(r=>(!section||r.section===section)&&[r.title,r.section,r.place,r.description].filter(Boolean).join(' ').toLowerCase().includes(query));
   if(order.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title));
   if(order.value==='latest'||order.value==='oldest')filtered.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(order.value==='latest'?1:-1));
   $('#empty').hidden=!!filtered.length;
@@ -55,8 +57,10 @@
    img.onerror=()=>{img.hidden=true;button.classList.add('no-cover')};
    if(reel.cover)img.src=reel.cover;else img.onerror();
    const title=document.createElement('strong');title.textContent=reel.title;
-   const tag=document.createElement('small');tag.textContent='▶︎  '+reel.section;
-   button.append(img,title,tag);button.setAttribute('aria-label',siteCopy.get('gallery_watch_label','Watch')+' '+reel.title);
+   const pkg=list.find(p=>p.id===reel.package_id),amount=reelAmount(reel,pkg);
+   const amountLabel=document.createElement('span');amountLabel.className='gallery-reel-price';amountLabel.textContent=amount===null?'':money(amount);amountLabel.hidden=amount===null;
+   const tag=document.createElement('small');tag.className='gallery-reel-place';tag.textContent=reel.place||reel.section||'';
+   button.append(img,title,amountLabel,tag);button.setAttribute('aria-label',siteCopy.get('gallery_watch_label','Watch')+' '+reel.title);
    button.onclick=()=>{location.href='reels.html?reel='+encodeURIComponent(reel.id)};
    gallery.append(button);
   }
@@ -104,7 +108,7 @@
   const add=(reel,pkg,primary)=>{
    if(!reel||!(reel.movie||reel.youtube)||used.has(reel.id)||featured.length>=cards.length)return;
    used.add(reel.id);
-   featured.push({id:pkg?.id??null,stageKey:reel.id,name:primary?pkg.name:reel.title,price:pkg?.price??null,
+   featured.push({id:pkg?.id??null,stageKey:reel.id,name:primary&&reel.amount==null?pkg.name:reel.title,price:reelAmount(reel,pkg),
     package:pkg||null,reel,cover:reel.cover||null,movie:reel.movie||null,youtube:reel.youtube||null});
   };
   if(filmsReady){
@@ -162,7 +166,7 @@
   if(busy||document.hidden)return;
   busy=true;
   try{
-   const needPackages=!!(home||rows||booking),needFilms=!!(home||gallery);
+   const needPackages=!!(home||gallery||rows||booking),needFilms=!!(home||gallery);
    const [packResult,reelResult,copyResult]=await Promise.allSettled([
     needPackages?readTable('packages','position.asc,id.asc'):Promise.resolve([]),
     needFilms?loadReels():Promise.resolve([]),
