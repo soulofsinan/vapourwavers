@@ -39,8 +39,13 @@ const mock=String.raw`
   }
  }
  window.studioClient=()=>({
-  auth:{signInWithPassword:async()=>ok({}),signOut:async()=>ok({}),signUp:async()=>ok({})},
-  rpc:async(fn,args)=>{if(fn==='is_editor')return ok(true);const kind=fn.slice(6);if(!['packages','reels'].includes(kind))throw Error(fn);const key=kind==='packages'?'position':'sort_order';if(args.ids.length!==db[kind].length)throw Error('Incomplete order');args.ids.forEach((id,i)=>db[kind].find(r=>r.id===id)[key]=i);log.push(['rpc',fn,clone(args.ids)]);return ok(null)},
+  auth:{
+   getSession:async()=>ok({session:localStorage.getItem('synthetic-auth')?{user:{id:'test'}}:null}),
+   signInWithPassword:async()=>{localStorage.setItem('synthetic-auth','1');return ok({})},
+   signOut:async()=>{localStorage.removeItem('synthetic-auth');return ok({})},
+   signUp:async()=>ok({}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
+  },
+  rpc:async(fn,args)=>{if(fn==='is_editor')return ok(localStorage.getItem('synthetic-auth')==='1'&&localStorage.getItem('synthetic-revoked')!=='1');const kind=fn.slice(6);if(!['packages','reels'].includes(kind))throw Error(fn);const key=kind==='packages'?'position':'sort_order';if(args.ids.length!==db[kind].length)throw Error('Incomplete order');args.ids.forEach((id,i)=>db[kind].find(r=>r.id===id)[key]=i);log.push(['rpc',fn,clone(args.ids)]);return ok(null)},
   from:table=>new Q(table),storage:{from:()=>({getPublicUrl:name=>({data:{publicUrl:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23cccccc%22/%3E%3C/svg%3E'}}),upload:async(name)=>{log.push(['upload',name]);return ok({path:name})},remove:async(names)=>{log.push(['remove',clone(names)]);return ok(names)}})}
  });
 })();`;
@@ -50,8 +55,8 @@ const mock=String.raw`
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',async route=>{const u=route.request().url();if(u===origin+'/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
-  await page.goto(origin+'/admin/index.html');await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
+  await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
+  await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   assert.equal(await page.locator('#library article').count(),2);
   const getDB=()=>page.evaluate(()=>window.__mock.db),getLog=()=>page.evaluate(()=>window.__mock.log);
   await page.locator('#reelSort').selectOption('newest');assert.match(await page.locator('#library article').first().innerText(),/Blue reel/);assert.equal(await page.locator('#library aside').count(),0);
@@ -69,6 +74,15 @@ const mock=String.raw`
   await page.locator('[data-view=reels]').click();page.once('dialog',d=>d.accept());await page.locator('#library article').filter({hasText:'New upload'}).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('#library article').length===2);await page.waitForFunction(()=>window.__mock.log.some(l=>l[0]==='remove'));assert.equal((await getDB()).packages[0].reel_id,null);assert((await getLog()).some(l=>l[0]==='remove'&&l[1].includes(uploaded.movie)));
   for(const viewport of [{width:320,height:700},{width:390,height:844},{width:820,height:1180},{width:1280,height:800}]){await page.setViewportSize(viewport);for(const view of ['reels','packages','home']){await page.locator('[data-view='+view+']').click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${view} overflow at ${viewport.width}px`);}}
   if(process.env.VW_SCREENSHOTS){await page.locator('#notice').waitFor({state:'hidden'});fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});for(const viewport of [{width:320,height:700},{width:390,height:844},{width:1280,height:800}]){await page.setViewportSize(viewport);for(const view of ['reels','packages','home']){await page.locator('[data-view='+view+']').click();await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,view+'-'+viewport.width+'.png'),fullPage:true});}}await page.emulateMedia({colorScheme:'dark'});await page.setViewportSize({width:390,height:844});for(const view of ['reels','packages','home']){await page.locator('[data-view='+view+']').click();await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,view+'-390-dark.png'),fullPage:true});}}
-  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login, gallery filter/sort/reorder, upload/edit/remove, package price/title/featured/order, homepage save, and overflow checks.');
+  // A page reload and a new tab in the same browser context restore editor access.
+  await page.reload();await page.locator('#studio').waitFor({state:'visible'});assert(await page.locator('#login').isHidden());
+  // A revoked editor must never be restored.
+  await page.evaluate(()=>localStorage.setItem('synthetic-revoked','1'));
+  await page.reload();await page.locator('#login').waitFor({state:'visible'});assert(await page.locator('#studio').isHidden());
+  assert.equal(await page.evaluate(()=>localStorage.getItem('synthetic-auth')),null);
+  await page.evaluate(()=>localStorage.removeItem('synthetic-revoked'));
+  await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
+  await page.locator('#out').click();await page.locator('#login').waitFor({state:'visible'});await page.reload();await page.locator('#login').waitFor({state:'visible'});assert(await page.locator('#studio').isHidden());
+  assert.deepEqual(errors,[]);console.log('PASS isolated mobile/desktop Studio login and persistent session, revoked editor, explicit sign-out, gallery filter/sort/reorder, upload/edit/remove, package price/title/featured/order, homepage save, and overflow checks.');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -4,7 +4,7 @@ The public portfolio is a static website served by GitHub Pages. The private Stu
 
 ## Studio
 
-- Sign in with an approved, email-verified editor account.
+- Sign in once on each trusted device with an approved, email-verified editor account. The browser retains and refreshes the session locally; sign out to clear it on that device. Editor access is rechecked before showing the Studio.
 - **Gallery:** upload a video or link to a YouTube video; add a thumbnail, title, section and optional package. Edit and replace media in place, or reorder the gallery in Gallery order. Direct video uploads are prepared locally in the browser with a 50 MB storage cap per file.
 - **Packages:** edit names, rupee prices and display order. Automatic uses the latest reel assigned to a package; select a specific reel to override it. An empty package shows a decorative card instead of sample footage.
 - **Homepage:** change the hero headline, introduction and button text.

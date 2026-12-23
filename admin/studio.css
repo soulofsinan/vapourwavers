@@ -20,6 +20,9 @@ h2{font-size:21px;letter-spacing:-.04em;margin-bottom:18px}
 small,p{color:var(--secondary);overflow-wrap:anywhere}
 small{font-size:12px;text-transform:uppercase;letter-spacing:.055em;font-weight:600}
 p{font-size:14px;line-height:1.45;margin:10px 0}
+#sessionCheck{max-width:460px;margin:15vh auto;text-align:center}
+#sessionCheck h1{margin-bottom:10px}
+#sessionCheck p{font-size:16px}
 #login{max-width:460px;margin:5vh auto}
 #login h1{margin-top:6px}
 .desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,3vw,40px);align-items:start}

@@ -36,25 +36,59 @@ $('#activate').onclick=()=>{
   notify('Check your email. Confirm the account, then return to this page to sign in.');
  });
 };
+function showLogin(message,canRetry=false){
+ $('#sessionCheck').hidden=true;
+ $('#studio').hidden=true;$('#out').hidden=true;
+ $('#login').hidden=false;
+ $('#restoreRetry').hidden=!canRetry;
+ if(message)notify(message,true);
+}
+async function showStudio(){
+ // Authentication alone is not permission: verify the editor role on every restore.
+ if(!await checked(api.rpc('is_editor'))){
+  await checked(api.auth.signOut({scope:'local'}));
+  const error=Error('This account does not have studio access.');
+  error.code='studio_access_revoked';throw error;
+ }
+ await refresh();
+ $('#sessionCheck').hidden=true;$('#login').hidden=true;
+ $('#studio').hidden=false;$('#out').hidden=false;
+ $('#notice').hidden=true;
+}
 access.onsubmit=e=>{
  e.preventDefault();
  run(async()=>{
   await checked(api.auth.signInWithPassword(credentials()));
   access.elements.password.value='';
-  if(!await checked(api.rpc('is_editor'))){
-   await api.auth.signOut({scope:'local'});
-   throw Error('This account does not have studio access.');
-  }
-  await refresh();
-  $('#login').hidden=true;
-  $('#studio').hidden=false;$('#out').hidden=false;
-  $('#notice').hidden=true;
+  await showStudio();
  });
 };
-$('#out').onclick=async()=>{
- await api.auth.signOut({scope:'local'}).catch(()=>{});
+let restoring=false;
+async function restoreSession(){
+ if(restoring||locked)return;
+ restoring=true;
+ $('#login').hidden=true;$('#sessionCheck').hidden=false;
+ try{
+  const {session}=await checked(api.auth.getSession());
+  if(!session){showLogin();return}
+  await showStudio();
+ }catch(error){
+  // A temporary connection failure must not erase a saved session. The next
+  // online visit can restore it after independently verifying editor access.
+  showLogin(error.message||'Unable to restore sign-in. Please try again when online.',error.code!=='studio_access_revoked');
+ }finally{restoring=false}
+}
+$('#restoreRetry').onclick=restoreSession;
+window.addEventListener('online',()=>{if(!$('#restoreRetry').hidden)restoreSession()});
+$('#out').onclick=()=>run(async()=>{
+ await checked(api.auth.signOut({scope:'local'}));
  location.reload();
-};
+});
+// A sign-out in another tab or a revoked/expired refresh token removes this
+// browser's session. Never leave the private Studio visible without it.
+api.auth.onAuthStateChange((event)=>{
+ if(event==='SIGNED_OUT'&&!$('#studio').hidden)location.reload();
+});
 function preview(el,url){
  if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src);
  el.hidden=!url;
@@ -403,3 +437,6 @@ form.onsubmit=e=>{
   notify(prior?'Reel updated in Gallery.':'Published. Your reel is now in Gallery.');
  });
 };
+
+// Restore only after all Studio functions and controls are initialized.
+restoreSession();
