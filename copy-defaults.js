@@ -42,6 +42,7 @@ window.vwCopyDefaults = {
  gallery_place_filter:{group:'Gallery',label:'Place filter',value:'Filter by place',max:40},
  gallery_all_places:{group:'Gallery',label:'All places option',value:'All places',max:35},
  gallery_reset:{group:'Gallery',label:'Reset gallery filters',value:'Reset filters',max:35},
+ gallery_filters_button:{group:'Gallery',label:'Expand filters button',value:'Filters',max:25},
  gallery_filter_label:{group:'Gallery',label:'Filter control',value:'Filter by section',max:35},
  gallery_watch_label:{group:'Gallery',label:'Watch action',value:'Watch',max:25},
  gallery_search:{group:'Gallery',label:'Search placeholder',value:'Search videos',max:55},

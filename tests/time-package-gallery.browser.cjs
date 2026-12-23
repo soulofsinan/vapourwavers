@@ -55,7 +55,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday assigned','Birthday featured','Offer assigned','Offer featured']);
   assert.equal(await page.locator('.gallery-selected-package').textContent(),'Birthday Special');
   assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,200','₹1,200','₹1,200','₹1,200']);
-  await page.locator('#place-filter').selectOption('perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Offer assigned');
+  assert(await page.locator('#gallery-filter-panel').isHidden());await page.locator('#gallery-toggle-filters').click();await page.locator('#place-filter').selectOption('perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Offer assigned');
   assert.match(page.url(),/package=2.*place=Perumanna/);
   if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'gallery-filter-mobile.png')});
   await page.getByRole('button',{name:'Clear package filter'}).click();

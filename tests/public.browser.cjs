@@ -126,10 +126,22 @@ const rows=[
  await page.waitForFunction(()=>document.querySelectorAll('.deck button:not([hidden])').length===2);
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();
  assert.equal(await page.locator('.gallery strong').allTextContents().then(x=>x.join('|')),'Zebra Story|Alpha Film');
+ assert(await page.locator('#gallery-filter-panel').isHidden());assert(await page.locator('#search').isVisible());
+ for(const width of [320,390,820,1280]){
+  await page.setViewportSize({width,height:844});
+  const bounds=await page.locator('.gallery-tools').evaluate(e=>({w:e.getBoundingClientRect().width,scroll:e.scrollWidth,inner:innerWidth}));
+  assert(bounds.scroll<=bounds.w+1&&bounds.w<=bounds.inner);
+  if(artifactDir&&width===390)await page.screenshot({path:path.join(artifactDir,'gallery-filters-collapsed.png')});
+  await page.locator('#gallery-toggle-filters').click();assert(await page.locator('#gallery-filter-panel').isVisible());
+  const panel=await page.locator('#gallery-filter-panel').evaluate(e=>({w:e.clientWidth,scroll:e.scrollWidth}));assert(panel.scroll<=panel.w+1);
+  if(artifactDir&&width===390)await page.screenshot({path:path.join(artifactDir,'gallery-filters-open.png')});
+  await page.locator('#gallery-toggle-filters').click();assert(await page.locator('#gallery-filter-panel').isHidden());
+ }
+ await page.setViewportSize({width:390,height:844});await page.locator('#gallery-toggle-filters').click();assert(await page.locator('#gallery-filter-panel').isVisible());
  await page.locator('#sort').selectOption('latest');assert.equal(await page.locator('.gallery strong').first().textContent(),'Alpha Film');
  await page.locator('#sort').selectOption('oldest');assert.equal(await page.locator('.gallery strong').first().textContent(),'Zebra Story');
  await page.locator('#sort').selectOption('title');assert.equal(await page.locator('.gallery strong').first().textContent(),'Alpha Film');
- await page.getByRole('button',{name:'Events',exact:true}).click();assert.equal(await page.locator('.gallery button').count(),1);
+ await page.getByRole('button',{name:'Events',exact:true}).click();assert.equal(await page.locator('.gallery button').count(),1);assert.equal(await page.locator('#gallery-active-filters').textContent(),'2');await page.locator('#gallery-toggle-filters').click();assert(await page.locator('#gallery-filter-panel').isHidden());assert.equal(await page.locator('.gallery button').count(),1);
  await page.locator('#search').fill('invalid');assert.equal(await page.locator('.gallery button').count(),0);assert.match(await page.locator('#empty').textContent(),/No videos match/);
  await page.goto(base+'packages.html');await page.locator('.rows a').first().waitFor();assert.equal(await page.locator('.rows a').count(),9);assert.match(await page.locator('.rows a').last().textContent(),/Updated Package.*₹1,001/);
  await page.goto(base+'contact.html?package=0');await page.waitForFunction(()=>document.querySelector('.form select').options.length===10);assert.equal(await page.locator('.form select').inputValue(),'0');assert.match(decodeURIComponent(await page.locator('.chat').last().getAttribute('href')),/Updated Package · ₹1,001/);

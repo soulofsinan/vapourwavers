@@ -499,3 +499,22 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
  .booking-datetime input{padding-inline:7px;font-size:14px}
 }
 @media(max-width:350px){.booking-datetime{grid-template-columns:1fr;gap:0}.package-row{grid-template-columns:minmax(0,1fr) 56px}}
+
+/* Compact Gallery controls: search remains available, everything else is
+   a disclosure with an active-filter badge and full keyboard access. */
+.collection .gallery-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;max-width:760px;margin-bottom:12px}
+.collection .gallery-tools #search{grid-column:auto;min-width:0;min-height:42px;padding:9px 13px;border-radius:12px}
+.gallery-filter-toggle{min-height:42px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #ffffff30;background:#ffffff0a;border-radius:12px;color:var(--paper);font-size:13px;font-weight:650;padding:9px 12px;max-width:100%;overflow-wrap:anywhere}
+.gallery-filter-toggle:hover,.gallery-filter-toggle[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+.gallery-filter-toggle svg{width:17px;height:17px;flex:0 0 auto}
+.gallery-filter-count{border-radius:10px;min-width:19px;height:19px;padding:1px 5px;font-size:11px;text-align:center;background:var(--accent);color:var(--ink)}
+.gallery-filter-panel{max-width:760px;padding:12px;border:1px solid #ffffff25;border-radius:14px;background:#ffffff06;margin:0 0 15px}
+.gallery-filter-panel[hidden],.gallery-filter-count[hidden]{display:none}
+.gallery-filter-selects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.gallery-filter-selects select{width:100%;min-width:0;min-height:42px;margin:0;padding:9px 10px;background:#ffffff0e;border:1px solid #ffffff2a;border-radius:10px;color:var(--paper);font-size:14px}
+.gallery-filter-selects select option{background:#311b40;color:var(--paper)}
+.gallery-filter-panel .gallery-filter-row{align-items:center;gap:8px}
+.gallery-filter-panel .filters{margin:0;gap:6px}
+.gallery-filter-panel .filters button{padding:7px 10px;font-size:12px;min-height:36px;border-radius:10px}
+.gallery-filter-panel .gallery-reset{min-height:36px;font-size:12px;padding:6px 9px}
+@media(max-width:650px){.collection .gallery-tools{margin-top:16px}.gallery-filter-selects{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-filter-selects #sort{grid-column:1/-1}.gallery-filter-panel .gallery-filter-row{flex-direction:column;align-items:stretch}.gallery-filter-panel .gallery-reset{align-self:flex-end;max-width:100%}}

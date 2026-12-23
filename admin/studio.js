@@ -216,13 +216,28 @@ function selectedVideoProvider(){
  return choice;
 }
 for(const radio of providerRadios)radio.onchange=()=>updatePublish();
-let thumbJob=null,automaticCover=null,automaticSource=null,lastVideoSource=null;
+let thumbJob=null,automaticCover=null,automaticSource=null,lastVideoSource=null,customJob=null,customCover=null,customSource=null;
 function stopAutomaticThumbnail(){
  thumbJob?.controller.abort();thumbJob=null;automaticCover=null;automaticSource=null;
  $('#retryThumbnail').hidden=true;
  if(thumbnailMode.value==='auto')preview($('.previews img'),null);
 }
-function thumbnailMessage(message,error=false){thumbStatus.textContent=message;thumbStatus.classList.toggle('error',error)}
+function stopCustomThumbnail(){
+ customJob?.controller.abort();customJob=null;customCover=null;customSource=null;
+}
+function thumbnailMessage(message,error=false){
+ thumbStatus.textContent=message;thumbStatus.classList.toggle('error',error);
+ for(const key of ['originalBytes','compressedBytes','targetBytes','metTarget'])delete thumbStatus.dataset[key];
+}
+const thumbnailBytes=n=>n>=1000000?(n/1000000).toFixed(2)+' MB':n>=1000?(n/1000).toFixed(1)+' KB':n+' B';
+function thumbnailReady(label,result){
+ const {blob,originalBytes,targetBytes,metTarget}=result;
+ const ratio=100*blob.size/originalBytes;
+ thumbnailMessage(label+' · '+thumbnailBytes(originalBytes)+' → '+thumbnailBytes(blob.size)+' ('+ratio.toFixed(1)+'% of original) · '+(metTarget?'2% target met':'Best usable size · 2% target not feasible'));
+ Object.assign(thumbStatus.dataset,{originalBytes,compressedBytes:blob.size,targetBytes,metTarget});
+}
+function validThumbnailFile(file){return !!file?.size&&file.size<=5000000&&['image/jpeg','image/png','image/webp'].includes(file.type)}
+
 function mediaReady(video,event,ready,signal){
  return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(new DOMException('Cancelled','AbortError'));return}
@@ -253,27 +268,43 @@ async function captureThumbnail(file,signal){
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));
   if(signal.aborted)throw new DOMException('Cancelled','AbortError');
   if(!blob?.size||blob.type!=='image/jpeg'||blob.size>5000000)throw Error('Could not create a valid JPEG thumbnail.');
-  return blob;
+  return await window.compressThumbnail(blob,{signal,image:canvas});
  }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
 }
 function applyThumbnailMode(){
  const mode=thumbnailMode.value,custom=mode==='custom';
  $('#customThumbnailField').hidden=!custom;fields.cover.disabled=!custom;
+ if(!custom)stopCustomThumbnail();
  if(mode==='keep'){
   stopAutomaticThumbnail();preview($('.previews img'),editing?storage.getPublicUrl(editing.cover).data.publicUrl:null);thumbnailMessage('The existing thumbnail will be kept.');
  }else if(custom){
-  stopAutomaticThumbnail();const file=fields.cover.files[0];preview($('.previews img'),file?URL.createObjectURL(file):null);thumbnailMessage(file?'Custom thumbnail selected · '+mb(file.size):'Choose a JPG, PNG or WebP image, up to 5 MB.');
+  stopAutomaticThumbnail();
+  const file=fields.cover.files[0];
+  if(!validThumbnailFile(file)){
+   stopCustomThumbnail();preview($('.previews img'),null);
+   thumbnailMessage(file?'Choose a valid JPG, PNG or WebP image, up to 5 MB.':'Choose a JPG, PNG or WebP image, up to 5 MB.',!!file);
+  }else if(customCover&&customSource===file){
+   thumbnailReady('Custom thumbnail ready',customCover);
+  }else if(customJob?.file!==file){
+   stopCustomThumbnail();preview($('.previews img'),null);
+   const job={controller:new AbortController(),file};customJob=job;
+   thumbnailMessage('Compressing custom thumbnail to 2% of original size…');
+   window.compressThumbnail(file,{signal:job.controller.signal}).then(result=>{
+    if(customJob!==job||thumbnailMode.value!=='custom'||fields.cover.files[0]!==file)return;
+    customSource=file;customCover=result;preview($('.previews img'),URL.createObjectURL(result.blob));thumbnailReady('Custom thumbnail ready',result);
+   }).catch(()=>{if(customJob===job){thumbnailMessage('Could not compress this image. Choose another or try again.',true);$('#retryThumbnail').hidden=false}}).finally(()=>{if(customJob===job){customJob=null;updatePublish()}});
+  }
  }else if(!prepared?.file){
-  stopAutomaticThumbnail();thumbnailMessage(fields.movie.files[0]?'Automatic thumbnail will be created once the video is ready.':'Choose a local video for an automatic thumbnail. For YouTube, select Custom image.');
+  stopAutomaticThumbnail();thumbnailMessage(fields.movie.files[0]?'Automatic thumbnail will be compressed to 2% once the video is ready.':'Choose a local video for an automatic thumbnail. For YouTube, select Custom image.');
  }else if(automaticCover&&automaticSource===prepared.file){
-  thumbnailMessage('Automatic thumbnail ready · '+mb(automaticCover.size));
+  thumbnailReady('Automatic thumbnail ready',automaticCover);
  }else if(thumbJob?.file!==prepared.file){
   stopAutomaticThumbnail();const job={controller:new AbortController(),file:prepared.file};thumbJob=job;
-  thumbnailMessage('Capturing a frame from your video…');
-  captureThumbnail(job.file,job.controller.signal).then(blob=>{
+  thumbnailMessage('Capturing and compressing a frame to 2% of original size…');
+  captureThumbnail(job.file,job.controller.signal).then(result=>{
    if(thumbJob!==job||thumbnailMode.value!=='auto')return;
-   automaticSource=job.file;automaticCover=blob;preview($('.previews img'),URL.createObjectURL(blob));thumbnailMessage('Automatic thumbnail ready · '+mb(blob.size));
-  }).catch(()=>{if(thumbJob===job){thumbnailMessage('Could not capture a video frame. Select Custom image or try again.',true);$('#retryThumbnail').hidden=false}}).finally(()=>{if(thumbJob===job){thumbJob=null;updatePublish()}});
+   automaticSource=job.file;automaticCover=result;preview($('.previews img'),URL.createObjectURL(result.blob));thumbnailReady('Automatic thumbnail ready',result);
+  }).catch(()=>{if(thumbJob===job){thumbnailMessage('Could not capture or compress a video frame. Select Custom image or try again.',true);$('#retryThumbnail').hidden=false}}).finally(()=>{if(thumbJob===job){thumbJob=null;updatePublish()}});
  }
  updatePublish();
 }
@@ -283,7 +314,7 @@ function setThumbnailMode(mode){
 }
 thumbnailMode.onchange=fields.cover.onchange=applyThumbnailMode;
 $('#retryThumbnail').onclick=applyThumbnailMode;
-function chosenThumbnail(){return thumbnailMode.value==='custom'?fields.cover.files[0]:thumbnailMode.value==='auto'&&automaticSource===prepared?.file?automaticCover:null;}
+function chosenThumbnail(){return thumbnailMode.value==='custom'&&customSource===fields.cover.files[0]?customCover?.blob:thumbnailMode.value==='auto'&&automaticSource===prepared?.file?automaticCover?.blob:null;}
 
 const sizeText=$('#size'),meter=$('#processing progress');
 const mb=bytes=>(bytes/1000000).toFixed(2)+' MB';
@@ -509,7 +540,7 @@ function edit(row){
 }
 form.onreset=()=>{
  $('#notice').hidden=true;editing=null;lastVideoSource=null;
- preview($('.previews img'),null);discardVideo();
+ preview($('.previews img'),null);stopCustomThumbnail();discardVideo();
  queueMicrotask(()=>{resetStorageChoice();lastSourceMode=fields.source_mode.value;updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(0,false)});
  $('#editorTitle').textContent='New Reel';$('#clearReel').textContent='Clear';
  $('#upload [type=submit]').textContent='Publish reel →';

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
 <link rel="stylesheet" href="studio.css?v=31">
-<script defer src="../data.js?v=30"></script><script defer src="../copy-defaults.js?v=30"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="studio.js?v=31"></script>
+<script defer src="../data.js?v=30"></script><script defer src="../copy-defaults.js?v=34"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="studio.js?v=34"></script>
 </head>
 <body>
 <header class="studio-header"><button type="button" id="accountToggle" class="logo" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
@@ -42,7 +42,7 @@
 <section class="upload-card wizard-panel" data-wizard-step="3" hidden aria-labelledby="coverHeading"><div class="upload-heading"><h2 id="coverHeading">Thumbnail</h2></div>
 <label>Cover image<select name="thumbnail_mode" aria-describedby="thumbnailStatus"><option value="auto" selected>Auto from video</option><option value="custom">Custom image</option><option value="keep" disabled hidden>Keep existing</option></select></label>
 <div id="customThumbnailField" hidden><label class="file-pick"><span class="file-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m4 17 5-5 3 3 3-4 5 5"/></svg></span><span class="file-copy"><strong id="coverFileName">Choose image</strong><small id="coverFileDetail">JPG, PNG or WebP · up to 5 MB</small></span><span class="file-action">Browse</span><input name="cover" aria-label="Custom thumbnail" type="file" accept="image/jpeg,image/png,image/webp" disabled></label></div>
-<div class="thumbnail-state"><p id="thumbnailStatus" role="status" aria-live="polite">Choose a local video to create a thumbnail automatically.</p><button type="button" id="retryThumbnail" hidden>Try automatic thumbnail again</button></div>
+<div class="thumbnail-state"><p id="thumbnailStatus" role="status" aria-live="polite">Choose an image or video frame. Thumbnail compression targets 2% of the original image size.</p><button type="button" id="retryThumbnail" hidden>Retry thumbnail</button></div>
 <div class="previews cover-preview"><img hidden alt="Thumbnail preview"></div>
 </section>
 <section class="upload-card wizard-panel publish-card" data-wizard-step="4" hidden aria-labelledby="publishHeading"><div class="upload-heading"><h2 id="publishHeading">Review &amp; publish</h2></div><div id="reviewSummary" class="review-summary"></div><div class="compress" id="compressionFields"><label class="compact-size">Target size<select name="sizeMB"><option value="10">10 MB · Compact</option><option value="25">25 MB · Balanced</option><option value="49">49 MB · Higher quality</option></select></label><button type="button" id="prepareVideo" class="tool-button primary-tool">Prepare video</button>

@@ -51,7 +51,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   assert.equal(await page.locator('#place-filter').inputValue(),'kozhikode');
   assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹700','']);
   assert(await page.locator('.gallery-reel-price').last().isHidden());
-  await page.getByRole('button',{name:'Events',exact:true}).click();assert.equal(await page.locator('.gallery strong').textContent(),'Newest film');
+  assert(await page.locator('#gallery-filter-panel').isHidden());assert.equal(await page.locator('#gallery-active-filters').textContent(),'1');await page.locator('#gallery-toggle-filters').click();await page.getByRole('button',{name:'Events',exact:true}).click();assert.equal(await page.locator('.gallery strong').textContent(),'Newest film');
   await page.locator('#search').fill('No match');assert(await page.locator('#empty').isVisible());
   await page.getByRole('button',{name:'Reset filters'}).click();assert.equal(await page.locator('.gallery button').count(),4);assert.equal(await page.locator('#place-filter').inputValue(),'');assert(!page.url().includes('place='));
   await page.goto(base+'gallery.html?place=KOZHIKODE');await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===2);assert.match(page.url(),/place=Kozhikode/);
