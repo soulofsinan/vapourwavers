@@ -1,8 +1,8 @@
 window.vapour={url:'https://hcxxcqytnkdvdztnonjw.supabase.co',key:'sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6'};
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
-// Legacy reels may have no individual amount; use an active package's rate only then.
+// Reel prices are derived exclusively from their currently active package.
 const validPrice=value=>Number.isInteger(value)&&value>=0;
-const reelAmount=(reel,pkg)=>isSpecial(pkg)&&pkg.special_base_id!=null&&validPrice(pkg.price)?pkg.price:validPrice(reel?.amount)?reel.amount:validPrice(pkg?.price)?pkg.price:null;
+const reelAmount=(_reel,pkg)=>packageIsActive(pkg)&&validPrice(pkg.price)?pkg.price:null;
 const reelEnquiry=(reel,pkg)=>chatURL('I’m interested in '+reel.title+(pkg?' ('+pkg.name+')':'')+(reelAmount(reel,pkg)!==null?' · '+money(reelAmount(reel,pkg)):'')+(reel.place?' · '+reel.place:'')+'.');
 const chatURL=text=>'https://wa.me/'+(window.siteCopy?.phoneDigits()||'919746968953')+'?text='+encodeURIComponent('Hi '+(window.siteCopy?.get('brand','Vapourwavers')||'Vapourwavers')+'! '+text);
 window.stageItems=[];
@@ -14,7 +14,7 @@ async function readTable(name,order){
 }
 window.loadReels=async()=>{
  const root=vapour.url+'/storage/v1/object/public/films/';
- return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(r=>({...r,cover:r.cover?root+encodeURIComponent(r.cover):null,movie:r.movie?root+encodeURIComponent(r.movie):null}));
+ return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(({amount:legacyAmount,...r})=>({...r,cover:r.cover?root+encodeURIComponent(r.cover):null,movie:r.movie?root+encodeURIComponent(r.movie):null}));
 };
 
 // Seasonal packages expire at the server-provided deadline. The public RLS
@@ -47,7 +47,9 @@ function specialRemaining(p,now=Date.now()){
  if(minutes>0)return minutes+' '+copy('special_minutes','min');
  return copy('special_less_minute','Less than 1 min');
 }
-const specialText=p=>isSpecial(p)?(window.siteCopy?.get('special_badge','Special')||'Special')+' · '+specialRemaining(p):'';
+const specialEvent=p=>typeof p?.special_event==='string'?Array.from(p.special_event.trim()).slice(0,80).join(''):'';
+const specialLabel=p=>isSpecial(p)?specialEvent(p)||(window.siteCopy?.get('special_badge','Special')||'Special'):'';
+const specialText=p=>isSpecial(p)?specialLabel(p)+' · '+specialRemaining(p):'';
 const specialSignature=items=>JSON.stringify(items.filter(p=>isSpecial(p)).map(p=>[p.id,specialRemaining(p)]));
 // Countdown resolution is hours (minutes during the final hour), with an
 // exact expiry wake plus a one-minute heartbeat for device clock changes.
@@ -63,7 +65,8 @@ function specialRefreshDelay(items,now=Date.now()){
 }
 function fillSpecialBadge(element,p){
  if(!element)return;
- const remaining=specialRemaining(p),label=element.querySelector('.special-time');
+ const remaining=specialRemaining(p),label=element.querySelector('.special-time'),badge=element.firstElementChild;
+ if(badge){if(remaining&&specialEvent(p))window.siteCopy.clear(badge,specialEvent(p));else window.siteCopy.bind(badge,'special_badge','Special')}
  element.hidden=!remaining;
  if(label){
   label.textContent=remaining?remaining+' '+(window.siteCopy?.get('special_remaining','left')||'left'):'';
@@ -86,4 +89,16 @@ function originalPriceBadge(offer,items,className='original-price'){
  const element=document.createElement('del');element.className=className;
  window.siteCopy.attr(element,'aria-label','special_original_price','Original price');fillOriginalPrice(element,offer,items);
  return element;
+}
+
+// Place names are canonical case-insensitive labels, not synthetic destinations.
+const cleanPlace=value=>typeof value==='string'?value.trim():'';
+const placeKey=value=>cleanPlace(value).toLowerCase();
+function knownPlaces(rows=[],reels=[]){
+ const byKey=new Map();
+ for(const row of rows){const name=cleanPlace(row?.name),key=placeKey(name);if(key&&!byKey.has(key))byKey.set(key,{id:row.id??null,name,key})}
+ // Use actual published locations as a fallback when the place directory is
+ // catching up or temporarily unavailable; never add imaginary destinations.
+ for(const reel of reels){const name=cleanPlace(reel?.place),key=placeKey(name);if(key&&!byKey.has(key))byKey.set(key,{id:null,name,key})}
+ return [...byKey.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
 }

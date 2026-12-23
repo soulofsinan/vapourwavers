@@ -1,8 +1,9 @@
 (()=>{
  const gallery=$('.gallery'),home=$('.intro'),rows=$('.rows'),booking=$('.form select');
- const dots=all('.dots button'),order=$('#sort'),search=$('#search');
+ const dots=all('.dots button'),order=$('#sort'),search=$('#search'),placeFilter=$('#place-filter'),resetFilters=$('#gallery-reset');
  const star=home?.querySelector('.star');
- let reels=[],list=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false;
+ let reels=[],list=[],placeRows=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false,placesReady=false;
+ let selectedPlace=placeKey(new URLSearchParams(location.search).get('place'));
  let engagementCounts=new Map(),engagementSequence=0,offerTimer=0,offerSignature='',watchedReel=null;
  const enquire=p=>chatURL('Can I check availability for '+p.name+' ('+money(p.price)+')?');
  function watch(reel,pkg){
@@ -31,8 +32,27 @@
   siteCopy.clear($('.info small'),[pkg?.name||reel.section,specialOriginalPrice(pkg,list)!==null?siteCopy.get('special_original_price')+' '+money(specialOriginalPrice(pkg,list)):null,amount!==null?money(amount):null,reel.place,specialText(pkg)].filter(Boolean).join(' · '));
   $('.info a').href=reelEnquiry(reel,pkg);
  }
+ function writePlaceURL(name){
+  const url=new URL(location.href);if(name)url.searchParams.set('place',name);else url.searchParams.delete('place');
+  if(url.href!==location.href)history.replaceState(null,'',url);
+ }
+ function updatePlaceOptions(){
+  if(!placeFilter)return;
+  const options=knownPlaces(placeRows,reels),match=options.find(p=>p.key===selectedPlace);
+  if(selectedPlace&&!match&&filmsReady){selectedPlace='';writePlaceURL('')}
+  const signature=JSON.stringify(options);
+  if(placeFilter.dataset.options!==signature){
+   const any=new Option(siteCopy.get('gallery_all_places','All places'),'');any.dataset.copy='gallery_all_places';
+   placeFilter.replaceChildren(any);
+   for(const p of options)placeFilter.add(new Option(p.name,p.key));
+   placeFilter.dataset.options=signature;
+  }
+  placeFilter.value=match?.key||'';
+  if(match)writePlaceURL(match.name);
+ }
  function renderGallery(){
   if(!gallery || !filmsReady)return;
+  updatePlaceOptions();
   const groups=['',...new Set(reels.map(r=>r.section))];
   if(!groups.includes(section))section='';
   const filters=$('.filters');
@@ -49,9 +69,10 @@
   }
   all('.filters button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.section===section)));
   const query=search.value.trim().toLowerCase();
-  const filtered=reels.filter(r=>(!section||r.section===section)&&[r.title,r.section,r.place,r.description,packageForReel(r,list)?.name].filter(Boolean).join(' ').toLowerCase().includes(query));
+  const filtered=reels.filter(r=>(!section||r.section===section)&&(!selectedPlace||placeKey(r.place)===selectedPlace)&&[r.title,r.section,r.place,r.description,packageForReel(r,list)?.name].filter(Boolean).join(' ').toLowerCase().includes(query));
   if(order.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title));
   if(order.value==='latest'||order.value==='oldest')filtered.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(order.value==='latest'?1:-1));
+  if(resetFilters)resetFilters.disabled=!selectedPlace&&!section&&!search.value&&order.value==='studio';
   $('#empty').hidden=!!filtered.length;
   siteCopy.bind($('#empty'),reels.length?'gallery_no_results':'gallery_empty',reels.length?'No videos match your search.':'Our first films will appear here soon.');
   gallery.setAttribute('aria-busy','false');gallery.replaceChildren();
@@ -65,7 +86,7 @@
    const pkg=packageForReel(reel,list),amount=reelAmount(reel,pkg);
    const packageLabel=document.createElement('small');packageLabel.className='gallery-reel-package';packageLabel.textContent=pkg?.name||'';packageLabel.hidden=!pkg;
    const amountLabel=document.createElement('span');amountLabel.className='gallery-reel-price';amountLabel.textContent=amount===null?'':money(amount);amountLabel.hidden=amount===null;
-   const tag=document.createElement('small');tag.className='gallery-reel-place';tag.textContent=reel.place||reel.section||'';
+   const tag=document.createElement('small');tag.className='gallery-reel-place';tag.textContent=cleanPlace(reel.place);tag.hidden=!tag.textContent;
    const stat=document.createElement('span');stat.className='gallery-engagement';stat.dataset.reelId=reel.id;stat.hidden=true;
    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');icon.setAttribute('aria-hidden','true');
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z');icon.append(path);
@@ -91,7 +112,11 @@
   engagementCounts=counts;showEngagementCounts();
   if(home&&window.stageItems.some(item=>(counts.get(item.stageKey)?.like_count??null)!==item.likeCount))renderHome(packagesReady?list:[],copy);
  }
- if(gallery){order.onchange=renderGallery;search.oninput=renderGallery}
+ if(gallery){
+  order.onchange=renderGallery;search.oninput=renderGallery;
+  placeFilter?.addEventListener('change',()=>{selectedPlace=placeFilter.value;writePlaceURL(placeFilter.selectedOptions[0]?.value?placeFilter.selectedOptions[0].textContent:'');renderGallery()});
+  resetFilters?.addEventListener('click',()=>{section='';selectedPlace='';search.value='';order.value='studio';writePlaceURL('');renderGallery()});
+ }
  function packageList(items){
   if(!packagesReady)return;
   window.updateChoices?.(items);
@@ -137,7 +162,7 @@
    if(!reel||!(reel.movie||reel.youtube)||used.has(reel.id)||featured.length>=cards.length)return;
    used.add(reel.id);
    featured.push({id:pkg?.id??null,stageKey:reel.id,name:reel.title,packageName:pkg?.name||'',price:reelAmount(reel,pkg),originalPrice:specialOriginalPrice(pkg,items),likeCount:engagementCounts.get(reel.id)?.like_count??null,
-    specialLabel:isSpecial(pkg)?siteCopy.get('special_badge','Special'):'',specialTime:isSpecial(pkg)?specialRemaining(pkg)+' '+siteCopy.get('special_remaining','left'):'',package:pkg||null,reel,cover:reel.cover||null,movie:reel.movie||null,youtube:reel.youtube||null});
+    specialLabel:specialLabel(pkg),specialTime:isSpecial(pkg)?specialRemaining(pkg)+' '+siteCopy.get('special_remaining','left'):'',package:pkg||null,reel,cover:reel.cover||null,movie:reel.movie||null,youtube:reel.youtube||null});
   };
   if(filmsReady){
    const associated=p=>reels.filter(r=>r.package_id===p.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||String(a.id).localeCompare(String(b.id)));
@@ -150,7 +175,7 @@
     if(base){appendCandidate(reels.find(r=>r.id===base.reel_id));for(const reel of associated(base))appendCandidate(reel)}
    }
    for(const pkg of items.filter(p=>!isSpecial(p))){
-    const reel=reels.find(r=>r.id===pkg.reel_id)||associated(pkg)[0];add(reel,pkg);
+    const reel=reels.find(r=>r.id===pkg.reel_id)||associated(pkg)[0];if(reel)add(reel,packageForReel(reel,items)||pkg);
    }
    for(const reel of reels)add(reel,packageForReel(reel,items));
   }
@@ -234,10 +259,11 @@
   busy=true;
   try{
    const needPackages=!!(home||gallery||rows||booking),needFilms=!!(home||gallery);
-   const [packResult,reelResult,copyResult]=await Promise.allSettled([
+   const [packResult,reelResult,copyResult,placeResult]=await Promise.allSettled([
     needPackages?readTable('packages','position.asc,id.asc'):Promise.resolve([]),
     needFilms?loadReels():Promise.resolve([]),
-    home?readTable('homepage','id.asc'):Promise.resolve([])
+    home?readTable('homepage','id.asc'):Promise.resolve([]),
+    gallery?readTable('places','name.asc'):Promise.resolve([])
    ]);
    if(needPackages){
     if(packResult.status==='fulfilled'&&Array.isArray(packResult.value)){
@@ -252,7 +278,8 @@
     else if(!filmsReady&&gallery){siteCopy.bind($('#empty'),'gallery_unavailable','Unable to load videos. Refresh to try again.');gallery.setAttribute('aria-busy','false')}
    }
    if(copyResult.status==='fulfilled'&&copyResult.value[0])copy=copyResult.value[0];
-   const key=JSON.stringify([list,reels,copy,packagesReady,filmsReady]);
+   if(gallery&&placeResult.status==='fulfilled'&&Array.isArray(placeResult.value)){placeRows=placeResult.value;placesReady=true}
+   const key=JSON.stringify([list,reels,placeRows,copy,packagesReady,filmsReady,placesReady]);
    if(last!==key){
     renderGallery();packageList(list);
     renderHome(packagesReady?list:[],copy);

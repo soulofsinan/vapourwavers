@@ -241,3 +241,14 @@ nav button{min-width:0;white-space:nowrap}
 
 #specialBaseHelp,#linkedOfferStatus,.linked-offer-caption{font-size:13px;line-height:1.4;overflow-wrap:anywhere;color:var(--secondary)}
 .linked-offer-caption{margin:4px 0}
+
+
+/* Six equal navigation tabs and reusable place catalog controls. */
+nav{max-width:580px}
+#placeHelp{font-size:12px;margin:2px 0;color:var(--secondary)}
+#newPlaceField{border-radius:14px;background:var(--bg);padding:2px 12px 8px;margin-top:6px}
+#newPlaceField input{background:var(--surface)}
+#placeList article{justify-content:space-between}
+#placeList article small{white-space:nowrap}
+@media(max-width:850px){nav{max-width:none;padding-left:4px;padding-right:4px;gap:0}nav button{min-width:0;padding:0 2px;font-size:11px}}
+@media(max-width:380px){nav button{font-size:10px}nav button svg{width:19px;height:19px}}

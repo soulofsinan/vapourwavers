@@ -26,7 +26,7 @@ const rows=[
  assert.equal(req.method(),'GET');
  if(u.pathname.startsWith('/rest/v1/')){
  const table=u.pathname.split('/').pop();if(failed){return route.fulfill({status:503,headers,body:'unavailable'})}
- return route.fulfill({status:200,headers:{...headers,'content-type':'application/json'},body:JSON.stringify(data[table])});
+ return route.fulfill({status:200,headers:{...headers,'content-type':'application/json'},body:JSON.stringify(data[table]??[])});
  }
  if(u.pathname.endsWith('.mp4'))return route.fulfill({status:200,headers:{...headers,'content-type':'video/mp4'},body:video});
  return route.fulfill({status:200,headers:{...headers,'content-type':'image/webp'},body:fs.readFileSync(root+'/assets/wedding.webp')});
@@ -38,7 +38,7 @@ const rows=[
  assert.equal(await page.locator('.intro > p').textContent(),homepage[0].intro);
  assert.equal(await page.locator('.light.split').count(),0);
  assert.equal(await page.locator('a[href="services.html"]').count(),0);
- assert.equal(await page.locator('.mobile-nav a').count(),5);
+ assert.equal(await page.locator('.mobile-nav a').count(),6);
  assert(await page.locator('.home-actions a.cta').isVisible());
  assert(await page.locator('.home-packages').isVisible());
  await page.locator('.about-toggle').click();assert(await page.locator('#home-about').isVisible());
@@ -67,7 +67,8 @@ const rows=[
   });
   assert(stageFirst,'Homepage slideshow should appear before text at width '+width);
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-  await page.waitForTimeout(50);
+  if(width<=760)await page.waitForFunction(()=>{window.scrollTo(0,document.documentElement.scrollHeight);return document.querySelector('footer').getBoundingClientRect().bottom<=document.querySelector('.mobile-nav').getBoundingClientRect().top+1},{},{timeout:5000});
+  else await page.waitForTimeout(50);
   const footer=await page.evaluate(()=>{
    const f=document.querySelector('footer'), [brand,tagline,whatsapp]=f.children,cta=document.querySelector('header .cta'),rect=e=>e.getBoundingClientRect().toJSON();
    return {footer:rect(f),brand:rect(brand),tagline:rect(tagline),whatsapp:rect(whatsapp),book:rect(cta),bookingColor:getComputedStyle(cta).backgroundColor,bookText:getComputedStyle(cta).color,tab:rect(document.querySelector('.mobile-nav')),width:innerWidth};
@@ -219,31 +220,31 @@ const rows=[
  assert.match(await page.locator('.reel-media iframe').getAttribute('src'),/autoplay=0&mute=0/);
  assert(await page.locator('.reel-play').isHidden());assert(await page.locator('.reel-share').isVisible());
  await page.locator('.reel-feed').evaluate(f=>f.scrollTop=f.clientHeight);await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Alpha Film');
- // Individual amount overrides package price, including a reel whose package was archived/deleted.
+ // Legacy video amounts must be ignored; the active package supplies the only price.
  const detailedFilms=[{...customFilms[0],amount:450,place:'Kozhikode',description:'A very detailed film description.'},{...customFilms[1],amount:1250,place:'Perumanna',description:'An authored description for the film.'}];
  data={...data,reels:detailedFilms};
  await page.goto(base+'gallery.html');await page.locator('.gallery button').first().waitFor();
- assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹450','₹1,250']);
+ assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['','₹0']);
  assert.deepEqual(await page.locator('.gallery-reel-package').allTextContents(),['','Custom Highlight']);
  assert(await page.locator('.gallery-reel-package').first().isHidden());
- assert.equal(await page.locator('.gallery button').last().evaluate(e=>[...e.children].filter(n=>!n.hidden).slice(1,5).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250|Perumanna');
+ assert.equal(await page.locator('.gallery button').last().evaluate(e=>[...e.children].filter(n=>!n.hidden).slice(1,5).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹0|Perumanna');
  assert.deepEqual(await page.locator('.gallery-reel-place').allTextContents(),['Kozhikode','Perumanna']);
  await page.locator('#search').fill('Perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Alpha Film');
  await page.getByRole('button',{name:'Watch Alpha Film'}).click();await page.waitForURL('**/reels.html?reel=film-a');await page.locator('.reel-theater').waitFor();
  assert.equal(await page.locator('.reel-title').textContent(),'Alpha Film');
  assert.equal(await page.locator('.reel-category').textContent(),'Custom Highlight');
- assert.equal(await page.locator('.reel-price').textContent(),'₹1,250');
+ assert.equal(await page.locator('.reel-price').textContent(),'₹0');
  assert.equal(await page.locator('.reel-place').textContent(),'Perumanna');
  await page.locator('.reel-description summary').click();assert(await page.locator('.reel-description p').isVisible());assert.equal(await page.locator('.reel-description p').textContent(),'An authored description for the film.');
- assert.match(decodeURIComponent(await page.locator('.reel-enquire').getAttribute('href')),/₹1,250/);
+ assert.match(decodeURIComponent(await page.locator('.reel-enquire').getAttribute('href')),/₹0/);
  await page.locator('.reel-feed').evaluate(f=>f.scrollTop=0);await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Zebra Story');
- assert.equal(await page.locator('.reel-price').textContent(),'₹450');assert.equal(await page.locator('.reel-place').textContent(),'Kozhikode');
+ assert(await page.locator('.reel-price').isHidden());assert.equal(await page.locator('.reel-place').textContent(),'Kozhikode');
  assert.equal(await page.locator('.reel-description').getAttribute('open'),null);
  await page.goto(base);await wait();assert(await page.locator('.hero').evaluate(e=>e.firstElementChild.classList.contains('showcase')));
- assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹1,250');
- assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Custom Highlight');assert.equal(await page.locator('[data-film="0"] .card-caption').evaluate(e=>[...e.children].filter(n=>!n.hidden).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹1,250');
+ assert.equal(await page.locator('[data-film="0"] b').textContent(),'Alpha Film');assert.equal(await page.locator('[data-film="0"] .card-price').textContent(),'₹0');
+ assert.equal(await page.locator('[data-film="0"] .card-package').textContent(),'Custom Highlight');assert.equal(await page.locator('[data-film="0"] .card-caption').evaluate(e=>[...e.children].filter(n=>!n.hidden).map(n=>n.textContent).join('|')),'Alpha Film|Custom Highlight|₹0');
  assert.equal(await page.evaluate(()=>window.stageItems[0].packageName),'Custom Highlight');
- assert.equal(await page.locator('[data-film="1"] .card-price').textContent(),'₹450');
+ assert(await page.locator('[data-film="1"] .card-price').isHidden());
  // A variable number larger than the feature limit should retain every reel in Gallery.
  const many=Array.from({length:12},(_,i)=>({id:100+i,name:'Film Package '+i,price:500+i,position:i,active:true,reel_id:'many-'+i}));
  const manyFilms=many.map((p,i)=>({...rows[0],id:'many-'+i,title:'Film '+i,sort_order:i,package_id:p.id}));

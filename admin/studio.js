@@ -4,6 +4,7 @@ const api=window.studioClient(vapour.url,vapour.key);
 const storage=api.storage.from('films');
 const form=$('#upload'), access=$('#access'), fields=form.elements;
 // A section is limited to 40 characters in Supabase, so this reserved choice cannot collide with a real section.
+const NEW_PLACE='__vapourwavers_create_new_place_in_catalog__'+String('x').repeat(121);
 const NEW_SECTION='__vapourwavers_create_a_brand_new_section_option__';
 let availableSections=[];
 function updateSectionMode(focus=false){
@@ -359,7 +360,7 @@ $('#clearVideo').onclick=()=>{fields.movie.value='';prepare()};
 function edit(row){
  form.reset();
  editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
- fields.title.value=row.title;fields.place.value=row.place??'';fields.amount.value=row.amount??'';fields.description.value=row.description??'';updateReelDetailsMode();setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
+ fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();setSection(row.section);fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
  fields.source_mode.value=row.youtube?'youtube':'upload';
  syncSourceMode();setThumbnailMode('keep');
  preview($('video'),row.movie?storage.getPublicUrl(row.movie).data.publicUrl:null);
@@ -372,7 +373,7 @@ function edit(row){
 form.onreset=()=>{
  editing=null;lastVideoSource=null;
  preview($('.previews img'),null);discardVideo();
- queueMicrotask(()=>{updateSectionMode();updateUploadPackageChoices();updateReelDetailsMode();syncSourceMode();setThumbnailMode(editing?'keep':'auto');updatePublish()});
+ queueMicrotask(()=>{updateSectionMode();updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');updatePublish()});
  $('#editorTitle').textContent='New Reel';$('#clearReel').textContent='Clear';
  $('#upload [type=submit]').textContent='Publish reel ↗';
  publicationBox.hidden=true;
@@ -380,10 +381,10 @@ form.onreset=()=>{
 // A different device may have replaced the media since this form was opened.
 function matching(request,row){
  let q=request.eq('id',row.id).eq('cover',row.cover).eq('title',row.title).eq('section',row.section);
- for(const key of ['package_id','place','amount','description']){q=row[key]==null?q.is(key,null):q.eq(key,row[key]);}
+ for(const key of ['package_id','place','description']){q=row[key]==null?q.is(key,null):q.eq(key,row[key]);}
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
-let packages=[],reels=[],selectedPackage=null,selectedPackageRow=null,homeLoaded=false;
+let packages=[],reels=[],places=[],selectedPackage=null,selectedPackageRow=null,homeLoaded=false;
 const activePackage=p=>p.active!==false;
 const expiredPackage=p=>!!p?.special_until&&Date.parse(p.special_until)<=Date.now();
 const availablePackage=p=>activePackage(p)&&!expiredPackage(p);
@@ -556,12 +557,17 @@ packageForm.elements.specialBase.onchange=()=>{
  }else suggestedOfferName='';
  showBaseHelp();
 };
+function updateSpecialEventMode(){
+ const special=selectedPackage===null?packageForm.elements.packageType.value==='special':!!selectedPackageRow?.special_until;
+ $('#packagePriceLabel').textContent=special?'Special Offer Amount (₹)':'Price in rupees';
+ $('#specialEventFields').hidden=!special;packageForm.elements.specialEvent.disabled=!special;
+}
 function syncSeasonCreate(){
  const special=packageForm.elements.packageType.value==='special';
  $('#newSeasonDuration').hidden=!special;
  packageForm.elements.specialBase.disabled=!special||selectedPackage!==null;
  const field=packageForm.elements.seasonDays;
- field.disabled=!special||selectedPackage!==null;field.required=special&&selectedPackage===null;
+ field.disabled=!special||selectedPackage!==null;field.required=special&&selectedPackage===null;updateSpecialEventMode();
 }
 packageForm.elements.packageType.onchange=syncSeasonCreate;
 function updateSeasonEdit(){
@@ -588,7 +594,7 @@ function packageFormMode(){
 function clearPackage(focus=false){
  selectedPackage=null;selectedPackageRow=null;
  const f=packageForm.elements;
- f.packageName.value='';f.price.value='';f.description.value='';f.featured.value='';f.packageType.value='regular';f.specialBase.value='';suggestedOfferName='';showBaseHelp();f.seasonDays.value='7';f.renewDays.value='7';
+ f.packageName.value='';f.price.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.packageType.value='regular';f.specialBase.value='';suggestedOfferName='';showBaseHelp();f.seasonDays.value='7';f.renewDays.value='7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.remove('active');
  if(focus){packageForm.scrollIntoView({block:'center'});f.packageName.focus({preventScroll:true})}
@@ -600,7 +606,7 @@ function choosePackage(p){
  const f=packageForm.elements;
  f.packageName.value=p.name;
  f.price.value=p.price;
- f.description.value=p.description||'';
+ f.description.value=p.description||'';f.specialEvent.value=p.special_event||'';
  f.featured.value=p.reel_id||'';f.renewDays.value='7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.toggle('active',item.dataset.id===String(p.id));
@@ -610,6 +616,8 @@ packageForm.onsubmit=e=>{
  run(async()=>{
   const f=packageForm.elements;
   const name=f.packageName.value.trim(),price=Number(f.price.value),description=f.description.value.trim(),reel_id=f.featured.value||null;
+  const special_event=f.specialEvent.disabled?null:f.specialEvent.value.trim()||null;
+  if(special_event&&special_event.length>80)throw Error('Event name must be 80 characters or fewer.');
   if(!name||name.length>40)throw Error('Enter a package name of 1–40 characters.');
   if(!f.price.value.trim()||!Number.isInteger(price)||price<0||price>999999)throw Error('Enter a whole rupee price between 0 and 999999.');
   if(description.length>500)throw Error('Description must be 500 characters or fewer.');
@@ -618,7 +626,7 @@ packageForm.onsubmit=e=>{
    const args={p_name:name,p_price:price,p_description:description};
    let linked=false;
    if(special){
-    args.p_days=seasonDuration(f.seasonDays);
+    args.p_days=seasonDuration(f.seasonDays);args.p_event=special_event;
     if(f.specialBase.value!==''){
      const base=packages.find(p=>String(p.id)===f.specialBase.value&&activePackage(p)&&!p.special_until);
      if(!base)throw Error('Select an active regular package.');
@@ -635,9 +643,10 @@ packageForm.onsubmit=e=>{
   const prior=selectedPackageRow;
   const base=packages.find(p=>p.id===prior.special_base_id);
   if(base&&price!==prior.price&&price>=base.price)throw Error('Offer price must be lower than '+labelPrice(base.price)+'.');
-  let update=api.from('packages').update({name,price,description,reel_id}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price).eq('description',prior.description||'').eq('active',activePackage(prior));
+  let update=api.from('packages').update({name,price,description,reel_id,special_event}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price).eq('description',prior.description||'').eq('active',activePackage(prior));
   update=prior.reel_id?update.eq('reel_id',prior.reel_id):update.is('reel_id',null);
   update=prior.special_until?update.eq('special_until',prior.special_until):update.is('special_until',null);
+  update=prior.special_event?update.eq('special_event',prior.special_event):update.is('special_event',null);
   const result=await update.select().single();
   if(result.error){if(result.error.code==='PGRST116'){await refresh();choosePackage(packages.find(p=>p.id===selectedPackage));throw Error('This package was edited elsewhere. The latest version has loaded; please try again.');}throw result.error;}
   await refresh();
@@ -652,7 +661,7 @@ async function setSpecial(days){
   await refresh();throw result.error;
  }
  const value=Array.isArray(result.data)?result.data[0]:result.data;
- if(selectedPackageRow?.id===p.id)selectedPackageRow={...selectedPackageRow,special_until:value.special_until,special_base_id:value.special_base_id??null};
+ if(selectedPackageRow?.id===p.id){selectedPackageRow={...selectedPackageRow,special_until:value.special_until,special_base_id:value.special_base_id??null,special_event:value.special_event??null};if(days==null)packageForm.elements.specialEvent.value='';}
  await refresh();
  notify(days==null?'Package is now regular.':'Special duration saved. The package expires automatically.');
 }
@@ -693,6 +702,7 @@ async function deletePackage(p){
  let request=api.from('packages').delete().eq('id',p.id).eq('name',p.name).eq('price',p.price).eq('description',p.description||'').eq('active',activePackage(p));
  request=p.reel_id?request.eq('reel_id',p.reel_id):request.is('reel_id',null);
  request=p.special_until?request.eq('special_until',p.special_until):request.is('special_until',null);
+ request=p.special_event?request.eq('special_event',p.special_event):request.is('special_event',null);
  const result=await request.select().single();
  if(result.error){
   if(result.error.code==='PGRST116'){await refresh();throw Error('This package changed elsewhere. Review the latest list before deleting.')}
@@ -727,7 +737,7 @@ function drawPackages(){
   const title=document.createElement('b'),tag=document.createElement('small'),button=document.createElement('button');
   title.textContent=p.name;
   const reel=featuredForPackage(p);
-  tag.textContent=labelPrice(p.price)+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
+  tag.textContent=labelPrice(p.price)+(p.special_event?' · '+p.special_event:'')+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
   const thumb=reel?new Image():document.createElement('span');
   if(reel){thumb.src=storage.getPublicUrl(reel.cover).data.publicUrl;thumb.alt='';thumb.loading='lazy';}else{thumb.className='reel-placeholder';thumb.textContent='◇';thumb.setAttribute('aria-hidden','true');}
   button.textContent='Edit';
@@ -772,12 +782,56 @@ function options(select,list){
  select.replaceChildren(...list.map(([title,id])=>new Option(title,id)));
  if(list.some(([,id])=>String(id)===previous))select.value=previous;
 }
+function updatePlaceMode(focus=false){
+ const isNew=fields.place.value===NEW_PLACE;
+ $('#newPlaceField').hidden=!isNew;
+ fields.new_place.disabled=!isNew;fields.new_place.required=isNew;
+ if(isNew&&focus)fields.new_place.focus();
+}
+fields.place.onchange=()=>updatePlaceMode(true);
+function updatePlaceChoices(){
+ const previous=fields.place.value;
+ fields.place.required=!editing||editing.place!=null;
+ const names=places.map(p=>p.name);
+ if(editing?.place&&!names.includes(editing.place))names.push(editing.place);
+ options(fields.place,[[fields.place.required?'Select a place…':'No place',''],...names.sort((a,b)=>a.localeCompare(b)).map(name=>[name,name]),['＋ New Place…',NEW_PLACE]]);
+ $('#placeHelp').textContent=names.length?'Choose an existing place or add a new place with this reel.':'No saved places yet. Select New Place to add one with this reel, or create one in Places.';
+ if(previous===NEW_PLACE)fields.place.value=NEW_PLACE;
+ updatePlaceMode();
+}
+function selectedPlace(){
+ const name=fields.place.value===NEW_PLACE?fields.new_place.value.trim():fields.place.value.trim();
+ return places.find(p=>p.name.toLowerCase()===name.toLowerCase())?.name||name||null;
+}
+const placeForm=$('#placeForm');
+$('#placeSearch').oninput=drawPlaces;
+function drawPlaces(){
+ const term=$('#placeSearch').value.trim().toLowerCase(),visible=places.filter(p=>p.name.toLowerCase().includes(term));
+ $('#placeCount').textContent=String(visible.length)+(term?' / '+places.length:'');
+ $('#emptyPlaces').hidden=!!visible.length;$('#emptyPlaces').textContent=term?'No matching places.':'No saved places yet.';
+ $('#placeList').replaceChildren();
+ for(const p of visible){
+  const item=document.createElement('article'),name=document.createElement('b'),count=document.createElement('small');
+  name.textContent=p.name;const n=reels.filter(r=>r.place===p.name).length;count.textContent=n+' '+(n===1?'reel':'reels');
+  item.append(name,count);$('#placeList').append(item);
+ }
+}
+placeForm.onsubmit=e=>{
+ e.preventDefault();run(async()=>{
+  const field=placeForm.elements.placeName,name=field.value.trim();
+  if(!name||name.length>120)throw Error('Enter a place of 1–120 characters.');
+  const existing=places.some(p=>p.name.toLowerCase()===name.toLowerCase());
+  const result=await checked(api.rpc('register_place',{p_name:name}));
+  const row=Array.isArray(result)?result[0]:result;
+  await refresh();field.value='';
+  notify(existing?'Place already saved as '+row.name+'.':'Place added: '+row.name+'.');
+ });
+};
 function updateReelDetailsMode(){
  // A legacy reel may have unknown details; preserve unknown values until filled in.
  fields.place.required=!editing||editing.place!=null;
- fields.amount.required=!editing||editing.amount!=null;
  fields.package_id.required=!editing||editing.package_id!=null;
- $('#reelDetailsHelp').textContent=editing?'Existing reels may keep previously unknown details. Place, amount and package can be edited here.':'Title, place, amount and package are required for new reels. Description is optional.';
+ $('#reelDetailsHelp').textContent=editing?'Existing reels may keep previously unknown details. Place and package can be edited; price comes from the package.':'Title, place and package are required for new reels. Price comes from the assigned package; description is optional.';
 }
 function updateUploadPackageChoices(){
  const previous=fields.package_id.value;
@@ -789,15 +843,16 @@ function updateUploadPackageChoices(){
 }
 async function refresh(){
  const initial=!homeLoaded;
- const [rows,offers,home]=await Promise.all([
+ const [rows,offers,home,locationRows]=await Promise.all([
   checked(api.from('reels').select('*').order('sort_order').order('created_at',{ascending:false})),
   checked(api.from('packages').select('*').order('position').order('id')),
-  initial?checked(api.from('homepage').select('*').eq('id',1).single()):null
+  initial?checked(api.from('homepage').select('*').eq('id',1).single()):null,
+  checked(api.from('places').select('name').order('name'))
  ]);
- const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
- reels=rows;packages=offers;
+ const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&packageForm.elements.specialEvent.value===(selectedPackageRow.special_event||'')&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
+ reels=rows;packages=offers;places=locationRows;
  updateSpecialBaseChoices();
- $('#existingPlaces').replaceChildren(...[...new Set(rows.map(r=>r.place).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(place=>new Option(place,place)));
+ updatePlaceChoices();drawPlaces();
  if(initial){
   for(const key of ['headline','intro','cta'])homeForm.elements[key].value=home[key];
   previewHome();homeLoaded=true;
@@ -835,7 +890,8 @@ function drawReels(){
   name.textContent=row.title;tag.textContent=[row.section,packages.find(p=>p.id===row.package_id)?packageLabel(packages.find(p=>p.id===row.package_id)):null].filter(Boolean).join(' · ');
   const details=document.createElement('div');details.className='reel-meta';
   const place=document.createElement('span');place.textContent=row.place||'Place not set';details.append(place);
-  const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=row.amount==null?'Amount not set':labelPrice(row.amount);details.append(amount);
+  const pricePackage=packages.find(p=>p.id===row.package_id&&availablePackage(p));
+  if(pricePackage){const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=labelPrice(pricePackage.price);details.append(amount);}
   const badge=document.createElement('div');badge.className='reel-engagement-count';badge.dataset.engagementId=row.id;badge.textContent=formatEngagement(engagementCounts.get(row.id));
   const manage=document.createElement('button');manage.type='button';manage.textContent='Engagement';manage.setAttribute('aria-label','Manage engagement for '+row.title);manage.onclick=()=>{if(!locked)openEngagement(row)};
   const update=document.createElement('button'),remove=document.createElement('button');
@@ -982,13 +1038,10 @@ form.onsubmit=e=>{
  run(async()=>{
   const prior=editing;
   const title=fields.title.value.trim(),section=selectedSection();
-  const place=fields.place.value.trim()||null,description=fields.description.value.trim();
-  const amount=fields.amount.value.trim()===''?null:Number(fields.amount.value);
+  const place=selectedPlace(),description=fields.description.value.trim();
   const package_id=fields.package_id.value===''?null:Number(fields.package_id.value);
   if((!prior||prior.place!=null)&&!place)throw Error('Enter a place.');
   if(place&&place.length>120)throw Error('Place must be 120 characters or fewer.');
-  if((!prior||prior.amount!=null)&&amount==null)throw Error('Enter an amount in rupees.');
-  if(amount!=null&&(!Number.isInteger(amount)||amount<0||amount>999999))throw Error('Enter a whole rupee amount between 0 and 999999.');
   if(description.length>1000)throw Error('Description must be 1000 characters or fewer.');
   if((!prior||prior.package_id!=null)&&package_id==null)throw Error('Choose a package.');
   if(package_id!=null&&!packages.some(p=>p.id===package_id&&(availablePackage(p)||p.id===prior?.package_id)))throw Error('Choose an available package.');
@@ -1029,7 +1082,7 @@ form.onsubmit=e=>{
     movie=await upload(file,'mp4');publicationStepDone();
    }
    publicationPhase(prior?'Saving reel changes…':'Publishing reel…','Waiting for the gallery database.');
-   row={title,section,youtube,cover,movie,package_id,place,amount,description};
+   row={title,section,youtube,cover,movie,package_id,place,description};
    if(!prior)row.sort_order=Math.max(-1,...reels.map(r=>r.sort_order||0))+1;
    const db=api.from('reels');
    const result=await (prior?matching(db.update(row),prior):db.insert(row)).select().single();
@@ -1041,7 +1094,7 @@ form.onsubmit=e=>{
    const {data}=await api.from('reels').select('cover,movie');
    if(data)await cleanup(added.filter(path=>!data.some(r=>r.cover===path||r.movie===path)));
    throw error;
-  }finally{editable.forEach(el=>el.disabled=false);updateSectionMode();syncSourceMode()}
+  }finally{editable.forEach(el=>el.disabled=false);updateSectionMode();updatePlaceMode();syncSourceMode()}
   form.reset();
   publicationFinished(true,prior?'Reel updated':'Reel published',publishTotal+' of '+publishTotal+' steps confirmed. Your changes are saved.');
   await refresh();
