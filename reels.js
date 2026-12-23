@@ -38,14 +38,11 @@
   media.replaceChildren();player=null;mediaKey='';
   play.hidden=mute.hidden=progress.hidden=true;
  }
- function requestPlay(video,allowFallback=false){
-  // Audible autoplay is attempted first. Browsers may require muted autoplay;
-  // in that case keep the explicit sound preference separate from this fallback.
+ function requestPlay(video){
+  // Never mute to bypass autoplay rules. If the browser blocks audible playback,
+  // leave sound on and expose the user-gesture play control.
   video.play().catch(error=>{
    if(player!==video||!video.paused)return;
-   if(error.name==='NotAllowedError'&&allowFallback&&!video.muted&&!document.hidden&&!reduced.matches){
-    video.muted=true;updateControls();requestPlay(video,false);return;
-   }
    if(error.name==='NotAllowedError')surface.classList.add('reel-needs-play');
    updateControls();
   });
@@ -83,8 +80,8 @@
    media.append(notice);play.hidden=true;mute.hidden=true;progress.hidden=true;
   });
   media.append(video);play.hidden=mute.hidden=progress.hidden=false;updateControls();
-  // Prefer sound; fall back to muted autoplay only if the browser blocks it.
-  if(!reduced.matches&&!document.hidden)requestPlay(video,true);
+  // Autoplay with the user’s sound preference; a blocked start stays unmuted.
+  if(!reduced.matches&&!document.hidden)requestPlay(video);
  }
  function layoutFeed(index,fromScroll=false){
   if(!touchLayout.matches){
@@ -179,7 +176,7 @@
  });
  share.addEventListener('click',async()=>{
   if(!currentId)return;
-  const url=location.href;
+  const url=reelShareURL(currentId);
   try{
    if(navigator.share){await navigator.share({title:title.textContent,url});return}
    if(navigator.clipboard){await navigator.clipboard.writeText(url)}

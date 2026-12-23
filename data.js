@@ -1,6 +1,14 @@
 window.vapour={url:'https://hcxxcqytnkdvdztnonjw.supabase.co',key:'sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6'};
 // Public, owner-controlled Worker endpoint. No R2 or service credentials.
 window.VW_R2_ENDPOINT = 'https://vapourwavers-media.m-sinu2005-3.workers.dev';
+// Public share aliases. All site navigation stays on GitHub Pages.
+const shareOrigin='https://vapourwavers.pages.dev';
+function reelShareURL(id){
+ const value=String(id);
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value))return new URL('reels.html?reel='+encodeURIComponent(value),location.href).href;
+ const bytes=String.fromCharCode(...value.replace(/-/g,'').match(/../g).map(h=>parseInt(h,16)));
+ return shareOrigin+'/r/'+btoa(bytes).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
 const movieProvider=row=>row?.movie_provider==='r2'?'r2':'supabase';
 function r2MediaURL(path){
  const endpoint=window.VW_R2_ENDPOINT;

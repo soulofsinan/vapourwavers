@@ -2,7 +2,7 @@
  const trigger=$('.package-share-trigger'),panel=$('.package-share-dialog');
  if(!trigger||!panel)return;
  const preview=$('.package-poster'),status=$('.package-share-status'),feedback=$('.package-share-feedback'),native=$('.package-share-native'),download=$('.package-share-download'),retry=$('.package-share-retry'),whatsapp=$('.package-share-whatsapp');
- const pageURL=new URL('packages.html',location.href).href,filename='vapourwavers-packages.png';
+ const pageURL=shareOrigin+'/packages',filename='vapourwavers-packages.png';
  const get=(key,fallback='')=>siteCopy.get(key,fallback);
  const asOf=timestamp=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(timestamp)+' IST';
  let rows=[],freshAt=0,file=null,blobURL='',renderedSignature='',request=0,generation=0,loading=false,building=false,sharing=false,expiryTimer=0,pollTimer=0;

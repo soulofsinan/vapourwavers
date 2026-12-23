@@ -45,7 +45,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.waitForFunction(()=>document.querySelector('.package-poster').naturalWidth>0&&!document.querySelector('.package-share-download').disabled);
   assert(reads>before,'Opening the share preview must refresh the server prices');
   assert(await page.locator('.package-share-native').isHidden());
-  assert.equal(await page.locator('.package-share-whatsapp').getAttribute('href'),'https://api.whatsapp.com/send?text='+encodeURIComponent('Vapourwavers Packages\n'+base));
+  assert.equal(await page.locator('.package-share-whatsapp').getAttribute('href'),'https://api.whatsapp.com/send?text='+encodeURIComponent('Vapourwavers Packages\nhttps://vapourwavers.pages.dev/packages'));
   const text=(await page.evaluate(()=>window.posterText)).join(' ');
   for(const expected of ['Birthday Highlights','Cinematic Wedding Reel','Event Social Reel','Product Launch Edit','Birthday Celebrations Offer','Festive Film','Standalone Offer','NEW YEAR SPECIAL','FESTIVE WEEKEND','₹1,200','₹2,000','₹4,600','₹0','₹300'])assert(text.includes(expected),'Missing '+expected);
   for(const unexpected of ['Expired Festival','Archived Package','₹888','₹99 '])assert(!text.includes(unexpected),'Unexpected stale content '+unexpected);

@@ -1,0 +1,4 @@
+# Vapourwavers public share aliases
+The original site and admin stay on GitHub Pages. The free `vapourwavers.pages.dev` project contains only static redirects and the small `/r/*` preview function. The function renders Open Graph metadata from publicly published Reel fields (RLS/anon only), then opens the same UUID on GitHub Pages. Public branding paths redirect; no extra site files or media are hosted here.
+For a change to the alias service itself, ZIP only `_redirects`, `_routes.json`, `_worker.js` and `metadata.txt` at the archive root and deploy Production through Cloudflare Pages direct upload. Nothing else needs to be uploaded when a new reel is published or when the website CSS/HTML/JS changes through GitHub.
+Run `node tests/short-share-worker.test.mjs` and verify a real published reel's Open Graph tags on the live alias. The external messaging app ultimately controls the preview/cache.

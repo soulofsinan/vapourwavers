@@ -16,7 +16,7 @@ const server = http.createServer((req,res)=>{
  res.setHeader('content-type',contentTypes[path.extname(p)]||'application/octet-stream');res.end(fs.readFileSync(p));
 });
 const films=[
- {id:'a',title:'Sound check one',movie:'sound.webm',package_id:null},
+ {id:'35b64931-8850-451e-845c-4d769644ce79',title:'Sound check one',movie:'sound.webm',package_id:null},
  {id:'b',title:'Sound check two',movie:'sound.webm',package_id:null},
  {id:'yt',title:'YouTube sound check',youtube:'abcdefghijk',package_id:null}
 ];
@@ -28,11 +28,13 @@ const films=[
   const base='http://127.0.0.1:'+server.address().port+'/reels.html';
   async function context(options={}){
    const ctx=await browser.newContext(options);
-   await ctx.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000});
+   await ctx.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000;window.lastShare=null;Object.defineProperty(navigator,'share',{value:async payload=>{window.lastShare=payload},configurable:true})});
    await ctx.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
    await ctx.route('https://hcxxcqytnkdvdztnonjw.supabase.co/**',async route=>{
-    const req=route.request(),u=new URL(req.url()),headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':'apikey','access-control-allow-private-network':'true'};
+    const req=route.request(),u=new URL(req.url()),headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'apikey,content-type','access-control-allow-private-network':'true'};
     if(req.method()==='OPTIONS')return route.fulfill({status:200,headers,body:''});
+    if(req.method()==='POST'&&u.pathname.endsWith('/rpc/reel_engagement'))return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({like_count:0,comment_count:0,liked:false,comments:[]})});
+    if(req.method()==='POST'&&u.pathname.endsWith('/rpc/gallery_engagement'))return route.fulfill({status:200,headers,contentType:'application/json',body:'[]'});
     assert.equal(req.method(),'GET');
     if(u.pathname.startsWith('/rest/v1/'))return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(u.pathname.endsWith('/reels')?films:[])});
     if(u.pathname.endsWith('.webm'))return route.fulfill({status:200,headers,contentType:'video/webm',body:bytes});
@@ -41,7 +43,7 @@ const films=[
    await ctx.route('https://www.youtube-nocookie.com/**',route=>route.fulfill({status:200,body:'test'}));
    return ctx;
   }
-  async function open(ctx,id='a'){
+  async function open(ctx,id=films[0].id){
    const page=await ctx.newPage();
    await page.goto(base+'?reel='+id);await page.locator('.reel-theater').waitFor();return page;
   }
@@ -50,12 +52,16 @@ const films=[
   const video=page.locator('.reel-media video');
   await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
   await page.waitForTimeout(400);
-  await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
-  assert.equal(await video.evaluate(v=>v.muted),true,'Fresh Chrome should fall back to muted autoplay when audible playback is blocked');
+  assert.equal(await video.evaluate(v=>v.muted),false,'Fresh Chrome must never automatically mute');
   assert.equal(await video.evaluate(v=>v.loop),true);
-  assert(!await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
-  await page.getByRole('button',{name:'Unmute',exact:true}).click();
+  if(await video.evaluate(v=>v.paused)){
+   assert(await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
+   await page.getByRole('button',{name:'Play',exact:true}).click();
+  }
+  await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
   assert.equal(await video.evaluate(v=>v.muted),false);
+  await page.getByRole('button',{name:'Share reel',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.lastShare.url),'https://vapourwavers.pages.dev/r/NbZJMYhQRR6EXE12lkTOeQ');
   await page.getByRole('button',{name:'Next reel',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('video').currentTime>.1);
   assert(!await page.locator('.reel-surface').evaluate(s=>s.classList.contains('reel-needs-play')));
@@ -96,6 +102,6 @@ const films=[
   const fresh=await open(phone,'yt');
   assert.match(await fresh.locator('iframe').getAttribute('src'),/autoplay=0&mute=0/);
   await phone.close();
-  console.log('Reel sound: real audio track; Chrome muted autoplay fallback, unmute and next audible, explicit mute retained, fresh view audible, reduced-motion and YouTube parameters pass.');
+  console.log('Reel sound: real audio track; never automatically muted, tap when blocked, subsequent reels audible, explicit mute retained, fresh view audible, reduced-motion and YouTube parameters pass.');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
