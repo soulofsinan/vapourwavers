@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const api=window.studioClient(vapour.url,vapour.key);
+void import('./analytics-dashboard.js?v=42').then(m=>m.mountAnalyticsDashboard($('#analytics'),api)).catch(()=>{$('#analyticsStatus').textContent='Analytics couldn’t start. Reload Studio to try again.'});
 const storage=api.storage.from('films');
 const form=$('#upload'), access=$('#access'), fields=form.elements;
 const NEW_PLACE='__vapourwavers_create_new_place_in_catalog__'+String('x').repeat(121);

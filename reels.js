@@ -11,6 +11,8 @@
  const shuffleFeed=createPageShuffle(r=>r.id);
  let films=[],packages=[],currentId=null,currentIndex=0,player=null,mediaKey='',busy=false,ready=false,first=true,toastTimer;
  // An explicit mute choice follows the current feed, but a fresh viewer starts with sound.
+ const watchAnalytics=()=>window.vwAnalytics?.watchReel(currentId,player);
+ document.addEventListener('vw-analytics-ready',watchAnalytics);
  let soundMuted=false,userPaused=false,videoElement=null,playAttempt=0;
  const fmt=s=>Number.isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
  function setState(key,retryable=false){
@@ -121,7 +123,7 @@
  }
  function render(index,updateURL=true,fromScroll=false){
   if(!films.length){
-   currentId=null;currentIndex=0;clearMedia();theater.hidden=true;window.reelEngagement?.select(null);
+   currentId=null;currentIndex=0;clearMedia();watchAnalytics();theater.hidden=true;window.reelEngagement?.select(null);
    setState('reels_empty');return;
   }
   const normalized=((index%films.length)+films.length)%films.length;
@@ -148,6 +150,7 @@
   $('.reel-enquire').href=reelEnquiry(reel,pkg);
   if(updateURL){const url=new URL(location.href);url.searchParams.set('reel',reel.id);history.replaceState(null,'',url)}
   buildPlayer(reel);
+  watchAnalytics();
   if(player instanceof HTMLVideoElement)player.setAttribute('aria-label','Video: '+reel.title);else if(player instanceof HTMLIFrameElement)player.title=reel.title;
  }
  function scheduleOffers(){

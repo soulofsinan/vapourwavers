@@ -22,3 +22,33 @@ Serve the repository from a static HTTP server (`python3 -m http.server 8000`). 
 The 3D stage source is in `src/stage.js`. To rebuild its committed bundle, install Three.js 0.188.0 and esbuild 0.28.2 locally, then run `node src/build.cjs` from the repo root. The DOM carousel also works without WebGL. The isolated engagement SQL test runs with `node tests/reel-engagement.db.cjs` and `@electric-sql/pglite` installed. The isolated catalog migration test runs with `node tests/custom-packages.db.cjs` and `@electric-sql/pglite` installed. Tests never use production credentials or write production records.
 
 Editors can delete a place after confirming its exact linked reel count; removing a place clears only the location label and preserves every video.
+
+### Optional, first-party Studio analytics
+
+Apply `src/analytics.sql` after the existing schema. Never add
+`analytics_private` to the exposed Data API schemas. No API keys beyond the
+existing public publishable key are needed. The Studio uses its existing
+verified editor login. The browser stores only a per-tab consent choice and
+random session key (30 minutes idle, at most 24 hours); there are no analytics
+cookies, full referrers, raw browser strings, exact device models or geographic
+fields. The trial is observational: anonymous submissions can be spoofed, and
+consent, privacy tools and ingestion limits mean counts are not traffic totals.
+YouTube playback is not measured: existing embeds are not modified or observed.
+
+The database rejects old keys and report events are bounded to 30 days.
+Ingestion prunes stored events opportunistically, at most hourly. If no traffic
+arrives, physical pruning waits for the next eligible event unless the optional
+daily database job below is enabled. For a physical 30-day retention clock even
+on an idle site, use Supabase's native database Cron (pg_cron; no external
+scheduler). Review availability on your project before enabling it. Apply once
+as the project database owner after installing pg_cron, e.g.:
+
+```sql
+select cron.schedule('vw-analytics-prune','0 * * * *',
+$$delete from analytics_private.analytics_events where received_at < now()-interval '30 days';
+delete from analytics_private.analytics_sessions s where arrived_at < now()-interval '30 days'
+and not exists(select 1 from analytics_private.analytics_events e where e.session_id=s.id);$$);
+```
+
+The setup intentionally makes no change to existing reel engagement, user
+accounts, or media permissions. A browser that declines can still use all pages.
