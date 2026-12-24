@@ -23,11 +23,10 @@
   if(active.some(p=>typeof p.name!=='string'||!p.name.trim()||!validPrice(p.price)))throw Error('A package is missing valid pricing');
   return active.map(p=>{
    const special=isSpecial(p,now);
-   return {id:p.id,name:p.name,price:p.price,description:typeof p.description==='string'?p.description.trim():'',special,
-    advance:special?specialAdvanceText(p,now):'',validity:special?specialValidityText():'',event:special?specialLabel(p):'',remaining:special?specialRemaining(p,now)+' '+get('special_remaining','left'):'',ends:special?asOf(specialDeadline(p)):'',original:specialOriginalPrice(p,active,now)};
+   return {id:p.id,name:p.name,price:p.price,special,event:special?specialLabel(p):'',remaining:special?specialRemaining(p,now)+' '+get('special_remaining','left'):'',ends:special?asOf(specialDeadline(p)):'',original:specialOriginalPrice(p,active,now)};
   });
  }
- const copyModel=()=>({brand:get('brand','Vapourwavers'),title:get('packages_heading','Packages'),regular:get('packages_poster_regular','Packages'),special:get('packages_poster_special','Limited-time specials'),asof:get('packages_poster_asof','Price list as of'),ends:get('packages_poster_ends','Ends'),footer:get('packages_poster_footer','Check current prices and availability before booking.'),book:get('packages_poster_whatsapp','Book on WhatsApp'),phone:'+'+siteCopy.phoneDigits()});
+ const copyModel=()=>({brand:get('brand','Vapourwavers'),title:get('packages_heading','Packages'),regular:get('packages_poster_regular','Packages'),special:get('packages_poster_special','Limited-time specials'),asof:get('packages_poster_asof','Price list as of'),ends:get('packages_poster_ends','Ends'),termsHeading:get('special_terms_heading','Offer terms'),terms:specialValidityText(),footer:get('packages_poster_footer','Check current prices and availability before booking.'),book:get('packages_poster_whatsapp','Book on WhatsApp'),phone:'+'+siteCopy.phoneDigits()});
  function currentSignature(now=Date.now()){return JSON.stringify([model(now),copyModel()])}
  function canShare(file){try{return !!file&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})}catch{return false}}
  function controls(){
@@ -101,77 +100,86 @@
   font(ctx,weight,size);const measured=ctx.measureText(text).width;
   if(measured>width)font(ctx,weight,size*width/measured);
  }
- // A deterministic two-column price-list poster; short sets use spacious
- // one-column cards. Every real active package is included, never a sample.
+ // Compact price-list rows. Campaign and full countdown stay with each
+ // special; the shared advance condition appears exactly once at the bottom.
  function drawPoster(entries,copy,now,mark){
-  const measure=document.createElement('canvas').getContext('2d'),W=1080,M=60,inner=W-M*2,gap=22;
+  const measure=document.createElement('canvas').getContext('2d'),W=1080,M=60,inner=W-M*2,pad=24,gap=10;
   if(!measure)throw Error('Canvas unavailable');
-  const total=entries.length,columns=total>4?2:1;
+  const priceW=250,leftW=inner-pad*2-priceW-20;
   const regular=entries.filter(e=>!e.special),specials=entries.filter(e=>e.special),groups=[];
   if(specials.length)groups.push({title:copy.special,items:specials,special:true});
   if(regular.length)groups.push({title:copy.regular,items:regular,special:false});
-  let y=308;const planned=[];
+  let y=305;const planned=[];
   for(const group of groups){
-   font(measure,680,31);const headings=wrap(measure,group.title.toUpperCase(),inner,3);
-   const groupY=y;y+=headings.length*38+19;
-   const n=group.items.length===1?1:columns,C=(inner-gap*(n-1))/n;
-   for(let i=0;i<group.items.length;i+=n){
-    const row=group.items.slice(i,i+n).map((entry,j)=>{
-     const pad=28,w=C-pad*2;let h=pad;
-     font(measure,720,n===1?40:36);const title=wrap(measure,entry.name,w);h+=title.length*(n===1?47:42)+10;
-     if(entry.special){font(measure,700,24);entry.eventLines=wrap(measure,entry.event.toUpperCase(),w,4);h+=entry.eventLines.length*28+8}
-     if(entry.original!==null)h+=34;
-     h+=70;
-     if(entry.description){font(measure,430,25);entry.descriptionLines=wrap(measure,entry.description,w,n===1?3:4);h+=entry.descriptionLines.length*30+12}
-     if(entry.special){font(measure,620,22);entry.timeLines=wrap(measure,entry.remaining+' · '+copy.ends+' '+entry.ends,w,4);h+=entry.timeLines.length*27+14;entry.advanceLines=wrap(measure,entry.advance,w,3);entry.validityLines=wrap(measure,entry.validity,w,6);h+=(entry.advanceLines.length+entry.validityLines.length)*27+10}
-     h+=pad;
-     return {entry,x:M+j*(C+gap),y,w:C,h,pad,title,titleLine:n===1?47:42,titleSize:n===1?40:36};
-    });
-    planned.push({group:planned.length===0||i===0?group:null,groupY,headings,row});y+=Math.max(...row.map(card=>card.h))+gap;
+   font(measure,680,28);const headings=wrap(measure,group.title.toUpperCase(),inner);
+   const groupY=y;y+=headings.length*34+12;
+   const cards=[];
+   for(const entry of group.items){
+    font(measure,720,36);const title=wrap(measure,entry.name,leftW);
+    let leftH=title.length*42;
+    let eventLines=[],timeLines=[];
+    if(entry.special){
+     font(measure,680,24);eventLines=wrap(measure,entry.event.toUpperCase(),leftW);leftH+=4+eventLines.length*29;
+     font(measure,520,21);timeLines=wrap(measure,entry.remaining+' · '+copy.ends+' '+entry.ends,leftW);leftH+=3+timeLines.length*26;
+    }
+    const priceH=entry.original!==null?33+48:48;
+    const h=pad*2+Math.max(leftH,priceH);
+    cards.push({entry,x:M,y,w:inner,h,title,eventLines,timeLines,leftH,priceH});y+=h+gap;
    }
-   y+=20;
+   planned.push({group,groupY,headings,cards});y+=14;
   }
-  font(measure,500,24);const footerLines=wrap(measure,copy.footer,inner,3);
+  let termsPlan=null;
+  if(specials.length){
+   font(measure,680,25);const headings=wrap(measure,copy.termsHeading,inner-2*pad);
+   font(measure,500,23);const lines=wrap(measure,copy.terms,inner-2*pad);
+   const h=pad*2+headings.length*30+6+lines.length*29;
+   termsPlan={y,h,headings,lines};y+=h+18;
+  }
+  font(measure,500,23);const footerLines=wrap(measure,copy.footer,inner,3);
   const urlLabel=pageURL.replace(/^https?:\/\//,'');
-  const footerStart=y+24,H=Math.max(720,footerStart+142+footerLines.length*30);
-  // Keep the single PNG within practical mobile canvas dimensions/area even
-  // for unexpectedly large catalogs. All rows remain included.
+  const footerStart=y+12,H=Math.max(720,footerStart+132+footerLines.length*29);
+  // Keep the single PNG practical even with unexpectedly large catalogs.
   const scale=Math.min(1,10000/H,Math.sqrt(11000000/(W*H)));
   const canvas=document.createElement('canvas');canvas.width=Math.ceil(W*scale);canvas.height=Math.ceil(H*scale);
-  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
-  ctx.scale(scale,scale);
+  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');ctx.scale(scale,scale);
   const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#281333');bg.addColorStop(.55,'#180d22');bg.addColorStop(1,'#12091b');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
   const glow=ctx.createRadialGradient(W*.83,180,30,W*.72,260,700);glow.addColorStop(0,'#9e3b973d');glow.addColorStop(1,'#9e3b9700');ctx.fillStyle=glow;ctx.fillRect(0,0,W,Math.min(H,950));
   ctx.strokeStyle='#f6b8e52b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W-45,105,143,0,Math.PI*2);ctx.stroke();ctx.arc(W-45,105,108,0,Math.PI*2);ctx.stroke();
-  if(mark){ctx.drawImage(mark,M,51,64,67)}
+  if(mark)ctx.drawImage(mark,M,51,64,67);
   const brandX=mark?M+82:M;ctx.fillStyle='#fff4fc';fit(ctx,copy.brand,W-brandX-M-60,40,700);ctx.fillText(copy.brand,brandX,96);
   ctx.fillStyle='#efb0e6';fit(ctx,copy.title.toUpperCase()+'.',inner,90,790);ctx.fillText(copy.title.toUpperCase()+'.',M,207);
   const date=copy.asof+' '+asOf(now);ctx.fillStyle='#d9c5e2';fit(ctx,date,inner,24,500);ctx.fillText(date,M,257);
   ctx.fillStyle='#f0b1e3';ctx.fillRect(M,280,inner,2);
-  for(const block of planned){
-   if(block.group){ctx.fillStyle=block.group.special?'#ffda9a':'#e9b5e6';font(ctx,680,31);block.headings.forEach((line,i)=>ctx.fillText(line,M,block.groupY+31+i*38))}
-   const rowH=Math.max(...block.row.map(card=>card.h));
-   for(const card of block.row){
-    const {entry,x,y,w,pad,title,titleLine,titleSize}=card;
-    frame(ctx,x,y,w,rowH,22);const fill=ctx.createLinearGradient(x,y,x+w,y+rowH);
-    fill.addColorStop(0,entry.special?'#543047':'#34213f');fill.addColorStop(1,entry.special?'#362138':'#23172e');
-    ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=entry.special?'#d8a264':'#c8a0df46';ctx.lineWidth=entry.special?2.5:1.5;ctx.stroke();
-    const X=x+pad,max=w-pad*2;let Y=y+pad;
-    if(entry.special){ctx.fillStyle='#ffda9a';font(ctx,700,24);entry.eventLines.forEach(line=>{ctx.fillText(line,X,Y+24);Y+=28});Y+=8}
-    ctx.fillStyle='#fff4fc';font(ctx,720,titleSize);title.forEach(line=>{ctx.fillText(line,X,Y+titleSize);Y+=titleLine});Y+=10;
-    if(entry.original!==null){
-     const original=money(entry.original);ctx.fillStyle='#e4ccd8';fit(ctx,original,max,28,520);ctx.fillText(original,X,Y+28);
-     ctx.strokeStyle='#e4ccd8';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(X,Y+18);ctx.lineTo(X+ctx.measureText(original).width,Y+18);ctx.stroke();Y+=34;
+  for(const {group,groupY,headings,cards} of planned){
+   ctx.fillStyle=group.special?'#ffda9a':'#e9b5e6';font(ctx,680,28);headings.forEach((line,i)=>ctx.fillText(line,M,groupY+28+i*34));
+   for(const card of cards){
+    const {entry,x,y,w,h,title,eventLines,timeLines,leftH,priceH}=card;
+    frame(ctx,x,y,w,h,16);const fill=ctx.createLinearGradient(x,y,x+w,y+h);
+    fill.addColorStop(0,entry.special?'#4d2b42':'#30203b');fill.addColorStop(1,entry.special?'#352039':'#23172e');
+    ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=entry.special?'#d8a264':'#c8a0df46';ctx.lineWidth=entry.special?2:1;ctx.stroke();
+    const X=x+pad;let Y=y+(h-leftH)/2;
+    ctx.fillStyle='#fff4fc';font(ctx,720,36);title.forEach(line=>{ctx.fillText(line,X,Y+36);Y+=42});
+    if(entry.special){
+     Y+=4;ctx.fillStyle='#ffda9a';font(ctx,680,24);eventLines.forEach(line=>{ctx.fillText(line,X,Y+24);Y+=29});
+     Y+=3;ctx.fillStyle='#e6cbd8';font(ctx,520,21);timeLines.forEach(line=>{ctx.fillText(line,X,Y+21);Y+=26});
     }
-    ctx.fillStyle=entry.special?'#ffdba3':'#f1b4ec';fit(ctx,money(entry.price),max,58,760);ctx.fillText(money(entry.price),X,Y+56);Y+=70;
-    if(entry.description){Y+=5;ctx.fillStyle='#e0cfe8';font(ctx,430,25);entry.descriptionLines.forEach(line=>{ctx.fillText(line,X,Y+25);Y+=30});Y+=7}
-    if(entry.special){Y+=8;ctx.fillStyle='#ffdda8';font(ctx,620,22);entry.timeLines.forEach(line=>{ctx.fillText(line,X,Y+22);Y+=27});Y+=10;[...entry.advanceLines,...entry.validityLines].forEach(line=>{ctx.fillText(line,X,Y+22);Y+=27})}
+    const R=x+w-pad;let P=y+(h-priceH)/2;ctx.textAlign='right';
+    if(entry.original!==null){
+     const original=money(entry.original);ctx.fillStyle='#e4ccd8';fit(ctx,original,priceW,25,520);ctx.fillText(original,R,P+25);
+     ctx.strokeStyle='#e4ccd8';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(R-ctx.measureText(original).width,P+17);ctx.lineTo(R,P+17);ctx.stroke();P+=33;
+    }
+    ctx.fillStyle=entry.special?'#ffdba3':'#f1b4ec';fit(ctx,money(entry.price),priceW,43,760);ctx.fillText(money(entry.price),R,P+43);ctx.textAlign='left';
    }
   }
+  if(termsPlan){
+   const {y:termsY,h,headings,lines}=termsPlan;frame(ctx,M,termsY,inner,h,15);ctx.fillStyle='#362039';ctx.fill();ctx.strokeStyle='#d8a26477';ctx.lineWidth=1.5;ctx.stroke();
+   let Y=termsY+pad;ctx.fillStyle='#ffda9a';font(ctx,680,25);headings.forEach(line=>{ctx.fillText(line,M+pad,Y+25);Y+=30});Y+=6;
+   ctx.fillStyle='#ead5e3';font(ctx,500,23);lines.forEach(line=>{ctx.fillText(line,M+pad,Y+23);Y+=29});
+  }
   ctx.fillStyle='#f0b1e3';ctx.fillRect(M,footerStart,inner,2);
-  ctx.fillStyle='#fff4fc';fit(ctx,copy.book+' · '+copy.phone,inner,28,680);ctx.fillText(copy.book+' · '+copy.phone,M,footerStart+46);
-  ctx.fillStyle='#ecc1ec';fit(ctx,urlLabel,inner,24,620);ctx.fillText(urlLabel,M,footerStart+80);
-  ctx.fillStyle='#d4c1dc';font(ctx,500,24);footerLines.forEach((line,i)=>ctx.fillText(line,M,footerStart+116+i*30));
+  ctx.fillStyle='#fff4fc';fit(ctx,copy.book+' · '+copy.phone,inner,28,680);ctx.fillText(copy.book+' · '+copy.phone,M,footerStart+43);
+  ctx.fillStyle='#ecc1ec';fit(ctx,urlLabel,inner,24,620);ctx.fillText(urlLabel,M,footerStart+77);
+  ctx.fillStyle='#d4c1dc';font(ctx,500,23);footerLines.forEach((line,i)=>ctx.fillText(line,M,footerStart+112+i*29));
   return canvas;
  }
  async function build(){

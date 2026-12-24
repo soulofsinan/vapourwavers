@@ -550,3 +550,27 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .offer-terms,.offer-price-label,.booking-offer small{text-transform:none;letter-spacing:normal}
 
 .reel-description .reel-offer-terms{color:#ffdba3;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+
+/* Package cards keep the campaign and price prominent; payment conditions
+   appear once after the catalog rather than repeating in every card. */
+.package-catalog{min-width:0;align-self:start}
+.package-catalog .rows .package-row>a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,39%);align-items:center;padding:13px 14px;gap:6px 10px}
+.package-catalog .rows .package-row>a>div:first-child{display:contents}
+.package-catalog .rows .package-name{grid-row:1;grid-column:1;min-width:0;font-size:clamp(16px,1.4vw,20px);line-height:1.18}
+.package-catalog .rows .package-price,.package-catalog .rows .package-price-stack{min-width:0;max-width:100%;justify-self:end;text-align:right;line-height:1.18;font-size:clamp(16px,1.65vw,22px);font-weight:700;white-space:normal;overflow-wrap:anywhere}
+.package-catalog .rows .package-price-stack,.package-catalog .rows .package-row>a>.package-price{grid-row:1;grid-column:2}.package-catalog .rows .package-price-stack{gap:3px}
+.package-catalog .rows .package-price-stack .original-price{font-size:12px;overflow-wrap:anywhere;line-height:1.2}
+.package-catalog .rows .special-chip{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 7px;margin:2px 0 0;border:0;border-radius:0;padding:0;background:none;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.25}
+.package-catalog .rows .special-chip em,.package-catalog .rows .special-chip time{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}.package-catalog .rows .special-chip em{flex:1 1 105px}.package-catalog .rows .special-chip time{flex:0 1 auto;background:#72394b;border:1px solid #ffb86f3b;border-radius:999px;padding:3px 6px;text-align:center}
+.package-catalog .rows .package-description{grid-column:1/-1;font-size:12px;margin-top:2px;line-height:1.4}
+.package-description-more{grid-column:1/-1;min-width:0;margin-top:-3px;padding:6px 12px 7px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff06}
+.package-description-more summary{cursor:pointer;color:var(--accent);font-size:12px;line-height:1.4;font-weight:650;overflow-wrap:anywhere;min-height:26px;padding-block:4px}
+.package-description-more p.package-description{font-size:13px;line-height:1.45;margin:5px 0 6px;max-width:none}
+.package-description-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.package-catalog-terms{margin-top:14px;padding:12px 14px;border:1px solid #f5a65f50;border-radius:13px;background:#38203b}
+.package-catalog-terms[hidden]{display:none}
+.package-catalog-terms h2{font-size:14px;line-height:1.25;letter-spacing:0;text-transform:none;color:#ffda9a;font-weight:750;margin:0 0 5px}
+.package-catalog-terms p{max-width:none;font-size:12px;line-height:1.45;color:#f3d2ae;overflow-wrap:anywhere;margin:0}
+@media(max-width:430px){.package-catalog .rows .package-row>a{grid-template-columns:minmax(0,1fr) minmax(0,41%);padding:10px 9px;gap:5px 7px}.package-catalog .rows .package-name,.package-catalog .rows .package-price{font-size:15px}.package-catalog .rows .special-chip{font-size:10px}}
+
+@media(max-width:1000px){body.packages .split.inside{grid-template-columns:minmax(0,1fr);gap:22px}}

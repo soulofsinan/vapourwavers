@@ -64,8 +64,8 @@ const films=seed.map((p,i)=>({id:'film'+p.id,title:'Fixture film '+p.id,package_
   // Offers retain accessibility and the same destination with selection.
   await list.nth(0).focus();assert.equal(await home.evaluate(()=>document.activeElement.getAttribute('href')),'contact.html?package=1');
   const pricing=await ctx.newPage();pricing.on('pageerror',e=>errors.push(e.message));await pricing.goto(origin+'/packages.html');
-  await pricing.locator('.rows .package-special').first().waitFor({state:'visible'});assert.equal(await pricing.locator('.rows .package-special .offer-terms').count(),3);
-  assert.match(await pricing.locator('.rows .package-special .offer-terms').first().textContent(),/10% advance.*1 year from booking/);
+  await pricing.locator('.rows .package-special').first().waitFor({state:'visible'});assert.equal(await pricing.locator('.rows .package-special .offer-terms').count(),0);assert(await pricing.locator('.package-catalog-terms').isVisible());
+  assert.match(await pricing.locator('.package-catalog-terms p').textContent(),/10% advance.*1 year from booking/);
   const contact=await ctx.newPage();contact.on('pageerror',e=>errors.push(e.message));await contact.goto(origin+'/contact.html?package=1');
   await contact.waitForFunction(()=>document.querySelector('select[name=package]')?.value==='1');
   assert(await contact.locator('.booking-offer').isVisible());assert.match(await contact.locator('.booking-offer-advance').textContent(),/99\.90/);

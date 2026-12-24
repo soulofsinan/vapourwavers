@@ -71,6 +71,7 @@ window.vwCopyDefaults = {
  packages_gallery_button:{group:'Packages',label:'Package Gallery button',value:'Gallery',max:30},
  packages_gallery_aria:{group:'Packages',label:'Package Gallery accessibility label',value:'View gallery for',max:45},
  packages_intro:{group:'Packages',label:'Packages description',value:'Choose a package to request a booking.',max:300,multiline:true},
+ packages_details:{group:'Packages',label:'Expandable package details',value:'Package details',max:45},
  packages_chat:{group:'Packages',label:'Chat button',value:'Chat on WhatsApp',max:35},
  packages_share_button:{group:"Packages & sharing",label:"Share packages button",value:"Share packages",max:180},
  packages_share_title:{group:"Packages & sharing",label:"Share dialog heading",value:"Share packages",max:180},

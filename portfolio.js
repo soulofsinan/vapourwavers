@@ -166,6 +166,8 @@
   window.updateChoices?.(items);
   if(booking){if(items.length)siteCopy.clear($('.booking-status'));else siteCopy.bind($('.booking-status'),'contact_no_packages','No packages are listed right now. Use the separate contact links for general enquiries.')}
   if(!rows)return;
+  const sharedTerms=$('.package-catalog-terms');if(sharedTerms)sharedTerms.hidden=!items.some(p=>isSpecial(p));
+  const openDetails=new Set(Array.from(rows.querySelectorAll('.package-description-more[open]'),d=>d.dataset.package));
   rows.setAttribute('aria-busy','false');rows.replaceChildren();
   if(!items.length){
    const empty=document.createElement('p');empty.className='package-empty';empty.setAttribute('role','status');
@@ -175,9 +177,10 @@
    const a=document.createElement('a'),details=document.createElement('div'),name=document.createElement('strong'),amount=document.createElement('span');
    a.href=enquire(p);name.textContent=p.name;name.className='package-name';details.append(name);
    if(isSpecial(p)){a.classList.add('package-special');details.append(specialBadge(p))}
-   if(p.description?.trim()){const description=document.createElement('small');description.textContent=p.description;description.className='package-description';details.append(description)}
+   const descriptionText=p.description?.trim()||'',longDescription=Array.from(descriptionText).length>110||descriptionText.includes('\n');
+   if(descriptionText&&!longDescription){const description=document.createElement('small');description.textContent=descriptionText;description.className='package-description';details.append(description)}
    amount.className='package-price';amount.textContent=money(p.price)+' ↗';
-   if(isSpecial(p)){const prices=document.createElement('div');prices.className='package-price-stack';const label=document.createElement('small');label.className='offer-price-label';label.textContent=specialPriceLabel();prices.append(label);if(specialOriginalPrice(p,items)!==null)prices.append(originalPriceBadge(p,items));prices.append(amount);const terms=document.createElement('small');terms.className='offer-terms';terms.textContent=specialAdvanceText(p)+' · '+specialValidityText();a.append(details,prices,terms)}else a.append(details,amount);
+   if(isSpecial(p)){const prices=document.createElement('div');prices.className='package-price-stack';if(specialOriginalPrice(p,items)!==null)prices.append(originalPriceBadge(p,items));amount.setAttribute('aria-label',specialPriceLabel()+' '+money(p.price));prices.append(amount);a.append(details,prices)}else a.append(details,amount);
    const row=document.createElement('div');row.className='package-row';
    const galleryButton=document.createElement('button');galleryButton.type='button';galleryButton.className='package-gallery-button';
    galleryButton.setAttribute('aria-label',siteCopy.get('packages_gallery_aria','View gallery for')+' '+p.name);galleryButton.title=galleryButton.getAttribute('aria-label');
@@ -185,7 +188,12 @@
    for(const [x,y] of [[3,3],[14,3],[3,14],[14,14]]){const tile=document.createElementNS('http://www.w3.org/2000/svg','rect');tile.setAttribute('x',x);tile.setAttribute('y',y);tile.setAttribute('width',7);tile.setAttribute('height',7);tile.setAttribute('rx',1.5);icon.append(tile)}
    const label=document.createElement('span');siteCopy.bind(label,'packages_gallery_button','Gallery');galleryButton.append(icon,label);
    galleryButton.addEventListener('click',()=>{location.href='gallery.html?package='+encodeURIComponent(String(p.id))});
-   row.append(a,galleryButton);rows.append(row);
+   row.append(a,galleryButton);
+   if(longDescription){const disclosure=document.createElement('details'),summary=document.createElement('summary'),description=document.createElement('p');
+    disclosure.className='package-description-more';disclosure.dataset.package=String(p.id);disclosure.open=openDetails.has(String(p.id));siteCopy.bind(summary,'packages_details','Package details');
+    description.className='package-description';description.textContent=descriptionText;disclosure.append(summary,description);row.append(disclosure);
+   }
+   rows.append(row);
   }
  }
  function fitTitle(){
