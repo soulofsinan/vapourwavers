@@ -56,8 +56,8 @@ const mock=String.raw`
   },
   rpc:async(fn,args)=>{
  if(fn==='create_service_type'){const name=args.p_name.trim().replace(/\s+/g,' ');let row=db.service_types.find(t=>t.name.toLowerCase()===name.toLowerCase());if(!row){row={id:crypto.randomUUID(),name};db.service_types.push(row)}return ok(row)}
- if(fn==='save_offer_campaign'||fn==='save_offer_campaign_typed'){let c=db.offer_campaigns.find(c=>c.id===args.p_id);if(!c){c={id:crypto.randomUUID()};db.offer_campaigns.push(c)}c.name=args.p_name;c.service_type_id=args.p_service_type??c.service_type_id??null;if(args.p_days)c.ends_at=new Date(Date.now()+args.p_days*86400000).toISOString();c.updated_at=new Date().toISOString();db.packages.filter(p=>p.special_campaign_id===c.id).forEach(p=>{p.special_event=c.name;p.special_until=c.ends_at});return ok(c)}
- if(fn==='end_offer_campaign'){const c=db.offer_campaigns.find(c=>c.id===args.p_id);c.ends_at=new Date(Date.now()-1).toISOString();db.packages.filter(p=>p.special_campaign_id===c.id).forEach(p=>p.special_until=c.ends_at);return ok(c)}
+ if(fn==='save_offer_campaign'||fn==='save_offer_campaign_typed'){let c=db.offer_campaigns.find(c=>c.id===args.p_id);if(args.p_id&&(!c||c.updated_at!==args.p_expected_updated_at))return {data:null,error:{message:'Campaign changed elsewhere; refresh and retry'}};if(!c){c={id:crypto.randomUUID()};db.offer_campaigns.push(c)}c.name=args.p_name;c.service_type_id=args.p_service_type??c.service_type_id??null;if(args.p_days)c.ends_at=new Date(Date.now()+args.p_days*86400000).toISOString();c.updated_at=new Date().toISOString();db.packages.filter(p=>p.special_campaign_id===c.id).forEach(p=>{p.special_event=c.name;p.special_until=c.ends_at});return ok(c)}
+ if(fn==='end_offer_campaign'){const c=db.offer_campaigns.find(c=>c.id===args.p_id);if(!c||c.updated_at!==args.p_expected_updated_at)return {data:null,error:{message:'Campaign changed elsewhere; refresh and retry'}};c.ends_at=new Date(Date.now()-1).toISOString();db.packages.filter(p=>p.special_campaign_id===c.id).forEach(p=>p.special_until=c.ends_at);return ok(c)}
  if(fn==='set_package_campaign'){const p=db.packages.find(p=>p.id===args.p_id),c=db.offer_campaigns.find(c=>c.id===args.p_campaign);p.special_campaign_id=c?.id??null;p.special_price=c?args.p_price:null;p.special_event=c?.name??null;p.special_until=c?.ends_at??null;return ok(p)}
  if(fn==='register_place')return ok({name:canonicalPlace(args.p_name)});if(fn==='delete_place'){const linked=db.reels.filter(r=>r.place===args.p_name);if(linked.length!==args.p_expected_reels||!db.places.some(p=>p.name===args.p_name))return {data:null,error:{message:'The number of linked reels changed. Refresh and confirm again.'}};linked.forEach(r=>r.place=null);db.places=db.places.filter(p=>p.name!==args.p_name);log.push(['rpc',fn,clone(args)]);return ok(linked.length);}if(fn==='gallery_engagement')return ok(args.p_reel_ids.filter(id=>db.reels.some(r=>r.id===id)).map(id=>({reel_id:id,like_count:likes[id]||0,comment_count:db.reel_comments.filter(c=>c.reel_id===id).length})));if(fn==='reset_reel_likes'){likes[args.p_reel_id]=0;log.push(['rpc',fn,args.p_reel_id]);return ok({like_count:0})}if(fn==='is_editor')return ok(localStorage.getItem('synthetic-auth')==='1'&&localStorage.getItem('synthetic-revoked')!=='1');if(fn==='media_storage_usage'){if(window.__mock.failStorageOnce){window.__mock.failStorageOnce=false;return {data:null,error:{message:'Synthetic storage unavailable'}}}return ok({bytes_used:Object.values(media).reduce((a,b)=>a+b,0),object_count:Object.keys(media).length,unknown_count:0})}if(fn==='create_package'||fn==='create_package_typed'||fn==='create_seasonal_package'||fn==='create_linked_seasonal_offer'){const id=Math.max(-1,...db.packages.map(p=>p.id))+1;const row={id,name:args.p_name,price:args.p_price,description:args.p_description,active:true,special_until:['create_package','create_package_typed'].includes(fn)?null:new Date(Date.now()+args.p_days*86400000).toISOString(),special_base_id:args.p_base_id??null,special_event:args.p_event??null,special_original_price:args.p_original_price??null,special_price:null,special_merged_into:null,service_type_id:args.p_service_type??null,reel_id:null,position:Math.max(-1,...db.packages.map(p=>p.position))+1};db.packages.push(row);log.push(['rpc',fn,clone(args)]);return ok(id===0?row:[row]);}if(fn==='set_package_offer'){const row=db.packages.find(p=>p.id===args.p_id);if(!row||row.price!==args.p_expected_price||row.special_until!==args.p_expected_until||row.special_price!==args.p_expected_offer)return {data:null,error:{message:'Package changed'}};row.special_price=args.p_days==null?null:args.p_price;row.special_event=args.p_days==null?null:args.p_event;row.special_until=args.p_days==null?null:new Date(Date.now()+args.p_days*86400000).toISOString();log.push(['rpc',fn,clone(args)]);return ok(row);}if(fn==='set_package_special'){const row=db.packages.find(p=>p.id===args.p_id);if(!row||row.special_until!==args.p_expected_until)return {data:null,error:{message:'Package expiry changed'}};row.special_until=args.p_days==null?null:new Date(Date.now()+args.p_days*86400000).toISOString();if(args.p_days==null){row.special_base_id=null;row.special_event=null;row.special_original_price=null}log.push(['rpc',fn,clone(args)]);return ok(row);}const kind=fn.slice(6);if(!['packages','reels'].includes(kind))throw Error(fn);const key=kind==='packages'?'position':'sort_order';if(args.ids.length!==db[kind].length)throw Error('Incomplete order');args.ids.forEach((id,i)=>db[kind].find(r=>r.id===id)[key]=i);log.push(['rpc',fn,clone(args.ids)]);return ok(null)},
   from:table=>new Q(table),storage:{from:()=>({list:async(path,{limit=100,offset=0}={})=>{if(window.__mock.failInventoryOnce){window.__mock.failInventoryOnce=false;return {data:null,error:{message:'Synthetic listing unavailable'}}}return ok(Object.keys(media).sort().slice(offset,offset+limit).map(name=>({name,metadata:{size:media[name]}})))},getPublicUrl:name=>({data:{publicUrl:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23cccccc%22/%3E%3C/svg%3E'}}),upload:async(name,blob)=>{await new Promise(r=>setTimeout(r,650));if(window.__mock.failUploadOnce){window.__mock.failUploadOnce=false;return {data:null,error:{message:'Synthetic upload connection lost'}}}media[name]=blob.size;log.push(['upload',name,blob.type,blob.size]);return ok({path:name})},remove:async(names)=>{names.forEach(name=>delete media[name]);log.push(['remove',clone(names)]);return ok(names)}})}
@@ -109,10 +109,10 @@ const mock=String.raw`
   const promo=page.locator('#packageForm [name=offerPrice]'),duration=page.locator('#packageForm [name=renewDays]');
   await page.locator('[data-view=packages]').click();
   // One reusable campaign shared by two original packages, different discounts.
-  await page.locator('.campaign-manager summary').click();
+  await page.locator('#newCampaign').click();
   await page.locator('#campaignForm [name=name]').fill('Christmas reusable');
   await page.locator('#campaignForm [name=days]').fill('14');await page.locator('#saveCampaign').click();
-  await page.waitForFunction(()=>window.__mock.db.offer_campaigns.length===1&&document.querySelector('#campaignForm [name=campaign]').value);
+  await page.waitForFunction(()=>window.__mock.db.offer_campaigns.length===1&&document.querySelector('#campaignForm').hidden&&document.querySelector('#campaignList article'));
   const c=(await getDB()).offer_campaigns[0];
   for(const [name,amount] of [['Package 1',799],['Package 2',499]]){
    await page.locator('#packageList article').filter({has:page.locator('b',{hasText:new RegExp('^'+name+'$')})}).getByRole('button',{name:'Edit',exact:true}).click();
@@ -123,12 +123,30 @@ const mock=String.raw`
   }
   const campaignLinked=(await getDB()).packages.filter(p=>p.special_campaign_id===c.id);
   assert.equal(campaignLinked.length,2);assert.deepEqual(campaignLinked.map(p=>p.special_price).sort(),[499,799]);assert(campaignLinked.every(p=>p.special_until===c.ends_at));assert.equal((await getDB()).packages.length,count);
+  const editCampaign=id=>page.locator('#campaignList article[data-campaign-id="'+id+'"]').getByRole('button',{name:/Edit campaign/});
+  assert.match(await page.locator('#campaignList').innerText(),/Christmas reusable.*Active/s);
+  await editCampaign(c.id).click();assert.equal(await page.locator('#campaignForm [name=name]').inputValue(),c.name);
+  assert.equal(await page.locator('#campaignForm [name=days]').inputValue(),'');assert.match(await page.locator('#campaignStatus').innerText(),/linked packages/);
+  await page.locator('#campaignForm [name=name]').fill('Do not save');await page.locator('#campaignForm [name=days]').fill('3');await page.locator('#cancelCampaign').click();
+  assert.equal((await getDB()).offer_campaigns[0].name,c.name);assert.equal((await getDB()).offer_campaigns[0].ends_at,c.ends_at);
+  await editCampaign(c.id).click();
   await page.locator('#campaignForm [name=name]').fill('Updated event');page.once('dialog',d=>d.accept());await page.locator('#saveCampaign').click();
-  await page.waitForFunction(()=>window.__mock.db.packages.filter(p=>p.special_campaign_id).every(p=>p.special_event==='Updated event'));
+  await page.waitForFunction(()=>document.querySelector('#campaignForm').hidden&&window.__mock.db.packages.filter(p=>p.special_campaign_id).every(p=>p.special_event==='Updated event'));
+  assert.equal((await getDB()).offer_campaigns[0].ends_at,c.ends_at);
+  assert((await getDB()).packages.filter(p=>p.special_campaign_id===c.id).every(p=>p.special_until===c.ends_at));
+  await editCampaign(c.id).click();await page.locator('#campaignForm [name=days]').fill('21');page.once('dialog',d=>d.accept());await page.locator('#saveCampaign').click();
+  await page.waitForFunction(()=>document.querySelector('#campaignForm').hidden);
+  const revised=(await getDB()).offer_campaigns[0];assert(Date.parse(revised.ends_at)>Date.parse(c.ends_at));assert((await getDB()).packages.filter(p=>p.special_campaign_id===c.id).every(p=>p.special_until===revised.ends_at));
+  assert.deepEqual((await getDB()).packages.filter(p=>p.special_campaign_id===c.id).map(p=>[p.id,p.price,p.special_price]),campaignLinked.map(p=>[p.id,p.price,p.special_price]));
+  await editCampaign(c.id).click();
+  await page.evaluate(()=>window.__mock.db.offer_campaigns[0].updated_at='2020-01-01T00:00:00Z');
+  await page.locator('#campaignForm [name=name]').fill('Stale edit');page.once('dialog',d=>d.accept());await page.locator('#saveCampaign').click();
+  await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Campaign changed elsewhere'));
+  assert.equal((await getDB()).offer_campaigns[0].name,'Updated event');assert.equal((await getDB()).offer_campaigns[0].ends_at,revised.ends_at);
+  await page.locator('#cancelCampaign').click();await editCampaign(c.id).click();
   page.once('dialog',d=>d.dismiss());await page.locator('#endCampaign').click();assert(Date.parse((await getDB()).offer_campaigns[0].ends_at)>Date.now());
-  page.once('dialog',d=>d.accept());await page.locator('#endCampaign').click();await page.waitForFunction(()=>window.__mock.db.packages.filter(p=>p.special_campaign_id).every(p=>Date.parse(p.special_until)<=Date.now()));
+  page.once('dialog',d=>d.accept());await page.locator('#endCampaign').click();await page.waitForFunction(()=>document.querySelector('#campaignForm').hidden&&window.__mock.db.packages.filter(p=>p.special_campaign_id).every(p=>Date.parse(p.special_until)<=Date.now()));
   assert.equal((await getDB()).packages.find(p=>p.id===0).price,900);
-  await page.locator('.campaign-manager summary').click();
   // Existing individual offers still work, separate from campaign management.
   await page.locator('#packageList article').filter({has:page.locator('b',{hasText:/^Package 3$/})}).getByRole('button',{name:'Edit',exact:true}).click();
   await promo.fill('399');await duration.fill('7');await page.locator('#packageForm [name=specialEvent]').fill('Individual');
@@ -149,12 +167,12 @@ const mock=String.raw`
   await page.locator('#savePackage').click();await page.waitForFunction(()=>window.__mock.db.packages.some(p=>p.name==='Grading Test'&&p.service_type_id));
   await page.waitForFunction(()=>document.querySelector('#packageFormTitle').textContent==='Edit package');
   assert.equal(await packageType.inputValue(),customType.id);await page.locator('#closePackageEditor').click();
-  await page.locator('.campaign-manager summary').click();await page.locator('#campaignForm [name=campaign]').selectOption('');
+  await page.locator('#newCampaign').click();
   await page.locator('#campaignForm [name=name]').fill('Grading campaign');await page.locator('#campaignForm [name=days]').fill('12');
   await campaignType.selectOption('__new_service__');await page.locator('#campaignForm [name=customService]').fill('color grading');
   await page.locator('#campaignCreateService').click();await page.waitForFunction(()=>document.querySelector('#campaignServiceCreate').hidden);assert.equal(await campaignType.inputValue(),customType.id);
   assert.equal((await getDB()).service_types.length,4);await page.locator('#saveCampaign').click();
-  await page.waitForFunction(()=>window.__mock.db.offer_campaigns.some(c=>c.name==='Grading campaign'));
+  await page.waitForFunction(()=>document.querySelector('#campaignForm').hidden&&window.__mock.db.offer_campaigns.some(c=>c.name==='Grading campaign'));
   const typed=(await getDB()).offer_campaigns.find(c=>c.name==='Grading campaign');assert.equal(typed.service_type_id,customType.id);
   const offerSelect=page.locator('#packageForm [name=offerCampaign]');
   await page.locator('#packageList article').filter({has:page.locator('b',{hasText:/^Package 3$/})}).getByRole('button',{name:'Edit',exact:true}).click();
@@ -164,11 +182,12 @@ const mock=String.raw`
   await page.waitForFunction(()=>window.__mock.db.packages.find(p=>p.name==='Grading Test').special_price===999);
   await packageType.selectOption('00000000-0000-4000-8000-000000000102');await page.locator('#savePackage').click();await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('requires a different service type'));
   assert.equal((await getDB()).packages.find(p=>p.name==='Grading Test').service_type_id,customType.id);
-  await page.locator('#closePackageEditor').click();await campaignType.selectOption('00000000-0000-4000-8000-000000000102');page.once('dialog',d=>d.accept());await page.locator('#saveCampaign').click();
+  await page.locator('#closePackageEditor').click();await editCampaign(typed.id).click();await campaignType.selectOption('00000000-0000-4000-8000-000000000102');await page.locator('#saveCampaign').click();
   await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Linked packages use a different service type'));
   assert.equal((await getDB()).offer_campaigns.find(c=>c.id===typed.id).service_type_id,customType.id);
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  assert.deepEqual(errors,[]);console.log('PASS campaign create, select, two original packages, separate discounts, edit and end confirmation, regular prices restored, individual special preserved, built-in/custom service types, typed package creation, legacy unset, reuse in campaign, compatibility filtering and rejected conflicting edits.');return;
+  await page.locator('#cancelCampaign').click();
+  for(const width of [320,390,820,1100]){await page.setViewportSize({width,height:844});await editCampaign(typed.id).click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await page.locator('#campaignForm [name=name]').isVisible());await page.locator('#cancelCampaign').click();}
+  assert.deepEqual(errors,[]);console.log('PASS explicit campaign edit list, exact deadline preserved on rename, intentional duration change, cancel, stale version rejection, responsive form, campaign create, select, two original packages, separate discounts, edit and end confirmation, regular prices restored, individual special preserved, built-in/custom service types, typed package creation, legacy unset, reuse in campaign, compatibility filtering and rejected conflicting edits.');return;
   }
   assert.equal(await page.locator('#library article').count(),2);
   const red=page.locator('#library article').filter({hasText:'Red reel'});

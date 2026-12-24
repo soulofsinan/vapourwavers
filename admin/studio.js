@@ -1073,37 +1073,81 @@ const setPackageService=setupServicePicker(packageForm,'package',()=>{updateOffe
 const campaignLive=c=>Date.parse(c.ends_at)>Date.now();
 function campaignLabel(c){return c.name+(campaignLive(c)?'':' · Ended')+' · '+new Date(c.ends_at).toLocaleDateString()}
 function campaignCount(c){return packages.filter(p=>p.special_campaign_id===c.id).length}
-function chooseCampaign(){
- const f=campaignForm.elements,c=campaigns.find(c=>c.id===f.campaign.value);
- f.name.value=c?.name||'';f.days.value='';f.days.required=!c;setCampaignService(c?.service_type_id);
+let campaignDraft=null;
+function campaignCountdown(c){
+ const seconds=Math.max(0,Math.ceil((Date.parse(c.ends_at)-Date.now())/1000));
+ if(!seconds)return 'Ended';
+ const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);
+ return 'Active · '+(days?days+'d ':'')+(hours?hours+'h ':'')+(minutes?minutes+'m':'<1m')+' left';
+}
+function campaignDeadline(c){return new Date(c.ends_at).toLocaleString()}
+function campaignServiceLabel(c){return !c.service_type_id?'All service types':serviceTypes.find(t=>t.id===c.service_type_id)?.name||'Saved service type'}
+function updateCampaignClock(){
+ for(const el of document.querySelectorAll('[data-campaign-clock]')){
+  const c=campaigns.find(c=>c.id===el.dataset.campaignClock);if(c){el.textContent=campaignCountdown(c);el.classList.toggle('ended',!campaignLive(c))}
+ }
+ if(campaignDraft&&!campaignForm.hidden){
+  $('#campaignStatus').textContent=campaignCountdown(campaignDraft)+' · '+(campaignLive(campaignDraft)?'Ends ':'Ended ')+campaignDeadline(campaignDraft)+' · '+campaignCount(campaignDraft)+' linked packages';
+  $('#endCampaign').hidden=!campaignLive(campaignDraft);
+ }
+}
+function openCampaignEditor(c=null){
+ if(locked||!campaignsReady)return;
+ campaignDraft=c?{...c}:null;
+ const f=campaignForm.elements;
+ f.campaign.value=c?.id||'';f.name.value=c?.name||'';f.days.value='';f.days.required=!c;setCampaignService(c?.service_type_id);
+ $('#campaignFormTitle').textContent=c?'Edit campaign':'New campaign';
  $('#saveCampaign').textContent=c?'Save campaign':'Create campaign';
+ $('#campaignDurationLabel').textContent=c?'Change duration (days from today)':'Duration (days)';
+ f.days.placeholder=c?'Leave blank to keep deadline':'1–365';
+ $('#campaignDurationHelp').textContent=c?'Leave blank to keep the exact current deadline. Enter a number only to restart the countdown from today.':'Choose 1–365 days.';
+ $('#campaignStatus').textContent=c?'':'A new campaign starts when you save it.';
  $('#endCampaign').hidden=!c||!campaignLive(c);
- $('#campaignStatus').textContent=!campaignsReady?'Campaigns unavailable. Refresh to retry.':c?campaignCount(c)+' linked packages · '+(campaignLive(c)?'Ends ':'Ended ')+new Date(c.ends_at).toLocaleString():'Choose a duration of 1–365 days.';
+ campaignForm.hidden=false;updateCampaignClock();
+ campaignForm.scrollIntoView({block:'nearest'});f.name.focus({preventScroll:true});
+}
+function closeCampaignEditor(){
+ campaignForm.hidden=true;campaignDraft=null;campaignForm.reset();setCampaignService('');
 }
 function drawCampaigns(){
- const f=campaignForm.elements,prior=f.campaign.value;
- options(f.campaign,[['＋ New campaign',''],...campaigns.map(c=>[campaignLabel(c),c.id])]);
- if(prior!==f.campaign.value||!f.name.value)chooseCampaign();
- $('#saveCampaign').disabled=!campaignsReady;
+ const list=$('#campaignList');list.replaceChildren();
+ $('#campaignListStatus').textContent=!campaignsReady?'Campaigns unavailable. Refresh to retry.':campaigns.length?'':'No campaigns yet.';
+ $('#newCampaign').disabled=!campaignsReady;
+ for(const c of campaigns){
+  const row=document.createElement('article');row.className='campaign-row';row.dataset.campaignId=c.id;
+  const info=document.createElement('div');info.className='campaign-row-info';
+  const title=document.createElement('strong');title.textContent=c.name;
+  const status=document.createElement('span');status.dataset.campaignClock=c.id;status.className='campaign-clock';
+  const detail=document.createElement('small');detail.textContent=campaignServiceLabel(c)+' · '+campaignCount(c)+' linked packages';
+  const deadline=document.createElement('small');deadline.textContent='Deadline: '+campaignDeadline(c);
+  info.append(title,status,detail,deadline);
+  const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';edit.setAttribute('aria-label','Edit campaign '+c.name);
+  edit.onclick=()=>openCampaignEditor(c);row.append(info,edit);list.append(row);
+ }
+ updateCampaignClock();
 }
-campaignForm.elements.campaign.onchange=chooseCampaign;
+$('#newCampaign').onclick=()=>openCampaignEditor();
+$('#cancelCampaign').onclick=()=>{if(!locked)closeCampaignEditor()};
 campaignForm.onsubmit=e=>{e.preventDefault();run(async()=>{
- const f=campaignForm.elements,c=campaigns.find(c=>c.id===f.campaign.value);
+ if(!campaignsReady||campaignForm.hidden)throw Error('Campaigns unavailable. Refresh to retry.');
+ const f=campaignForm.elements,c=campaignDraft;
  const name=f.name.value.trim();if(!name||name.length>80)throw Error('Enter an event name of 1–80 characters.');
  const days=f.days.value?seasonDuration(f.days):null;
  if(!c&&!days)throw Error('Enter campaign duration.');
- if(c&&campaignCount(c)>0&&!confirm('Update this campaign for all '+campaignCount(c)+' linked packages?'))return;
  const type=serviceTypeValue(campaignForm);
  if(serviceTypesReady&&type&&c&&packages.some(p=>p.special_campaign_id===c.id&&p.service_type_id!==type))throw Error('Linked packages use a different service type. End their linked offers before changing this campaign.');
- const result=await checked(api.rpc(serviceTypesReady?'save_offer_campaign_typed':'save_offer_campaign',{p_id:c?.id??null,p_name:name,p_days:days,p_expected_updated_at:c?.updated_at??null,...(serviceTypesReady?{p_service_type:type}:{})}));
- const row=Array.isArray(result)?result[0]:result;
- await refresh();f.campaign.value=row.id;chooseCampaign();notify('Campaign saved.');
+ if(c&&campaignCount(c)>0&&!confirm('Update this campaign for all '+campaignCount(c)+' linked packages?'))return;
+ const result=await api.rpc(serviceTypesReady?'save_offer_campaign_typed':'save_offer_campaign',{p_id:c?.id??null,p_name:name,p_days:days,p_expected_updated_at:c?.updated_at??null,...(serviceTypesReady?{p_service_type:type}:{})});
+ if(result.error){await refresh();throw result.error}
+ await refresh();closeCampaignEditor();notify('Campaign saved.');
 })};
 $('#endCampaign').onclick=()=>run(async()=>{
- const c=campaigns.find(c=>c.id===campaignForm.elements.campaign.value);if(!c)return;
- if(!confirm('End “'+c.name+'” for all '+campaignCount(c)+' linked packages? Their regular prices will return.'))return;
- await checked(api.rpc('end_offer_campaign',{p_id:c.id,p_expected_updated_at:c.updated_at,p_expected_count:campaignCount(c)}));
- await refresh();chooseCampaign();notify('Campaign ended. Regular prices restored.');
+ const c=campaignDraft;if(!c)return;
+ const count=campaignCount(c);
+ if(!confirm('End “'+c.name+'” for all '+count+' linked packages? Their regular prices will return.'))return;
+ const result=await api.rpc('end_offer_campaign',{p_id:c.id,p_expected_updated_at:c.updated_at,p_expected_count:count});
+ if(result.error){await refresh();throw result.error}
+ await refresh();closeCampaignEditor();notify('Campaign ended. Regular prices restored.');
 });
 function updateOfferCampaignChoices(){
  const f=packageForm.elements,p=selectedPackageRow;
@@ -1347,6 +1391,7 @@ function drawPackages(){
 // Reassign group and selector eligibility when a special expires while Studio is open.
 function refreshSeasonClock(){
  if($('#studio').hidden||locked)return;
+ updateCampaignClock();
  const availability=packages.map(p=>availablePackage(p)+':'+offerLive(p)).join(',');
  if(availability!==lastAvailability){
   updateUploadPackageChoices();
