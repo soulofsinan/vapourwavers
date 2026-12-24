@@ -51,13 +51,13 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'View gallery for Birthday Reel',exact:true}).click();await page.waitForURL('**/gallery.html?package=0');
   await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===2);
-  assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday assigned','Birthday featured']);
-  assert.equal(await page.locator('#package-filter').inputValue(),'0');assert.equal(await page.locator('.gallery-selected-package').textContent(),'Birthday Reel');
+  assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday featured','Birthday assigned']);
+  assert.equal(await page.locator('#sort').inputValue(),'latest');assert.equal(await page.locator('#package-filter').inputValue(),'0');assert.equal(await page.locator('.gallery-selected-package').textContent(),'Birthday Reel');
   // Linked special includes base, own assigned and explicit featured reels.
   await page.getByRole('link',{name:'Back to packages'}).click();
   await page.getByRole('button',{name:'View gallery for Birthday Special',exact:true}).click();await page.waitForURL('**/gallery.html?package=2');
   await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===4);
-  assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday assigned','Birthday featured','Offer assigned','Offer featured']);
+  assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Offer featured','Offer assigned','Birthday featured','Birthday assigned']);
   assert.equal(await page.locator('.gallery-selected-package').textContent(),'Birthday Special');
   assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,200','₹1,200','₹1,200','₹1,200']);
   assert(await page.locator('#gallery-filter-panel').isHidden());await page.locator('#gallery-toggle-filters').click();await page.locator('#place-filter').selectOption('perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Offer assigned');
@@ -114,7 +114,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await same.getByRole('button',{name:'View gallery for Birthday Reel'}).click();
   await page.waitForURL('**/gallery.html?package=0');
   await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===2);
-  assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday assigned','Birthday featured']);
+  assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday featured','Birthday assigned']);
   assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,599','₹1,599']);
   assert.deepEqual(errors,[]);
   console.log('PASS booking time + package Gallery: separate booking and Gallery actions, exact package ID, featured/linked special films, place/reset/invalid and live expiry, accurate midnight/noon/PM WhatsApp date/time, 320–1280 responsive targets.');

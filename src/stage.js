@@ -190,23 +190,28 @@ async function mount(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.1,40);
  camera.position.z=7.25;
  const rig=new T.Group();scene.add(rig);
- // Low sun skimming the frame from upper left, with cool sky fill.
- const sun=new T.DirectionalLight(0xffbd68,3.9);
- sun.position.set(-5,2.2,2.9);
- const rim=new T.DirectionalLight(0xff982f,6);rim.position.set(-4,2,-3);
- const sky=new T.HemisphereLight(0xfff7eb,0xb4c2ce,1.25);
- const fill=new T.DirectionalLight(0xfff3db,1.15);fill.position.set(3,4,5);
+ // A warm champagne key and cool violet rim rake a deeper raised frame.
+ // Film surfaces remain legible and true to the uploaded footage.
+ const sun=new T.DirectionalLight(0xffd6a5,3.6);
+ sun.position.set(-4.8,3.2,3.2);
+ const rim=new T.DirectionalLight(0xe3a3ff,4.5);rim.position.set(4,1.5,-3.5);
+ const sky=new T.HemisphereLight(0xfff1f6,0x654460,1.05);
+ const fill=new T.DirectionalLight(0xffe9e5,1.0);fill.position.set(2.8,4,5);
  scene.add(sun,rim,sky,fill);
- const frame=new T.ExtrudeGeometry(outline(2.12,3.3,.145),{depth:.09,bevelThickness:.035,bevelSize:.035,bevelSegments:5,curveSegments:8});
- frame.translate(0,0,-.09);
- const face=new T.ShapeGeometry(outline(2.105,3.285,.14));
+ // The polished face is inset into a thick, bevelled metal frame instead of a
+ // nearly flat outline. Keep the video face just above the bevel to avoid
+ // z-fighting; separate depth passes still preserve the physical overlap.
+ const frame=new T.ExtrudeGeometry(outline(2.18,3.36,.155),{depth:.20,bevelThickness:.046,bevelSize:.043,bevelSegments:5,curveSegments:8});
+ frame.translate(0,0,-.20);
+ const face=new T.ShapeGeometry(outline(2.095,3.275,.14));
  const pos=face.attributes.position;
- for(let i=0;i<pos.count;i++)face.attributes.uv.setXY(i,pos.getX(i)/2.105+.5,pos.getY(i)/3.285+.5);
- const brass=new T.MeshPhongMaterial({color:0xac7733,specular:0xffedb2,shininess:26});
+ for(let i=0;i<pos.count;i++)face.attributes.uv.setXY(i,pos.getX(i)/2.095+.5,pos.getY(i)/3.275+.5);
+ const metal=new T.MeshPhongMaterial({color:0xb9908d,specular:0xffe7c0,shininess:84});
+ const edgeMetal=new T.MeshPhongMaterial({color:0x563045,specular:0xf8c4e6,shininess:48});
  const reels=buttons.map(()=>{
-  const body=new T.Mesh(frame,brass);
-  const print=new T.Mesh(face,new T.MeshPhongMaterial({color:0xf8ffff,specular:0x221b0f,shininess:22,emissive:0x545454}));
-  print.position.z=.037;
+  const body=new T.Mesh(frame,[metal,edgeMetal]);
+  const print=new T.Mesh(face,new T.MeshPhongMaterial({color:0xf8ffff,specular:0x17101c,shininess:28,emissive:0x666666}));
+  print.position.z=.050;
   body.add(print);rig.add(body);
   return body;
  });
@@ -219,7 +224,7 @@ async function mount(){
  const glow=new T.CanvasTexture(bloom);
  const highlights=reels.map(body=>{
   const glint=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-  glint.scale.set(1.08,.52,1);body.add(glint);return glint;
+  glint.scale.set(.78,.37,1);body.add(glint);return glint;
  });
  deck.prepend(canvas);
  const pointer=new T.Vector2(),ray=new T.Raycaster();
@@ -326,9 +331,9 @@ async function mount(){
   const k=still?1:1-Math.exp(-dt*7.5);
   current+=(goal-current)*k;
   if(Math.abs(current-goal)<.001)current=goal;
-  rig.rotation.y+=((still?0:tilt+.055*Math.sin(elapsed*.72))-rig.rotation.y)*k;
-  rig.rotation.x+=((still?0:pitch+.04*Math.cos(elapsed*.9))-rig.rotation.x)*k;
-  sun.position.y=2.2+.45*Math.sin(elapsed*.58);
+  rig.rotation.y+=((still?0:tilt+.07*Math.sin(elapsed*.62))-rig.rotation.y)*k;
+  rig.rotation.x+=((still?0:pitch+.048*Math.cos(elapsed*.78))-rig.rotation.x)*k;
+  sun.position.y=3.2+.45*Math.sin(elapsed*.5);
   reels.forEach((item,i)=>{
    // A deep fan of the actual published films: three progressively smaller
    // layers on each side of the dominant front card. Interpolate continuously
@@ -341,15 +346,15 @@ async function mount(){
    const v=Math.min(distance,3),step=Math.floor(v),fraction=v-step;
    const sample=values=>T.MathUtils.lerp(values[step],values[Math.min(step+1,3)],fraction);
    const edge=T.MathUtils.smoothstep(distance,3,3.65);
-   const scale=sample([1,.87,.74,.61])*(1-.28*edge);
+   const scale=sample([1,.86,.72,.59])*(1-.28*edge);
    item.scale.setScalar(scale);
-   item.position.set(side*sample([0,1.27,2.01,2.53])*(1-.22*edge),
-    sample([0,-.035,-.11,-.21])+.027*Math.sin(elapsed*1.2+i),sample([0,-.6,-1.22,-1.82])-.8*edge);
-   item.rotation.set(-.045,side*sample([0,.43,.57,.69])-.135,-.045-side*sample([0,.13,.19,.24]));
+   item.position.set(side*sample([0,1.34,2.13,2.68])*(1-.22*edge),
+    sample([.10,-.08,-.24,-.37])+.035*Math.sin(elapsed*1.05+i),sample([.23,-.81,-1.55,-2.20])-.8*edge);
+   item.rotation.set(-.072,side*sample([0,.50,.65,.78])-.18,-.045-side*sample([0,.14,.20,.26]));
    const spark=highlights[i];
-   spark.position.set(-1.076,1.26+.24*Math.sin(elapsed*.88+rig.rotation.y*5),.05);
+   spark.position.set(-1.106,1.26+.22*Math.sin(elapsed*.8+rig.rotation.y*5),.09);
    spark.material.opacity=Math.max(0,1-distance*.42)*(.62+.34*Math.sin(elapsed*1.4+rig.rotation.y*9));
-   item.children[0].material.color.setScalar(sample([.94,.88,.8,.72])*(1-.2*edge));
+   item.children[0].material.color.setScalar(sample([.98,.88,.77,.67])*(1-.2*edge));
   });
   const rendered=String(reels.reduce((total,item)=>total+Number(item.visible),0));
   if(deck.dataset.renderedCards!==rendered)deck.dataset.renderedCards=rendered;
@@ -376,8 +381,8 @@ async function mount(){
   if(!w||!h)return;
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,1350/w));
   renderer.setSize(w,h,false);camera.aspect=w/h;
-  const span=count>=5?5.65:5.25;
-  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(4.34,span/camera.aspect)/14.5));
+  const span=count>=5?6.03:5.58;
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(4.54,span/camera.aspect)/14.5));
   camera.updateProjectionMatrix();wake();
  }
  const size=new ResizeObserver(fit);size.observe(deck);
@@ -417,7 +422,7 @@ async function mount(){
   if(e.persisted)return;
   window.removeEventListener('stageitems',updateItems);
   cancelAnimationFrame(raf);size.disconnect();watch.disconnect();changes.disconnect();
-  glow.dispose();highlights.forEach(s=>s.material.dispose());frame.dispose();face.dispose();brass.dispose();buttons.forEach((b,i)=>unload(i));
+  glow.dispose();highlights.forEach(s=>s.material.dispose());frame.dispose();face.dispose();metal.dispose();edgeMetal.dispose();buttons.forEach((b,i)=>unload(i));
   reels.forEach(r=>r.children[0].material.dispose());renderer.dispose();
  });
 }

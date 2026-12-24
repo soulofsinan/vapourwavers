@@ -107,7 +107,6 @@ const mock=String.raw`
   if(process.env.BULK_ONLY==='1'){
    await page.evaluate(()=>{
     window.__bulkOpened=[];window.open=(url,target,features)=>{window.__bulkOpened.push({url,target,features});return null};
-    window.__bulkShares=[];Object.defineProperties(navigator,{canShare:{configurable:true,value:x=>!!x.files?.length},share:{configurable:true,value:async x=>window.__bulkShares.push({name:x.files[0].name,text:x.text,type:x.files[0].type})}});
    });
    await page.locator('[data-view=bookings]').click();await page.locator('#bulkSender summary').click();
    await page.waitForFunction(()=>!!window.vwBulkSender);
@@ -122,22 +121,15 @@ const mock=String.raw`
    const first=(await page.evaluate(()=>window.__bulkOpened))[0];assert.equal(first.url,'https://wa.me/12025550145?text=Synthetic%20editing%20offer%20%26%20details');assert.equal(first.target,'_blank');assert.match(first.features,/noopener,noreferrer/);
    await rows.last().locator('[data-open-draft]').click();assert.equal((await page.evaluate(()=>window.__bulkOpened)).length,2);assert.match((await page.evaluate(()=>window.__bulkOpened))[1].url,/447700900123/);
    assert.match(await page.locator('#bulkStatus').innerText(),/tap Send there/);
-   const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=20;c.height=30;c.getContext('2d').fillRect(0,0,20,30);return c.toDataURL().split(',')[1]}),'base64');
-   await page.locator('#bulkPoster').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png});await page.locator('#bulkPosterBox').waitFor({state:'visible'});
-   assert.match(await page.locator('#bulkPosterPreview').getAttribute('src'),/^blob:/);assert(await rows.first().locator('[data-open-draft]').isDisabled());await consent.check();
-   const dl=page.waitForEvent('download');await page.locator('#bulkPosterSave').click();assert.equal((await dl).suggestedFilename(),'poster.png');
-   await page.locator('#bulkPosterShare').click();assert.deepEqual((await page.evaluate(()=>window.__bulkShares))[0],{name:'poster.png',text:'Synthetic editing offer & details',type:'image/png'});
-   assert.equal((await page.evaluate(()=>window.__bulkOpened)).length,2);
-   await rows.first().locator('[data-open-draft]').click();assert.match(await page.locator('#bulkStatus').innerText(),/Attach the saved poster/);
-   await page.locator('#bulkPoster').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('bad')});await page.waitForFunction(()=>document.querySelector('#bulkStatus').textContent.includes('Choose a JPG'));assert(await page.locator('#bulkPosterPreview').isVisible());
+   assert.equal(await page.locator('#bulkSender input[type=file],#bulkSender img').count(),0);
+   assert(!/poster/i.test(await page.locator('#bulkSender').innerText()));
    for(const width of [320,390,820,1100]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await rows.first().locator('[data-open-draft]').isVisible());}
-   await page.locator('#bulkPosterRemove').click();assert(await page.locator('#bulkPosterBox').isHidden());assert(await rows.first().locator('[data-open-draft]').isDisabled());
    await rows.last().getByRole('button',{name:/Remove /}).click();assert.equal(await rows.count(),1);
    await page.locator('#bulkClear').click();assert.equal(await rows.count(),0);assert.equal(await message.inputValue(),'');
    await number.fill('+12025550145');await add.click();await message.fill('Local draft');await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));assert.equal(await rows.count(),0);assert.equal(await message.inputValue(),'');
    assert.equal((await page.evaluate(()=>window.__mock.log)).filter(l=>['upload','insert','remove','upsert'].includes(l[0])).length,0);
    assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('Local draft')),false);
-   assert.deepEqual(errors,[]);console.log('PASS booking Bulk Sender direct add, validation/dedupe, consent, individual encoded manual WhatsApp draft only, local poster preview/save/share/remove, clear/pagehide, 320/390/820/1100, no writes or external sends.');return;
+   assert.deepEqual(errors,[]);console.log('PASS booking Bulk Sender direct add, validation/dedupe, consent, individual encoded manual WhatsApp draft only, text only with no poster, clear/pagehide, 320/390/820/1100, no writes or external sends.');return;
   }
   if(process.env.UPLOAD_ONLY==='1'){
    const step=()=>page.locator('#wizardStepLabel').innerText(),next=()=>page.locator('#wizardNext').click();

@@ -34,7 +34,7 @@ const films=seed.map((p,i)=>({id:'film'+p.id,title:'Fixture film '+p.id,package_
   const errors=[],home=await ctx.newPage();home.on('pageerror',e=>errors.push(e.message));
   await home.goto(origin+'/index.html');await home.locator('.home-specials-list a').first().waitFor({state:'visible'});
   const list=home.locator('.home-specials-list a'),card=home.locator('.home-specials'),terms=card.locator('details'),summary=terms.locator('summary');
-  assert.equal(await list.count(),3);assert.equal(await card.locator('.offer-terms').count(),0);assert.equal(await terms.count(),1);assert.equal(await summary.textContent(),'Offer terms');
+  assert.equal(await list.count(),3);assert.equal(await home.locator('.showcase .home-specials').count(),0);assert.equal(await home.locator('.intro .home-specials').count(),1);assert.equal(await card.locator('.offer-terms').count(),0);assert.equal(await terms.count(),1);assert.equal(await summary.textContent(),'Offer terms');
   assert.equal(await terms.getAttribute('open'),null);
   assert(!(await terms.locator('.home-specials-validity').isVisible()));
   for(const [i,p] of seed.entries()){
@@ -47,6 +47,7 @@ const films=seed.map((p,i)=>({id:'film'+p.id,title:'Fixture film '+p.id,package_
   for(const [width,height] of [[320,844],[390,844],[820,1180],[1100,820],[1536,960]]){
    await home.setViewportSize({width,height});await home.evaluate(()=>document.fonts.ready);
    await card.scrollIntoViewIfNeeded();
+   assert(await card.evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.intro h1').getBoundingClientRect().bottom));
    const geometry=await card.evaluate(e=>{
     const box=e.getBoundingClientRect(),rows=[...e.querySelectorAll('.home-specials-list a')];
     return {left:box.left,right:box.right,height:box.height,scrollWidth:document.documentElement.scrollWidth,rows:rows.map(row=>{const r=row.getBoundingClientRect();return {height:r.height,content:[...row.querySelectorAll('strong,.home-specials-prices,.special-chip em,time')].map(label=>{const b=label.getBoundingClientRect(),style=getComputedStyle(label);return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,rowLeft:r.left,rowRight:r.right,rowTop:r.top,rowBottom:r.bottom,clipped:label.scrollWidth>label.clientWidth+1,ellipsis:style.textOverflow==='ellipsis',lineClamp:style.webkitLineClamp}})}})};

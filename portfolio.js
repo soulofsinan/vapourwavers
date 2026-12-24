@@ -1,6 +1,6 @@
 (()=>{
  const gallery=$('.gallery'),home=$('.intro'),rows=$('.rows'),booking=$('.form select');
- const dots=all('.dots button'),order=$('#sort'),search=$('#search'),placeFilter=$('#place-filter'),packageFilter=$('#package-filter'),clearPackage=$('#gallery-clear-package'),resetFilters=$('#gallery-reset');
+ const order=$('#sort'),search=$('#search'),placeFilter=$('#place-filter'),packageFilter=$('#package-filter'),clearPackage=$('#gallery-clear-package'),resetFilters=$('#gallery-reset');
  const filterToggle=$('#gallery-toggle-filters'),filterPanel=$('#gallery-filter-panel'),filterCount=$('#gallery-active-filters');
  const star=home?.querySelector('.star');
  let reels=[],list=[],placeRows=[],serviceTypes=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false,placesReady=false;
@@ -107,8 +107,8 @@
   const filtered=packageReels.filter(r=>(!section||r.section===section)&&(!selectedPlace||placeKey(r.place)===selectedPlace)&&[r.title,r.section,r.place,r.description,packageForReel(r,list)?.name,packageServiceType(packageForReel(r,list),serviceTypes)].filter(Boolean).join(' ').toLowerCase().includes(query));
   if(order.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title));
   if(order.value==='latest'||order.value==='oldest')filtered.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(order.value==='latest'?1:-1));
-  if(filterCount){const active=Number(!!selectedPackage)+Number(!!selectedPlace)+Number(!!section)+Number(order.value!=='studio');filterCount.textContent=active;filterCount.hidden=!active}
-  if(resetFilters)resetFilters.disabled=!selectedPackage&&!selectedPlace&&!section&&!search.value&&order.value==='studio';
+  if(filterCount){const active=Number(!!selectedPackage)+Number(!!selectedPlace)+Number(!!section)+Number(order.value!=='latest');filterCount.textContent=active;filterCount.hidden=!active}
+  if(resetFilters)resetFilters.disabled=!selectedPackage&&!selectedPlace&&!section&&!search.value&&order.value==='latest';
   $('#empty').hidden=!!filtered.length;
   const emptyKey=selectedPackage&&!chosenPackage?(packagesReady?'gallery_package_unavailable':'gallery_package_check_failed'):
    selectedPackage&&!packageReels.length?'gallery_package_empty':reels.length?'gallery_no_results':'gallery_empty';
@@ -160,7 +160,7 @@
   placeFilter?.addEventListener('change',()=>{selectedPlace=placeFilter.value;writePlaceURL(placeFilter.selectedOptions[0]?.value?placeFilter.selectedOptions[0].textContent:'');renderGallery()});
   packageFilter?.addEventListener('change',()=>{selectedPackage=packageFilter.value;writePackageURL(selectedPackage);renderGallery()});
   clearPackage?.addEventListener('click',()=>{selectedPackage='';writePackageURL('');renderGallery();(filterPanel?.hidden?filterToggle:packageFilter)?.focus()});
-  resetFilters?.addEventListener('click',()=>{section='';selectedPlace='';selectedPackage='';search.value='';order.value='studio';writePlaceURL('');writePackageURL('');renderGallery()});
+  resetFilters?.addEventListener('click',()=>{section='';selectedPlace='';selectedPackage='';search.value='';order.value='latest';writePlaceURL('');writePackageURL('');renderGallery()});
  }
  function packageList(items){
   if(!packagesReady)return;
@@ -264,7 +264,6 @@
    button.dataset.empty=p.cover?'false':'true';
    button.disabled=false;
    button.setAttribute('aria-label',title+' · Play film');
-   dots[i].setAttribute('aria-label',title);dots[i].title=title;
    if(p.cover){
     img.src=p.cover;img.hidden=false;
     img.onerror=()=>{img.hidden=true;button.dataset.empty='true'};

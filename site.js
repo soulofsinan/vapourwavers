@@ -62,14 +62,10 @@ function showReel(index){
   card.setAttribute('aria-hidden',String(card.dataset.slot==='hidden'));
   card.setAttribute('aria-expanded',String(available&&i===active));
  });
- $('output').textContent=count?String(active+1).padStart(2,'0')+' / '+String(count).padStart(2,'0'):'';
- all('.dots button').forEach((b,i)=>{
-  b.hidden=i>=count;
-  b.setAttribute('aria-pressed',String(i===active&&i<count));
- });
+ const announcement=$('.showcase output'),selected=count?window.stageItems[active]?.name||'':'';
+ if(announcement.textContent!==selected)announcement.textContent=selected;
  $('.deck').hidden=!count;
  $('.transport').hidden=!count;
- $('.dots').hidden=count<2;
  const [prev,next]=all('.transport button');
  prev.hidden=next.hidden=count<2;
  lastMove=Date.now();
@@ -77,12 +73,6 @@ function showReel(index){
 if(cards.length){
  all('.star b').forEach((layer,i)=>layer.style.setProperty('--z',(i-3.5)*1.25+'px'));
  const deck=$('.deck');
- cards.forEach((card,i)=>{
-  const dot=document.createElement('button');
-  dot.type='button';dot.onclick=()=>showReel(i);
-  dot.setAttribute('aria-label','Package '+(i+1));
-  $('.dots').append(dot);
- });
  showReel(0);
  setInterval(()=>{
   const rect=deck.getBoundingClientRect();

@@ -17,10 +17,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 .deck img[hidden]{display:none!important}
 .deck.lit button{opacity:0}
 .deck.lit [data-slot=hidden]{pointer-events:none}
-.dots{display:flex;justify-content:center;flex-wrap:wrap;gap:0;margin:8px auto 0}
-.dots button{display:grid;place-items:center;width:clamp(30px,4vw,44px);height:38px;border-radius:50%;touch-action:manipulation}
-.dots button::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff0fa8c;transition:background .25s,transform .25s}
-.dots button[aria-pressed=true]::before{background:var(--accent);transform:scale(1.4)}
 .showcase-status{min-height:1.6em;margin:2px 0 0;color:#fff4fcbf;font-size:13px;text-align:center;max-width:none}
 .gallery-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,240px);gap:10px;max-width:760px;margin:32px 0 20px}
 .gallery-tools input,.gallery-tools select{margin:0;border:1px solid #ffffff2a;background:#ffffff0e;box-shadow:inset 0 1px #ffffff0a;min-height:48px;border-radius:15px;padding:12px 16px}
@@ -45,7 +41,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 @media(max-width:760px){
  .deck b{font-size:clamp(16px,4.2vw,23px);bottom:16%}
  .deck small.card-price{font-size:clamp(15px,4vw,21px)}
- .dots button{width:clamp(28px,9vw,38px);height:38px}
  .gallery-tools{margin-top:24px}
  .gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  .gallery button{padding:7px;border-radius:16px}
@@ -54,8 +49,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
  .gallery small{font-size:10px;margin:0 2px 6px;letter-spacing:.06em}
  .rows a{padding:15px;font-size:clamp(16px,4.5vw,20px)}
 }
-@media(max-width:370px){.gallery-tools{grid-template-columns:minmax(0,1fr)} .dots button{width:30px}.deck b{right:7%}.rows a{gap:8px}}
-@media(prefers-reduced-motion:reduce){.dots button::before{transition:none}.deck button{animation:none!important}}
+@media(max-width:370px){.gallery-tools{grid-template-columns:minmax(0,1fr)}.deck b{right:7%}.rows a{gap:8px}}
+@media(prefers-reduced-motion:reduce){.deck button{animation:none!important}}
 
 /* No pretend films: the carousel is absent when no package has a published reel. */
 .showcase:has(.deck[hidden]){align-self:center;padding:clamp(12px,3vw,40px) 0}
@@ -587,3 +582,41 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .reel-top .reel-badge{justify-self:start}.reel-top .reel-count{justify-self:end}
 .reel-top .reel-service-type{grid-row:2;grid-column:1/-1;justify-self:start;max-width:min(85%,360px);padding:5px 9px;border-radius:8px;background:#1d0f26c9;color:#f7c7f0;font-size:12px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;white-space:normal}
 .reel-top .reel-service-type[hidden]{display:none}
+
+
+/* Premium raised carousel: deep metal bevels, a soft stage shadow, and
+   restrained cinematic lighting. The actual media and full captions stay
+   in front of every decorative layer; all input remains on the real cards. */
+.index .deck{isolation:isolate}
+.index .showcase:after{display:none}
+.index .deck:after{content:'';position:absolute;z-index:-1;pointer-events:none;inset:73% 8% -6%;background:radial-gradient(ellipse 54% 40% at 50% 59%,#07030be0 0%,#11071c92 36%,transparent 76%);transform:skewX(-12deg);filter:blur(7px)}
+.index .deck:not(.lit) button{border:2px solid #edc2e5;box-shadow:1px 1px #f5cde6,3px 3px #9e6189,6px 6px #5c3053,9px 9px #2d172b,13px 18px 24px #0904108c,0 31px 48px #09041191}
+.index .deck:not(.lit) button:after{background-image:linear-gradient(136deg,#fff0db37 0%,#d69bea14 23%,transparent 48%),linear-gradient(transparent 54%,#15091de8 96%);border-color:#ffe6ee75}
+.index .deck:not(.lit) [data-slot=front]{transform:perspective(980px) translate3d(0,-1%,8px) rotateY(-8deg) rotateX(2deg) rotateZ(2deg)}
+.index .deck:not(.lit) [data-slot=left]{transform:perspective(1000px) translate3d(-43%,2%,-125px) rotateY(31deg) rotateZ(-12deg) scale(.86)}
+.index .deck:not(.lit) [data-slot=right]{transform:perspective(1000px) translate3d(43%,2%,-125px) rotateY(-31deg) rotateZ(12deg) scale(.86)}
+.index .deck[data-layers] [data-slot=left-2]{transform:perspective(1000px) translate3d(-66%,4%,-148px) rotateY(34deg) rotateZ(-14deg) scale(.73)}
+.index .deck[data-layers] [data-slot=right-2]{transform:perspective(1000px) translate3d(66%,4%,-148px) rotateY(-34deg) rotateZ(14deg) scale(.73)}
+.index .deck[data-layers] [data-slot=left-3]{transform:perspective(1000px) translate3d(-84%,6%,-188px) rotateY(38deg) rotateZ(-17deg) scale(.61)}
+.index .deck[data-layers] [data-slot=right-3]{transform:perspective(1000px) translate3d(84%,6%,-188px) rotateY(-38deg) rotateZ(17deg) scale(.61)}
+/* Keep only the two useful arrow buttons visible. The pause/resume action
+   remains in the tab order and appears on keyboard focus or accessibility
+   activation, and OS reduced-motion is respected by the stage. */
+.index .transport{gap:12px;margin-top:clamp(12px,1.7vw,23px);min-height:44px}
+.index .transport:has(>button:first-child[hidden]){margin-top:0;min-height:0}
+.index .transport>button:not(.pause){width:44px;height:44px;border:1px solid #edc4eb76;background:#2b173d8f;box-shadow:inset 0 1px #ffe7f526,0 7px 18px #12081f45;font-size:22px;line-height:1}
+.index .transport>button:not(.pause):hover{border-color:var(--accent);background:var(--accent)}
+.index .transport .pause:not(:focus-visible){position:absolute!important;width:1px;height:1px;min-width:0;min-height:0;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.index .transport .pause:focus-visible{position:absolute;right:4%;width:44px;height:44px;background:#2b173d;border:1px solid var(--accent);z-index:10;clip:auto}
+.index .showcase-status{margin-top:4px;min-height:1.3em}
+@media(max-width:760px){.index .transport{margin-top:10px;gap:10px}.index .deck:after{filter:blur(5px)}}
+@media(prefers-reduced-motion:reduce){.index .transport .pause{display:none!important}}
+
+
+/* Offer rows now belong to the tagline column. Do not inherit the headline's
+   link buttons or paragraph spacing for the compact offer disclosure. */
+.index .intro .home-specials{align-self:start;margin:14px 0 0;width:min(100%,520px);grid-column:1/-1}
+.index .intro .home-specials-list a{background:transparent;box-shadow:none}
+.index .intro .home-specials-list a:hover{background:transparent}
+.index .intro .home-specials-validity{font-size:12px;line-height:1.45;color:#f3d2ae;padding:0;margin:6px 0 10px;max-width:none}
+@media(max-width:760px){.index .intro .home-specials{margin-top:10px}}

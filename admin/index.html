@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/admin-app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=56"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=57"><link rel="stylesheet" href="../festival-effects.css?v=41">
-<script defer src="../data.js?v=54"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=51"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=57"></script>
+<link rel="stylesheet" href="studio.css?v=56"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=58"><link rel="stylesheet" href="../festival-effects.css?v=41">
+<script defer src="../data.js?v=54"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=51"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=58"></script>
 </head>
 <body>
 <header class="studio-header"><button type="button" id="accountToggle" class="logo" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
@@ -33,8 +33,6 @@
    <section class="bulk-card"><form id="bulkManual"><label>Mobile number<input id="bulkPhone" type="tel" required maxlength="32" autocomplete="off" inputmode="tel" placeholder="+91 or international number"></label><button type="submit">Add number</button></form></section>
    <section class="bulk-card"><label>Message<textarea id="bulkMessage" maxlength="1000" rows="4" autocomplete="off" placeholder="Write your message"></textarea></label>
     <pre id="bulkPreview" aria-label="Message preview"></pre>
-    <label>Poster · optional<input type="file" id="bulkPoster" accept="image/png,image/jpeg,image/webp"></label>
-    <div id="bulkPosterBox" hidden><img id="bulkPosterPreview" alt="Selected poster preview"><small id="bulkPosterName"></small><p>Save and attach the poster manually in the chosen WhatsApp chat. Share opens your device chooser without selecting a recipient.</p><div class="bulk-actions"><button type="button" id="bulkPosterSave">Save poster</button><button type="button" id="bulkPosterShare" hidden>Share poster</button><button type="button" id="bulkPosterRemove">Remove poster</button></div></div>
    </section>
   </div>
   <section class="bulk-card bulk-selection"><div class="bulk-count-row"><strong id="bulkCount"></strong><button id="bulkClear" type="button">Clear all</button></div><label class="bulk-consent"><input type="checkbox" id="bulkConsent"><span>These contacts have agreed to receive messages.</span></label><ul id="bulkContacts"></ul></section>
