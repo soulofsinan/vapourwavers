@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   assert(await page.getByRole('button',{name:'Share packages',exact:true}).isVisible());
   const offer=page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Special$/})});
   assert.match(await offer.innerText(),/Special price/);assert.match(await offer.innerText(),/10% advance · ₹120/);assert.match(await offer.innerText(),/valid for 1 year/);
-  assert.equal(new URL(await offer.locator('a').getAttribute('href')).searchParams.get('text'),'*WEBSITE ENQUIRY*\nPackage: Birthday Special\nOffer: Eid Offer\nOriginal Price: ~₹2,000~\nOffer Price: *₹1,200*');
+  assert.equal(new URL(await offer.locator('a').getAttribute('href')).searchParams.get('text'),'*WEBSITE ENQUIRY*\nPackage: Birthday Special\nOffer: Eid Offer\nOriginal Price: ~₹2,000~ / video\nOffer Price: *₹1,200* / video');
   assert(!await page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Reel$/})}).locator('.offer-terms').count());
   const birthday=page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Reel$/})});
   assert.match(await birthday.locator('a').getAttribute('href'),/^https:\/\/wa\.me\/.*\?text=/);
@@ -59,7 +59,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===4);
   assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Offer featured','Offer assigned','Birthday featured','Birthday assigned']);
   assert.equal(await page.locator('.gallery-selected-package').textContent(),'Birthday Special');
-  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,200','₹1,200','₹1,200','₹1,200']);
+  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,200 / video','₹1,200 / video','₹1,200 / video','₹1,200 / video']);
   assert(await page.locator('#gallery-filter-panel').isHidden());await page.locator('#gallery-toggle-filters').click();await page.locator('#place-filter').selectOption('perumanna');assert.equal(await page.locator('.gallery strong').textContent(),'Offer assigned');
   assert.match(page.url(),/package=2.*place=Perumanna/);
   if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'gallery-filter-mobile.png')});
@@ -94,7 +94,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    if(process.env.VW_SCREENSHOTS&&width===390)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'contact-time-mobile.png')});
   }
   await page.goto(base+'contact.html?package=2');await page.waitForFunction(()=>document.querySelector('.form select').value==='2');
-  assert(await page.locator('.booking-offer').isVisible());assert.equal(await page.locator('.booking-offer-price').textContent(),'Special price · ₹1,200');
+  assert(await page.locator('.booking-offer').isVisible());assert.equal(await page.locator('.booking-offer-price').textContent(),'Special price · ₹1,200 / video');
   assert.match(await page.locator('.booking-offer-advance').textContent(),/₹120/);assert.match(await page.locator('.booking-offer-validity').textContent(),/1 year from booking/);
   assert.match(await page.locator('.booking-offer-validity').textContent(),/does not reserve the offer/);
   await page.locator('.form select').selectOption('0');assert(await page.locator('.booking-offer').isHidden());
@@ -115,7 +115,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.waitForURL('**/gallery.html?package=0');
   await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===2);
   assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday featured','Birthday assigned']);
-  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,599','₹1,599']);
+  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,599 / video','₹1,599 / video']);
   assert.deepEqual(errors,[]);
   console.log('PASS booking time + package Gallery: separate booking and Gallery actions, exact package ID, featured/linked special films, place/reset/invalid and live expiry, accurate midnight/noon/PM WhatsApp date/time, 320–1280 responsive targets.');
  }finally{await browser?.close();server.close()}

@@ -50,8 +50,8 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await kozh.click();await page.waitForURL('**/gallery.html?place=Kozhikode');
   await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===2);
   assert.equal(await page.locator('#place-filter').inputValue(),'kozhikode');
-  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹700','']);
-  assert(await page.locator('.gallery-reel-price').last().isHidden());
+  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['','₹700 / video']);
+  assert(await page.locator('.gallery-reel-price').first().isHidden());
   assert(await page.locator('#gallery-filter-panel').isHidden());assert.equal(await page.locator('#gallery-active-filters').textContent(),'1');await page.locator('#gallery-toggle-filters').click();await page.getByRole('button',{name:'Events',exact:true}).click();assert.equal(await page.locator('.gallery strong').textContent(),'Newest film');
   await page.locator('#search').fill('No match');assert(await page.locator('#empty').isVisible());
   await page.getByRole('button',{name:'Reset filters'}).click();assert.equal(await page.locator('.gallery button').count(),4);assert.equal(await page.locator('#place-filter').inputValue(),'');assert(!page.url().includes('place='));
@@ -59,7 +59,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.goto(base+'gallery.html?place=Manual%20Place');await page.waitForFunction(()=>document.querySelector('#place-filter')?.value==='manual place');assert.equal(await page.locator('.gallery button').count(),0);assert(await page.locator('#empty').isVisible());
   await page.goto(base+'gallery.html?place=NotReal');await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===4);assert(!page.url().includes('place='));
   await page.goto(base+'reels.html?reel=b');await page.waitForFunction(()=>document.querySelector('.reel-theater')?.hidden===false);assert(await page.locator('.reel-price').isHidden());assert(!decodeURIComponent(await page.locator('.reel-enquire').getAttribute('href')).includes('8888'));
-  await page.goto(base+'reels.html?reel=a');await page.waitForFunction(()=>document.querySelector('.reel-price').textContent==='₹700');assert(!decodeURIComponent(await page.locator('.reel-enquire').getAttribute('href')).includes('9999'));
+  await page.goto(base+'reels.html?reel=a');await page.waitForFunction(()=>document.querySelector('.reel-price').textContent==='₹700 / video');assert(!decodeURIComponent(await page.locator('.reel-enquire').getAttribute('href')).includes('9999'));
   failFilms=true;await page.goto(base+'places.html');await page.waitForFunction(()=>document.querySelectorAll('.place-card').length===3);assert.deepEqual(await page.locator('.place-film-count').allTextContents(),['Film count unavailable','Film count unavailable','Film count unavailable']);failFilms=false;
   failPlaces=true;await page.goto(base+'places.html');await page.waitForFunction(()=>document.querySelectorAll('.place-card').length===2);assert.match(await page.locator('.places-status').textContent(),/temporarily unavailable/);failPlaces=false;
   places=[];films=[];await page.goto(base+'places.html');await page.waitForFunction(()=>document.querySelector('.places-status').textContent.includes('Places will appear'));assert.equal(await page.locator('.place-card').count(),0);

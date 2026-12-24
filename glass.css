@@ -638,3 +638,7 @@ body>footer>.vw-analytics-note{grid-column:1/-1;justify-self:stretch;min-width:0
  .index[data-home-deck-expanded=true] .deck[data-layers] [data-slot=left-3]{transform:perspective(1000px) translate3d(calc(-84% * (var(--home-deck-spread,1) + var(--home-deck-outer-extra,0))),6%,-188px) rotateY(38deg) rotateZ(17deg) scale(.61)}
  .index[data-home-deck-expanded=true] .deck[data-layers] [data-slot=right-3]{transform:perspective(1000px) translate3d(calc(84% * (var(--home-deck-spread,1) + var(--home-deck-outer-extra,0))),6%,-188px) rotateY(-38deg) rotateZ(17deg) scale(.61)}
 }
+
+/* Keep the price unit compact without changing the original/offer hierarchy. */
+.price-unit{font-style:normal;font-size:.65em;font-weight:550;white-space:nowrap;letter-spacing:0;text-transform:none}
+.package-rate-note{font-size:clamp(13px,1.15vw,16px);margin-top:0;color:var(--accent);font-weight:600}

@@ -86,7 +86,9 @@ function caption(g,item){
  const hasPrice=Number.isFinite(price),packageName=String(item.packageName||'').trim();
  let y=1030;
  if(hasPrice){
-  g.fillStyle='#ffd1f2';g.font='650 57px Outfit, sans-serif';g.fillText('₹'+price.toLocaleString('en-IN'),48,y,500);y-=76;
+  g.fillStyle='#ffd1f2';g.font='650 57px Outfit, sans-serif';const amount='₹'+price.toLocaleString('en-IN');
+  const amountW=Math.min(365,g.measureText(amount).width);g.fillText(amount,48,y,365);
+  g.font='500 29px Outfit, sans-serif';g.fillText(' / video',48+amountW+10,y,135);y-=76;
   if(Number.isSafeInteger(item.originalPrice)&&item.originalPrice>price){
    const original='₹'+item.originalPrice.toLocaleString('en-IN');g.fillStyle='#eed6d4';g.font='500 38px Outfit, sans-serif';
    g.fillText(original,48,y,500);g.strokeStyle='#eed6d4';g.lineWidth=3;g.beginPath();g.moveTo(48,y-13);g.lineTo(48+Math.min(500,g.measureText(original).width),y-13);g.stroke();y-=58;

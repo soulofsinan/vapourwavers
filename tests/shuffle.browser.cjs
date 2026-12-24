@@ -43,7 +43,7 @@ const server=http.createServer((req,res)=>{let file=path.join(root,new URL(req.u
   assert.deepEqual(await readHome(ha),firstHome);assert.deepEqual(await readFeed(ra),feedA);
   assert.equal(await ha.evaluate(()=>stageItems[active].stageKey),activeBefore);assert.equal(await ra.locator('.reel-title').textContent(),reelBefore);
   const deep=await open(b,'reels.html?reel=film-3');await deep.waitForFunction(()=>document.querySelector('.reel-title')?.textContent==='Film 3');
-  assert.equal(await deep.locator('.reel-original-price').textContent(),'₹1,499');assert.equal(await deep.locator('.reel-price').textContent(),'₹999');assert.equal(await deep.locator('.reel-original-price').evaluate(e=>getComputedStyle(e).textDecorationLine),'line-through');
+  assert.equal(await deep.locator('.reel-original-price').textContent(),'₹1,499');assert.equal(await deep.locator('.reel-price').textContent(),'₹999 / video');assert.equal(await deep.locator('.reel-original-price').evaluate(e=>getComputedStyle(e).textDecorationLine),'line-through');
   assert.equal(await ha.locator('.home-specials-list .original-price').textContent(),'₹1,499');
   console.log('PASS Home and Reels different randomized ordering, no duplicates, stable on data reorder/refresh, correct direct-link reel, real standalone original price and strike-through.');
  }finally{await browser?.close();server.close()}

@@ -25,7 +25,7 @@ export function mountBookingInbox(host,api){
   function fact(label,value){const cell=el('div');cell.append(el('dt',label),el('dd',value));details.append(cell);}
   if(row.shoot_at)fact('Shoot · India time',dateText(row.shoot_at));
   if(row.package_name)fact('Package',row.package_name);
-  if(Number.isInteger(row.price_rupees))fact('Quoted price',currency(row.price_rupees));
+  if(Number.isInteger(row.price_rupees))fact('Quoted price per video',currency(row.price_rupees));
   const contacts=el('div');contacts.className='booking-contacts';contacts.append(tel);
   if(/^\+[1-9][0-9]{9,14}$/.test(row.phone)){
    const wa=el('a','WhatsApp client');wa.className='booking-call booking-whatsapp';wa.target='_blank';wa.rel='noopener noreferrer';
@@ -34,7 +34,7 @@ export function mountBookingInbox(host,api){
    if(row.package_name)lines.push('Package: '+value(row.package_name));
    if(row.shoot_at)lines.push('Date & time: '+dateText(row.shoot_at));
    if(row.offer_until&&row.offer_event)lines.push('Offer: '+value(row.offer_event));
-   if(Number.isInteger(row.price_rupees))lines.push((row.offer_until?'Quoted Offer Price: ':'Price: ')+(row.offer_until?'*₹'+row.price_rupees.toLocaleString('en-IN')+'*':'₹'+row.price_rupees.toLocaleString('en-IN')));
+   if(Number.isInteger(row.price_rupees))lines.push((row.offer_until?'Quoted Offer Price: ':'Price: ')+(row.offer_until?'*₹'+row.price_rupees.toLocaleString('en-IN')+'*':'₹'+row.price_rupees.toLocaleString('en-IN'))+' / video');
    if(!row.package_name)lines.push('Request: '+(kindLabel[row.request_kind]||'Enquiry'));
    const message=lines.join('\n');
    wa.href='https://wa.me/'+row.phone.slice(1)+'?text='+encodeURIComponent(message);

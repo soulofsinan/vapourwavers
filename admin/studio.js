@@ -4,7 +4,7 @@ const api=window.studioClient(vapour.url,vapour.key);
 void import('./analytics-dashboard.js?v=44').then(m=>m.mountAnalyticsDashboard($('#analytics'),api)).catch(()=>{$('#analyticsStatus').textContent='Analytics couldn’t start. Reload Studio to try again.'});
 let bookingModule;
 function showBookingInbox(){
- bookingModule??=import('./booking-inbox.js?v=54').then(m=>{
+ bookingModule??=import('./booking-inbox.js?v=79').then(m=>{
   return window.vwBookingInbox=m.mountBookingInbox($('#bookings'),api);
  }).catch(()=>{bookingModule=null;$('#bookings [role=status]').textContent='Could not open Booking Requests. Reload Studio to try again.';});
  bookingModule.then(inbox=>{if(inbox&&currentView==='bookings'&&!$('#studio').hidden)inbox.open();});
@@ -1445,7 +1445,7 @@ function drawPackages(){
   const title=document.createElement('b'),tag=document.createElement('small'),button=document.createElement('button');
   title.textContent=p.name;
   const reel=featuredForPackage(p);
-  tag.textContent=(offerLive(p)&&p.special_price!=null?labelPrice(p.price)+' → ':'')+labelPrice(packagePrice(p))+(offerLive(p)&&p.special_event?' · '+p.special_event:'')+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
+  tag.textContent=(offerLive(p)&&p.special_price!=null?labelPrice(p.price)+' → ':'')+labelPrice(packagePrice(p))+' / video'+(offerLive(p)&&p.special_event?' · '+p.special_event:'')+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
   const thumb=reel?new Image():document.createElement('span');
   if(reel){thumb.src=storage.getPublicUrl(reel.cover).data.publicUrl;thumb.alt='';thumb.loading='lazy';}else{thumb.className='reel-placeholder';thumb.textContent='◇';thumb.setAttribute('aria-hidden','true');}
   button.textContent='Edit';
@@ -1455,7 +1455,7 @@ function drawPackages(){
   info.append(tag,title);
   if(offerLive(p)||expiredPackage(p)){const season=document.createElement('span');season.className='season-chip'+(expiredPackage(p)?' expired':'');season.dataset.seasonId=p.id;season.textContent=seasonText(p);info.append(season);}
   const original=packages.find(row=>row.id===p.special_base_id);
-  if(original){const linked=document.createElement('p');linked.className='linked-offer-caption';linked.textContent='Discount on '+original.name+' · Original '+labelPrice(original.price);info.append(linked);}
+  if(original){const linked=document.createElement('p');linked.className='linked-offer-caption';linked.textContent='Discount on '+original.name+' · Original '+labelPrice(original.price)+' / video';info.append(linked);}
   if(p.description){const description=document.createElement('p');description.className='package-description';description.textContent=p.description;info.append(description);}
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent=activePackage(p)?'Archive':'Restore';toggle.className=activePackage(p)?'archive-package':'restore-package';toggle.setAttribute('aria-label',toggle.textContent+' '+p.name);toggle.onclick=()=>run(()=>togglePackage(p));
   const remove=document.createElement('button');remove.type='button';remove.textContent='Delete';remove.className='delete-package';remove.setAttribute('aria-label','Delete '+p.name);remove.onclick=()=>run(()=>deletePackage(p));
@@ -1550,7 +1550,7 @@ function updateReelDetailsMode(){
  // A legacy reel may have unknown details; preserve unknown values until filled in.
  fields.place.required=!editing||editing.place!=null;
  fields.package_id.required=!editing||editing.package_id!=null;
- $('#reelDetailsHelp').textContent='Price comes from the selected package.';
+ $('#reelDetailsHelp').textContent='Per-video price comes from the selected package.';
 }
 function updateUploadPackageChoices(){
  const previous=fields.package_id.value;
@@ -1620,7 +1620,7 @@ function drawReels(){
   const details=document.createElement('div');details.className='reel-meta';
   const place=document.createElement('span');place.textContent=row.place||'Place not set';details.append(place);
   const pricePackage=packages.find(p=>p.id===row.package_id&&availablePackage(p));
-  if(pricePackage){const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=labelPrice(packagePrice(pricePackage));details.append(amount);}
+  if(pricePackage){const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=labelPrice(packagePrice(pricePackage))+' / video';details.append(amount);}
   const badge=document.createElement('div');badge.className='reel-engagement-count';badge.dataset.engagementId=row.id;badge.textContent=formatEngagement(engagementCounts.get(row.id));
   const manage=document.createElement('button');manage.type='button';manage.textContent='Engagement';manage.setAttribute('aria-label','Manage engagement for '+row.title);manage.onclick=()=>{if(!locked)openEngagement(row)};
   const update=document.createElement('button'),remove=document.createElement('button');

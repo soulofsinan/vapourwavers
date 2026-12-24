@@ -28,7 +28,7 @@
   terms.hidden=!pkg||!isSpecial(pkg);
   if(pkg){
    const deal=isSpecial(pkg);
-   terms.querySelector('.booking-offer-price').textContent=(deal?specialPriceLabel():'Listed price')+' · '+money(pkg.price);
+   terms.querySelector('.booking-offer-price').textContent=(deal?specialPriceLabel():'Listed price')+' · '+videoPrice(pkg.price);
    terms.querySelector('.booking-offer-advance').textContent=deal?specialAdvanceText(pkg):'';
    terms.querySelector('.booking-offer-validity').textContent=deal?specialValidityText()+' Sending this request does not reserve the offer.':'Subject to availability and confirmation.';
   }
@@ -39,7 +39,7 @@
   packages=items.filter(p=>packageIsActive(p)&&validPrice(p.price));
   fields.package.replaceChildren(new Option('Choose a package',''));
   for(const pkg of [...packages].sort((a,b)=>Number(isSpecial(b))-Number(isSpecial(a)))){
-   fields.package.add(new Option(pkg.name+' · '+(isSpecial(pkg)?specialPriceLabel()+' ':'')+money(pkg.price),pkg.id));
+   fields.package.add(new Option(pkg.name+' · '+(isSpecial(pkg)?specialPriceLabel()+' ':'')+videoPrice(pkg.price),pkg.id));
   }
   fields.package.value=packages.some(p=>String(p.id)===choice)?choice:'';
   update();

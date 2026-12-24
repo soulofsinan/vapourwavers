@@ -52,7 +52,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    assert.deepEqual(await home.evaluate(()=>stageItems.slice(0,6).map(i=>i.stageKey)),['featured','a1','a2','basefeat','regular','b']);
    assert.equal(await home.locator('[data-film="0"] b').textContent(),'Special featured');
    assert.equal(await home.locator('[data-film="0"] .card-package').textContent(),'Seasonal A');
-   assert.equal(await home.locator('[data-film="0"] .card-price').textContent(),'₹1,000');
+   assert.equal(await home.locator('[data-film="0"] .card-price').textContent(),'₹1,000 / video');
    assert.equal(await home.locator('[data-film="0"] .card-original-price').textContent(),'₹2,000');
    assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='regular').price),1000);
    assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='regular').originalPrice),2000);assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='b').originalPrice),799);
@@ -90,17 +90,17 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    await reels.waitForFunction(()=>document.querySelector('.reel-title')?.textContent==='Special direct A');
    assert.equal(await gallery.locator('.gallery .special-chip:not([hidden])').count(),6);
    assert.equal(await gallery.getByRole('button',{name:'Watch Regular film'}).locator('.original-price').textContent(),'₹2,000');
-   assert.equal(await gallery.getByRole('button',{name:'Watch Regular film'}).locator('.gallery-reel-price').textContent(),'₹1,000');assert.equal(await gallery.getByRole('button',{name:'Watch Second special'}).locator('.original-price').textContent(),'₹799');
+   assert.equal(await gallery.getByRole('button',{name:'Watch Regular film'}).locator('.gallery-reel-price').textContent(),'₹1,000 / video');assert.equal(await gallery.getByRole('button',{name:'Watch Second special'}).locator('.original-price').textContent(),'₹799');
    await baseReel.waitForFunction(()=>document.querySelector('.reel-title')?.textContent==='Regular film');
-   assert.equal(await baseReel.locator('.reel-price').textContent(),'₹1,000');assert.equal(await baseReel.locator('.reel-original-price').textContent(),'₹2,000');
-   assert.equal(await pricing.locator('.rows a').filter({hasText:'Regular Package'}).locator('.package-price').textContent(),'₹2,000 ↗');
+   assert.equal(await baseReel.locator('.reel-price').textContent(),'₹1,000 / video');assert.equal(await baseReel.locator('.reel-original-price').textContent(),'₹2,000');
+   assert.equal(await pricing.locator('.rows a').filter({hasText:'Regular Package'}).locator('.package-price').textContent(),'₹2,000 / video ↗');
    assert.equal(await pricing.locator('.rows a').filter({hasText:'Seasonal B'}).locator('.original-price').textContent(),'₹799');assert.equal(await pricing.locator('.rows a').filter({hasText:'No-film special'}).locator('.original-price').count(),0);
    assert.equal(await pricing.locator('.rows .package-special').count(),3);
    assert.equal(await pricing.locator('.rows a').first().locator('.package-name').textContent(),'Seasonal A');
-   assert.equal(await pricing.locator('.rows a').filter({hasText:'Seasonal B'}).locator('.package-price').textContent(),'₹0 ↗');
+   assert.equal(await pricing.locator('.rows a').filter({hasText:'Seasonal B'}).locator('.package-price').textContent(),'₹0 / video ↗');
    assert.equal(await booking.locator('.form select').inputValue(),'1');
    assert.match(await booking.locator('option[value="1"]').textContent(),/Eid Offer/);
-   assert(await reels.locator('.reel-special').isVisible());assert.equal(await reels.locator('.reel-price').textContent(),'₹1,000');
+   assert(await reels.locator('.reel-special').isVisible());assert.equal(await reels.locator('.reel-price').textContent(),'₹1,000 / video');
    if(process.env.VW_SCREENSHOTS){await pricing.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'season-'+(webgl?'gl':'css')+'-pricing.png')});await reels.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'season-'+(webgl?'gl':'css')+'-reels.png')})}
    // Server deliberately keeps returning Seasonal A after its expiration.
    // Each already-open page must remove the rate and badge on its local timer.
@@ -115,7 +115,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
     pricing.waitForFunction(()=>document.querySelectorAll('.rows a').length===3),
     booking.waitForFunction(()=>document.querySelector('.form select').value===''&&!document.querySelector('option[value="1"]')),
     reels.waitForFunction(()=>document.querySelector('.reel-special').hidden&&document.querySelector('.reel-price').hidden),
-    baseReel.waitForFunction(()=>document.querySelector('.reel-special').hidden&&document.querySelector('.reel-original-price').hidden&&document.querySelector('.reel-price').textContent==='₹2,000')
+    baseReel.waitForFunction(()=>document.querySelector('.reel-special').hidden&&document.querySelector('.reel-original-price').hidden&&document.querySelector('.reel-price').textContent==='₹2,000 / video')
    ]);
    assert.equal(await home.evaluate(()=>stageItems.find(i=>i.stageKey==='b').originalPrice),799);
    assert.equal(await home.locator('.home-specials-list a').count(),2);

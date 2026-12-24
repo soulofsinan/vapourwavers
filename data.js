@@ -19,6 +19,15 @@ function r2MediaURL(path){
 }
 const movieURL=row=>!row?.movie?null:movieProvider(row)==='r2'?r2MediaURL(row.movie):vapour.url+'/storage/v1/object/public/films/'+encodeURIComponent(row.movie);
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
+// Package rates apply to one video, not an entire multi-video booking.
+const videoPrice=n=>money(n)+' / video';
+function fillVideoPrice(element,amount,arrow=false){
+ element.replaceChildren();
+ if(amount===null||amount===undefined)return;
+ const unit=document.createElement('em');unit.className='price-unit';unit.textContent=' / video';
+ element.append(document.createTextNode(money(amount)),unit);
+ if(arrow)element.append(document.createTextNode(' ↗'));
+}
 // Choose a fresh random rank for each item once per page visit. Retain ranks
 // through background data refreshes so the viewer does not jump or reshuffle.
 function createPageShuffle(key,random=Math.random){
@@ -40,9 +49,9 @@ function packageEnquiry(pkg,items=[],now=Date.now()){
  if(isSpecial(current,now)){
   lines.push('Offer: '+(enquiryValue(current.special_event)||'Special offer'));
   const original=specialOriginalPrice(current,items,now);
-  if(original!==null)lines.push('Original Price: ~'+money(original)+'~');
-  if(validPrice(current.price))lines.push('Offer Price: *'+money(current.price)+'*');
- }else if(validPrice(current.price))lines.push('Price: '+money(current.price));
+  if(original!==null)lines.push('Original Price: ~'+money(original)+'~ / video');
+  if(validPrice(current.price))lines.push('Offer Price: *'+money(current.price)+'* / video');
+ }else if(validPrice(current.price))lines.push('Price: '+videoPrice(current.price));
  return chatURL(lines);
 }
 const reelEnquiry=(reel,pkg,items=[])=>pkg?packageEnquiry(pkg,items):chatURL(reel?.title?['Reel: '+enquiryValue(reel.title)]:[]);
@@ -157,7 +166,7 @@ function fillOriginalPrice(element,offer,items){
  if(!element)return;
  const amount=specialOriginalPrice(offer,items);element.hidden=amount===null;element.textContent=amount===null?'':money(amount);
  delete element.dataset.copyAria;
- if(amount!==null)element.setAttribute('aria-label',(window.siteCopy?.get('special_original_price','Original price')||'Original price')+' '+money(amount));else element.removeAttribute('aria-label');
+ if(amount!==null)element.setAttribute('aria-label',(window.siteCopy?.get('special_original_price','Original price')||'Original price')+' '+videoPrice(amount));else element.removeAttribute('aria-label');
 }
 function originalPriceBadge(offer,items,className='original-price'){
  const element=document.createElement('del');element.className=className;

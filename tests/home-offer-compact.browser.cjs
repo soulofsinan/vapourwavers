@@ -39,7 +39,7 @@ const films=seed.map((p,i)=>({id:'film'+p.id,title:'Fixture film '+p.id,package_
   assert(!(await terms.locator('.home-specials-validity').isVisible()));
   for(const [i,p] of seed.entries()){
    const row=list.nth(i);assert.equal(await row.locator('strong').textContent(),p.name);assert.equal(await row.locator('del').textContent(),'₹'+p.price.toLocaleString('en-IN'));
-   assert.equal(await row.locator('.home-specials-prices b').textContent(),'₹'+p.special_price.toLocaleString('en-IN'));
+   assert.equal(await row.locator('.home-specials-prices b').textContent(),'₹'+p.special_price.toLocaleString('en-IN')+' / video');
    assert.equal(await row.locator('.special-chip em').textContent(),p.special_event);
    assert.match(await row.locator('time').textContent(),/left$/);assert.equal(await row.locator('time').getAttribute('datetime'),p.special_until);
    assert.equal(await row.getAttribute('href'),'contact.html?package='+p.id);

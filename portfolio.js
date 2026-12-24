@@ -94,7 +94,7 @@
    const pkg=isSpecial(chosenPackage)?chosenPackage:packageForReel(reel,list),amount=reelAmount(reel,pkg);
    const serviceLabel=document.createElement('small');serviceLabel.className='gallery-service-type';serviceLabel.textContent=packageServiceType(pkg,serviceTypes);serviceLabel.hidden=!serviceLabel.textContent;
    const packageLabel=document.createElement('small');packageLabel.className='gallery-reel-package';packageLabel.textContent=pkg?.name||'';packageLabel.hidden=!pkg;
-   const amountLabel=document.createElement('span');amountLabel.className='gallery-reel-price';amountLabel.textContent=amount===null?'':money(amount);amountLabel.hidden=amount===null;
+   const amountLabel=document.createElement('span');amountLabel.className='gallery-reel-price';fillVideoPrice(amountLabel,amount);amountLabel.hidden=amount===null;
    const tag=document.createElement('small');tag.className='gallery-reel-place';tag.textContent=cleanPlace(reel.place);tag.hidden=!tag.textContent;
    const stat=document.createElement('span');stat.className='gallery-engagement';stat.dataset.reelId=reel.id;stat.hidden=true;
    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.8');icon.setAttribute('aria-hidden','true');
@@ -152,8 +152,8 @@
    if(isSpecial(p)){a.classList.add('package-special');details.append(specialBadge(p))}
    const descriptionText=p.description?.trim()||'',longDescription=Array.from(descriptionText).length>110||descriptionText.includes('\n');
    if(descriptionText&&!longDescription){const description=document.createElement('small');description.textContent=descriptionText;description.className='package-description';details.append(description)}
-   amount.className='package-price';amount.textContent=money(p.price)+' ↗';
-   if(isSpecial(p)){const prices=document.createElement('div');prices.className='package-price-stack';if(specialOriginalPrice(p,items)!==null)prices.append(originalPriceBadge(p,items));amount.setAttribute('aria-label',specialPriceLabel()+' '+money(p.price));prices.append(amount);a.append(details,prices)}else a.append(details,amount);
+   amount.className='package-price';fillVideoPrice(amount,p.price,true);
+   if(isSpecial(p)){const prices=document.createElement('div');prices.className='package-price-stack';if(specialOriginalPrice(p,items)!==null)prices.append(originalPriceBadge(p,items));amount.setAttribute('aria-label',specialPriceLabel()+' '+videoPrice(p.price));prices.append(amount);a.append(details,prices)}else a.append(details,amount);
    const row=document.createElement('div');row.className='package-row';
    const galleryButton=document.createElement('button');galleryButton.type='button';galleryButton.className='package-gallery-button';
    galleryButton.setAttribute('aria-label',siteCopy.get('packages_gallery_aria','View gallery for')+' '+p.name);galleryButton.title=galleryButton.getAttribute('aria-label');
@@ -225,12 +225,12 @@
     button.querySelector('b').textContent='';button.querySelector('.card-package').textContent='';button.querySelector('.card-package').hidden=true;button.querySelector('.card-price').textContent='';button.querySelector('.card-price').hidden=true;button.querySelector('.card-likes').hidden=true;button.querySelector('.card-likes em').textContent='';button.removeAttribute('aria-label');
     return;
    }
-   const price=p.price===null?'':money(p.price),original=p.originalPrice===null?'':siteCopy.get('special_original_price')+' '+money(p.originalPrice),likes=p.likeCount===null?'':String(p.likeCount),title=[p.serviceType,p.name,p.packageName,original,price,likes?likes+' '+siteCopy.get('engagement_likes','Likes'):null,specialText(p.package)].filter(Boolean).join(' · ');
+   const price=p.price===null?'':videoPrice(p.price),original=p.originalPrice===null?'':siteCopy.get('special_original_price')+' '+videoPrice(p.originalPrice),likes=p.likeCount===null?'':String(p.likeCount),title=[p.serviceType,p.name,p.packageName,original,price,likes?likes+' '+siteCopy.get('engagement_likes','Likes'):null,specialText(p.package)].filter(Boolean).join(' · ');
    button.querySelector('b').textContent=p.name;
    const packageLabel=button.querySelector('.card-package');packageLabel.textContent=p.packageName;packageLabel.hidden=!p.packageName;
-   const priceLabel=button.querySelector('.card-price');priceLabel.textContent=price;priceLabel.hidden=!price;
+   const priceLabel=button.querySelector('.card-price');fillVideoPrice(priceLabel,p.price);priceLabel.hidden=!price;
    const likeLabel=button.querySelector('.card-likes');likeLabel.hidden=likes==='';likeLabel.querySelector('em').textContent=likes;
-   button.querySelector('span').textContent='▶︎';
+   button.querySelector(':scope > span').textContent='▶︎';
    button.dataset.empty=p.cover?'false':'true';
    button.disabled=false;button.dataset.reelId=String(p.reel.id);
    button.setAttribute('aria-label',title+' · Play film');
@@ -264,7 +264,7 @@
    const link=document.createElement('a'),label=document.createElement('strong');
    label.textContent=pkg.name;link.href='contact.html?package='+encodeURIComponent(pkg.id);
    const prices=document.createElement('div');prices.className='home-specials-prices';
-   const amount=document.createElement('b');amount.textContent=money(pkg.price);
+   const amount=document.createElement('b');fillVideoPrice(amount,pkg.price);
    if(specialOriginalPrice(pkg,items)!==null)prices.append(originalPriceBadge(pkg,items));
    prices.append(amount);link.append(label,prices,specialBadge(pkg));nextCards.append(link);
    const advance=specialAdvance(pkg);

@@ -123,7 +123,7 @@
      font(measure,680,24);eventLines=wrap(measure,entry.event.toUpperCase(),leftW);leftH+=4+eventLines.length*29;
      font(measure,520,21);timeLines=wrap(measure,entry.remaining+' · '+copy.ends+' '+entry.ends,leftW);leftH+=3+timeLines.length*26;
     }
-    const priceH=entry.original!==null?33+48:48;
+    const priceH=(entry.original!==null?33:0)+48+24;
     const h=pad*2+Math.max(leftH,priceH);
     cards.push({entry,x:M,y,w:inner,h,title,serviceLines,eventLines,timeLines,leftH,priceH});y+=h+gap;
    }
@@ -170,7 +170,7 @@
      const original=money(entry.original);ctx.fillStyle='#e4ccd8';fit(ctx,original,priceW,25,520);ctx.fillText(original,R,P+25);
      ctx.strokeStyle='#e4ccd8';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(R-ctx.measureText(original).width,P+17);ctx.lineTo(R,P+17);ctx.stroke();P+=33;
     }
-    ctx.fillStyle=entry.special?'#ffdba3':'#f1b4ec';fit(ctx,money(entry.price),priceW,43,760);ctx.fillText(money(entry.price),R,P+43);ctx.textAlign='left';
+    ctx.fillStyle=entry.special?'#ffdba3':'#f1b4ec';fit(ctx,money(entry.price),priceW,43,760);ctx.fillText(money(entry.price),R,P+43);ctx.fillStyle='#e6cbd8';font(ctx,550,22);ctx.fillText('per video',R,P+66);ctx.textAlign='left';
    }
   }
   if(termsPlan){

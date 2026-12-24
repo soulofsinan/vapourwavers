@@ -98,7 +98,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.getByRole('link',{name:/Call /}).getAttribute('href'),'tel:+919987654321');
   const reply=new URL(await page.getByRole('link',{name:'WhatsApp client'}).getAttribute('href'));
   assert.equal(reply.pathname,'/919987654321');
-  assert.match(reply.searchParams.get('text'),/^\*VAPOURWAVERS BOOKING\*\nPackage: Demo Package\nDate & time: .+ IST\nOffer: Christmas Special\nQuoted Offer Price: \*₹899\*$/);
+  assert.match(reply.searchParams.get('text'),/^\*VAPOURWAVERS BOOKING\*\nPackage: Demo Package\nDate & time: .+ IST\nOffer: Christmas Special\nQuoted Offer Price: \*₹899\* \/ video$/);
   assert.doesNotMatch(reply.searchParams.get('text'),/Synthetic venue|Studio Test/);
   await page.getByRole('button',{name:'Mark contacted'}).click();
   await page.getByText(/Marked contacted/).waitFor();

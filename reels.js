@@ -189,12 +189,12 @@
   const pkg=packageForReel(reel,packages),type=$('.reel-service-type');type.textContent=packageServiceType(pkg,serviceTypes);type.hidden=!type.textContent;fillSpecialBadge($('.reel-special'),pkg);fillOriginalPrice($('.reel-original-price'),pkg,packages);
   category.textContent=pkg?.name||reel.section||'';category.hidden=!category.textContent;
   const amount=reelAmount(reel,pkg);
-  price.hidden=amount===null;price.textContent=amount===null?'':money(amount);
+  price.hidden=amount===null;fillVideoPrice(price,amount);
   const place=$('.reel-place'),description=$('.reel-description');
   place.textContent=reel.place||'';place.hidden=!place.textContent.trim();
   const terms=description.querySelector('.reel-offer-terms'),offer=isSpecial(pkg);
-  description.hidden=!reel.description?.trim()&&!offer;const body=description.querySelector('p');body.textContent=reel.description||'';body.hidden=!reel.description?.trim();
-  if(terms){terms.hidden=!offer;terms.textContent=offer?specialPriceLabel()+' · '+money(pkg.price)+' · '+specialAdvanceText(pkg)+' · '+specialValidityText():'';}
+  description.hidden=!reel.description?.trim()&&amount===null;const body=description.querySelector('p');body.textContent=reel.description||'';body.hidden=!reel.description?.trim();
+  if(terms){terms.hidden=amount===null;terms.textContent=amount===null?'':offer?specialPriceLabel()+' · '+videoPrice(pkg.price)+' · '+specialAdvanceText(pkg)+' · '+specialValidityText():'Listed package price applies to each video.';}
   if(oldId!==currentId)description.open=false;
   window.reelPanels?.refreshDescription();
   if(description.hidden)window.reelPanels?.close('description',false);
