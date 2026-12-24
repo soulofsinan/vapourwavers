@@ -9,7 +9,7 @@
  heart.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/></svg>';
  surface.append(heart);
  const feed=document.createElement('div');feed.className='reel-feed';feed.setAttribute('role','region');feed.setAttribute('aria-label','Scrolling reels');
- let slides=[],slideSignature='',scrollFrame=0,resizeFrame=0,offerTimer=0,offerSignature='';
+ let slides=[],slideSignature='',scrollFrame=0,resizeFrame=0,feedLayoutHeight=0,offerTimer=0,offerSignature='';
  const initialId=new URLSearchParams(location.search).get('reel');
  const shuffleFeed=createPageShuffle(r=>r.id);
  let films=[],packages=[],serviceTypes=[],currentId=null,currentIndex=0,player=null,mediaKey='',busy=false,ready=false,first=true,toastTimer;
@@ -23,10 +23,11 @@
  // actual caption and action rail, so a long title, active offer, keyboard,
  // or viewport rotation cannot cause the upright controls to cover the film.
  const overlay=$('.reel-overlay'),topBar=$('.reel-top'),actions=$('.reel-action-stack');
+ const sideways=matchMedia('(orientation:landscape)');
  let landscapeFrame=0;
  function fitLandscape(){
   landscapeFrame=0;
-  if(!surface.classList.contains('landscape-video')||!touchLayout.matches||railLayout.matches||!(player instanceof HTMLVideoElement))return;
+  if(!surface.classList.contains('landscape-video')||!touchLayout.matches||railLayout.matches||sideways.matches||!(player instanceof HTMLVideoElement))return;
   const ratio=player.videoWidth/player.videoHeight,w=surface.clientWidth,h=surface.clientHeight;
   if(!(ratio>1&&w&&h))return;
   const bounds=surface.getBoundingClientRect(),top=topBar.getBoundingClientRect(),caption=title.getBoundingClientRect(),stack=actions.getBoundingClientRect();
@@ -60,6 +61,7 @@
  [surface,overlay,topBar,actions,title].forEach(el=>landscapeResize.observe(el));
  touchLayout.addEventListener('change',queueLandscapeFit);
  railLayout.addEventListener('change',queueLandscapeFit);
+ sideways.addEventListener('change',queueLandscapeFit);
 
  function setState(key,retryable=false){
   if(key)siteCopy.bind(state,key,key);else siteCopy.clear(state);state.hidden=!key;retry.hidden=!retryable;
@@ -151,7 +153,7 @@
  function layoutFeed(index,fromScroll=false){
   if(!touchLayout.matches){
    if(surface.parentElement!==theater)theater.insertBefore(surface,previous.closest('.reel-nav'));
-   feed.remove();return;
+   feed.remove();feedLayoutHeight=0;return;
   }
   if(feed.parentElement!==theater)theater.insertBefore(feed,previous.closest('.reel-nav'));
   const signature=JSON.stringify(films.map(r=>[r.id,r.cover,r.title]));
@@ -166,7 +168,8 @@
   }
   const slide=slides[index];if(!slide)return;
   if(surface.parentElement!==slide)slide.append(surface);
-  if(!fromScroll&&Math.abs(feed.scrollTop-index*feed.clientHeight)>2)feed.scrollTop=index*feed.clientHeight;
+  feedLayoutHeight=feed.clientHeight;
+  if(!fromScroll&&Math.abs(feed.scrollTop-index*feedLayoutHeight)>2)feed.scrollTop=index*feedLayoutHeight;
  }
  function render(index,updateURL=true,fromScroll=false){
   if(!films.length){
@@ -343,18 +346,26 @@
  },{passive:false});
  feed.addEventListener('scroll',()=>{
   if(!touchLayout.matches||theater.hidden||panelOpen()||!feed.clientHeight||scrollFrame)return;
+  // During rotation the old scroll offset may temporarily describe another
+  // slide at the new height. Realign the selected film before interpreting
+  // any scroll event as user navigation.
+  if(resizeFrame||feed.clientHeight!==feedLayoutHeight){resizeFeed();return}
   scrollFrame=requestAnimationFrame(()=>{
    scrollFrame=0;if(!touchLayout.matches||panelOpen()||!feed.clientHeight)return;
+   if(resizeFrame||feed.clientHeight!==feedLayoutHeight){resizeFeed();return}
    const index=Math.max(0,Math.min(films.length-1,Math.round(feed.scrollTop/feed.clientHeight)));
    if(index!==currentIndex)render(index,true,true);
   });
  },{passive:true});
  function resizeFeed(){
+  if(scrollFrame){cancelAnimationFrame(scrollFrame);scrollFrame=0}
   if(resizeFrame)cancelAnimationFrame(resizeFrame);
   resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(ready&&films.length)layoutFeed(currentIndex)});
  }
  touchLayout.addEventListener('change',()=>{if(ready&&films.length)layoutFeed(currentIndex)});
  window.addEventListener('resize',resizeFeed);
+ sideways.addEventListener('change',resizeFeed);
+ const feedResize=new ResizeObserver(()=>{if(touchLayout.matches&&feed.clientHeight&&feed.clientHeight!==feedLayoutHeight)resizeFeed()});feedResize.observe(feed);
  window.addEventListener('vw-reel-panel-change',()=>{cancelTap();pointer=null;resizeFeed()});
  function pauseInBackground(){
   cancelTap();hideHeart();playAttempt++;

@@ -147,3 +147,30 @@ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .re
 @media(orientation:landscape) and (max-height:350px){
  body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-action-stack{gap:2px}
 }
+
+/* A sideways phone is itself a landscape player. Return the native video to
+   a full viewport canvas automatically; contain preserves every source edge
+   even on an ultrawide phone. Controls overlay the picture instead of
+   shrinking its canvas, and no media element or fullscreen API is needed. */
+@media(orientation:landscape){
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video,
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-media{
+  background:#050407;
+ }
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-media{
+  inset:0;width:100%;height:100%;aspect-ratio:auto;transform:none;
+ }
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-media video{
+  width:100%;height:100%;object-fit:contain;object-position:center;
+ }
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-overlay{
+  padding-top:30px;
+  background:linear-gradient(transparent,rgba(5,3,8,.14) 36%,rgba(5,3,8,.52) 100%);
+ }
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-action-stack button{
+  background:#09060d70;border-color:#ffffff2c;
+ }
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-title{
+  text-shadow:0 1px 5px #000;
+ }
+}
