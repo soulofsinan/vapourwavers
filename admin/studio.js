@@ -665,40 +665,47 @@ homeForm.onsubmit=e=>{
   notify('Homepage saved.');
  });
 };
-const deckForm=$('#homeDeckForm'),deckSizeField=$('#homeDeckSize'),deckSizeAPI=window.vwHomeDeckSize;
-let deckSizeSaved=100,deckSizeLoading=false,deckSizeReady=false;
+const deckForm=$('#homeDeckForm'),deckSizeField=$('#homeDeckSize'),deckMobileField=$('#homeDeckMobileSize'),deckSizeAPI=window.vwHomeDeckSize;
+let deckSizeSaved={desktop:100,mobile:100},deckSizeLoading=false,deckSizeReady=false;
+function deckDraft(){return deckSizeAPI.preferences(deckSizeField.value,deckMobileField.value)}
+function disableDeckFields(disabled){deckSizeField.disabled=deckMobileField.disabled=disabled}
+function deckStatus(){return 'Saved: Mobile '+deckSizeSaved.mobile+'% · Desktop / iPad '+deckSizeSaved.desktop+'%.'}
 function drawHomeDeckSize(){
- const n=deckSizeAPI.normalize(deckSizeField.value);
- $('#homeDeckSizeValue').textContent=n+'%';
- const layout=deckSizeAPI.layout(n);deckForm.style.setProperty('--sample-card-size',String(layout.scale));
- deckForm.style.setProperty('--sample-card-spread',String(layout.spread));
- $('#homeDeckSave').disabled=!deckSizeReady||n===deckSizeSaved;
- $('#homeDeckReset').disabled=!deckSizeReady||n===100;
+ const draft=deckDraft();
+ for(const [kind,display,control] of [['desktop','#homeDeckSizeValue','#homeDeckDesktopControl'],['mobile','#homeDeckMobileSizeValue','#homeDeckMobileControl']]){
+  const n=draft[kind],layout=deckSizeAPI.layout(n);$(display).textContent=n+'%';
+  $(control).style.setProperty('--sample-card-size',String(layout.scale));
+  $(control).style.setProperty('--sample-card-spread',String(layout.spread));
+ }
+ $('#homeDeckSave').disabled=!deckSizeReady||locked||(draft.desktop===deckSizeSaved.desktop&&draft.mobile===deckSizeSaved.mobile);
+ $('#homeDeckReset').disabled=!deckSizeReady||locked||(draft.desktop===100&&draft.mobile===100);
 }
 async function loadHomeDeckSize(){
- if(deckSizeLoading)return;deckSizeLoading=true;deckSizeReady=false;deckSizeField.disabled=true;drawHomeDeckSize();
- $('#homeDeckStatus').textContent='Loading current setting…';$('#homeDeckRetry').hidden=true;
+ if(deckSizeLoading)return;deckSizeLoading=true;deckSizeReady=false;disableDeckFields(true);drawHomeDeckSize();
+ $('#homeDeckStatus').textContent='Loading current settings…';$('#homeDeckRetry').hidden=true;
  try{
-  const rows=await checked(api.from('site_copy').select('key,value').eq('key',deckSizeAPI.key));
-  deckSizeSaved=deckSizeAPI.normalize(rows?.find(r=>r.key===deckSizeAPI.key)?.value);deckSizeField.value=deckSizeSaved;
-  deckSizeReady=true;deckSizeField.disabled=false;$('#homeDeckStatus').textContent='Saved size: '+deckSizeSaved+'%.';
+  const [desktop,mobile]=await Promise.all([deckSizeAPI.key,deckSizeAPI.mobileKey].map(key=>checked(api.from('site_copy').select('key,value').eq('key',key))));
+  deckSizeSaved=deckSizeAPI.preferences(desktop?.find(r=>r.key===deckSizeAPI.key)?.value,mobile?.find(r=>r.key===deckSizeAPI.mobileKey)?.value);
+  deckSizeField.value=deckSizeSaved.desktop;deckMobileField.value=deckSizeSaved.mobile;
+  deckSizeReady=true;disableDeckFields(false);$('#homeDeckStatus').textContent=deckStatus();
  }catch(error){
-  $('#homeDeckStatus').textContent=error.message||'Size setting could not be loaded.';$('#homeDeckRetry').hidden=false;
+  $('#homeDeckStatus').textContent=error.message||'Size settings could not be loaded.';$('#homeDeckRetry').hidden=false;
  }finally{deckSizeLoading=false;drawHomeDeckSize()}
 }
-deckSizeField.oninput=drawHomeDeckSize;
-$('#homeDeckReset').onclick=()=>{deckSizeField.value=100;drawHomeDeckSize()};
+deckSizeField.oninput=deckMobileField.oninput=drawHomeDeckSize;
+$('#homeDeckReset').onclick=()=>{deckSizeField.value=deckMobileField.value=100;drawHomeDeckSize()};
 $('#homeDeckRetry').onclick=loadHomeDeckSize;
 deckForm.onsubmit=async e=>{
- e.preventDefault();if(!deckSizeReady||locked)return;deckSizeField.disabled=true;
+ e.preventDefault();if(!deckSizeReady||locked)return;disableDeckFields(true);
  await run(async()=>{
-  const n=deckSizeAPI.normalize(deckSizeField.value);
-  await checked(api.from('site_copy').upsert([{key:deckSizeAPI.key,value:String(n)}],{onConflict:'key'}));
-  deckSizeSaved=n;$('#homeDeckStatus').textContent='Saved size: '+n+'%.';
+  const draft=deckDraft();
+  // Materialize both preferences in one upsert: changing either can never change the other.
+  await checked(api.from('site_copy').upsert([{key:deckSizeAPI.key,value:String(draft.desktop)},{key:deckSizeAPI.mobileKey,value:String(draft.mobile)}],{onConflict:'key'}));
+  deckSizeSaved=draft;$('#homeDeckStatus').textContent=deckStatus();
   try{localStorage.setItem('vw.home.deck.changed',String(Date.now()))}catch{}
-  drawHomeDeckSize();notify('3D carousel size saved.');
+  notify('3D carousel sizes saved.');
  });
- deckSizeField.disabled=!deckSizeReady;drawHomeDeckSize();
+ disableDeckFields(!deckSizeReady);drawHomeDeckSize();
 };
 const copyForm=$('#copyForm'),copyDefaults=window.vwCopyDefaults||{};
 const copyInputs=new Map(),copySaved=new Map();

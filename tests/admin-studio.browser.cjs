@@ -117,19 +117,26 @@ const mock=String.raw`
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   if(process.env.SIZE_ONLY==='1'){
    await page.locator('#accountToggle').click();await page.locator('[data-settings-view=home]').click();
-   const slider=page.locator('#homeDeckSize'),save=page.locator('#homeDeckSave');
+   const slider=page.locator('#homeDeckSize'),mobile=page.locator('#homeDeckMobileSize'),save=page.locator('#homeDeckSave');
    await slider.waitFor();await page.waitForFunction(()=>!document.querySelector('#homeDeckSize').disabled);
-   assert.equal(await slider.inputValue(),'100');assert(await save.isDisabled());
+   assert.equal(await slider.inputValue(),'100');assert.equal(await mobile.inputValue(),'100');assert(await save.isDisabled());
    for(const width of [320,390,820,1100]){
-    await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await slider.isVisible());
+    await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await slider.isVisible()&&await mobile.isVisible());
    }
-   await slider.fill('300');assert.equal(await page.locator('#homeDeckSizeValue').textContent(),'300%');assert(await save.isEnabled());
-   assert.equal(await page.evaluate(()=>window.__mock.db.site_copy.find(r=>r.key==='home_deck_size')),undefined);
-   await save.click();await page.waitForFunction(()=>window.__mock.db.site_copy.some(r=>r.key==='home_deck_size'&&r.value==='300'));
-   await page.waitForFunction(()=>document.querySelector('#homeDeckSave').disabled&&document.querySelector('#homeDeckStatus').textContent==='Saved size: 300%.');await page.locator('#home [data-settings-back]').click();await page.locator('[data-settings-view=home]').click();await page.waitForFunction(()=>!document.querySelector('#homeDeckSize').disabled);assert.equal(await slider.inputValue(),'300');
-   await page.locator('#homeDeckReset').click();assert.equal(await slider.inputValue(),'100');await save.click();await page.waitForFunction(()=>window.__mock.db.site_copy.some(r=>r.key==='home_deck_size'&&r.value==='100'));
+   // Old single setting must be inherited by both on first load.
+   await page.evaluate(()=>window.__mock.db.site_copy.push({key:'home_deck_size',value:'150'}));
+   await page.locator('#home [data-settings-back]').click();await page.locator('[data-settings-view=home]').click();await page.waitForFunction(()=>!document.querySelector('#homeDeckSize').disabled);
+   assert.equal(await slider.inputValue(),'150');assert.equal(await mobile.inputValue(),'150');
+   await mobile.fill('300');assert.equal(await page.locator('#homeDeckMobileSizeValue').textContent(),'300%');assert.equal(await slider.inputValue(),'150');assert(await save.isEnabled());
+   assert.equal(await page.evaluate(()=>window.__mock.db.site_copy.find(r=>r.key==='home_deck_size_mobile')),undefined);
+   await save.click();await page.waitForFunction(()=>window.__mock.db.site_copy.some(r=>r.key==='home_deck_size_mobile'&&r.value==='300'));
+   await page.waitForFunction(()=>document.querySelector('#homeDeckSave').disabled&&document.querySelector('#homeDeckStatus').textContent==='Saved: Mobile 300% · Desktop / iPad 150%.');
+   await slider.fill('200');await save.click();await page.waitForFunction(()=>window.__mock.db.site_copy.some(r=>r.key==='home_deck_size'&&r.value==='200'));
+   assert.equal(await page.evaluate(()=>window.__mock.db.site_copy.find(r=>r.key==='home_deck_size_mobile').value),'300');
+   await page.locator('#home [data-settings-back]').click();await page.locator('[data-settings-view=home]').click();await page.waitForFunction(()=>!document.querySelector('#homeDeckSize').disabled);assert.equal(await slider.inputValue(),'200');assert.equal(await mobile.inputValue(),'300');
+   await page.locator('#homeDeckReset').click();assert.equal(await slider.inputValue(),'100');assert.equal(await mobile.inputValue(),'100');await save.click();await page.waitForFunction(()=>['home_deck_size','home_deck_size_mobile'].every(key=>window.__mock.db.site_copy.some(r=>r.key===key&&r.value==='100')));
    assert.equal(await page.evaluate(()=>window.__mock.db.site_copy.find(r=>r.key==='footer_tagline').value),'Stored footer tagline');assert.deepEqual(errors,[]);
-   console.log('PASS Home carousel size admin: safe slider, draft preview, save, reopen, reset, responsive and no text overwrite.');return;
+   console.log('PASS independent Mobile and Desktop/iPad carousel settings: legacy inheritance, preview, atomic save, reopen, reset, responsive and no text overwrite.');return;
   }
   if(process.env.BULK_ONLY==='1'){
    await page.evaluate(()=>{

@@ -78,6 +78,16 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
     }
     assert(sizes[0]<sizes[1]&&sizes[1]<sizes[2]&&sizes[2]<sizes[3]&&sizes[3]<sizes[4],JSON.stringify({width,sizes}));
    }
+   // Separate saved sizes apply immediately when the viewport changes,
+   // without a refresh or extra database write. Legacy-only rows still inherit.
+   setting=[{key:'home_deck_size',value:'100'},{key:'home_deck_size_mobile',value:'300'}];
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   for(const [width,height,profile,size] of [[390,844,'mobile','300'],[1280,844,'desktop','100'],[820,1000,'desktop','100'],[320,640,'mobile','300']]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(({profile,size})=>{const d=document.querySelector('.deck');return d.dataset.homeDeckProfile===profile&&d.dataset.homeDeckSize===size},{profile,size});
+    if(webgl)await page.waitForFunction(size=>document.querySelector('.deck').dataset.renderedHomeDeckSize===size,size,{timeout:25000});
+   }
+   setting=[{key:'home_deck_size',value:'200'}];await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.querySelector('.deck').dataset.homeDeckSize==='200');
    setting=[{key:'home_deck_size',value:'not-a-number'}];await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.querySelector('.deck').dataset.homeDeckSize==='100');
    assert.deepEqual(errors,[]);await ctx.unrouteAll({behavior:'ignoreErrors'});await browser.close();browser=null;setting=[];
    console.log('PASS '+(webgl?'WebGL':'CSS')+' size 70/100/110/200/300 at 5 viewport widths, real card geometry, fit, invalid setting fallback');

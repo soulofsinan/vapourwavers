@@ -241,9 +241,11 @@ window.vwCustomTheme=(()=>{
  return {initial,validate,readable,imagePath,builtinIDs,isID,marker,presetKey,idFromKey,builtin,active,equal,stock,videoSettings};
 })();
 
-// One public design setting, independent of seasonal themes and copy text.
+// Separate responsive carousel preferences, independent of themes and copy text.
 window.vwHomeDeckSize=Object.freeze({
- key:"home_deck_size",min:70,max:300,default:100,
+ key:"home_deck_size",mobileKey:"home_deck_size_mobile",min:70,max:300,default:100,
+  // Existing deployments use one legacy value; inherit it until mobile is explicitly saved.
+  preferences(desktop,mobile){const value=this.normalize(desktop);return {desktop:value,mobile:mobile==null?value:this.normalize(mobile)};},
  normalize(raw){if(!/^\d{2,3}$/.test(String(raw??"")))return 100;return Math.min(300,Math.max(70,Math.round(Number(raw)/5)*5));},
  layout(raw){
   const value=this.normalize(raw),expanded=value>110,progress=expanded?(value-110)/190:0;

@@ -619,3 +619,11 @@ nav{max-width:440px}
 .frame-thumbnail-field output{font-variant-numeric:tabular-nums;color:var(--secondary);font-size:12px}
 .frame-thumbnail-field input[type=range]{width:100%;min-width:0;margin:0;accent-color:var(--blue);padding:0}
 .frame-thumbnail-field button{min-height:44px}
+
+.home-deck-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.home-deck-control{border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0;background:var(--bg)}
+.home-deck-control .home-deck-heading{align-items:center}
+.home-deck-control .home-deck-heading label{font-size:14px;font-weight:700;margin:0}
+.home-deck-control .home-deck-heading output{font-size:18px}
+.home-deck-control .home-deck-demo{height:116px}
+@media(max-width:520px){.home-deck-controls{grid-template-columns:minmax(0,1fr)}}

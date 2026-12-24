@@ -4,7 +4,7 @@
 (()=>{
  const defaults=window.vwCopyDefaults||{};
  const seasonChoices=new Set(['default','christmas','new-year','custom']);
- let values={},busy=false,signature='',seasonTheme='default',activePresetID='default',customTheme=null,deckSize=100,refreshQueued=false;
+ let values={},busy=false,signature='',seasonTheme='default',activePresetID='default',customTheme=null,deckSizes={desktop:100,mobile:100},refreshQueued=false;
  const get=(key,fallback='')=>Object.prototype.hasOwnProperty.call(values,key)?values[key]:(defaults[key]?.value??fallback);
  const normalizedPhone=value=>{
   const compact=String(value).replace(/[\s()-]/g,'');
@@ -100,9 +100,12 @@
   bind(banner.querySelector('.season-banner-label'),key,seasonTheme==='christmas'?'Merry Christmas':'Happy New Year');
  }
  let deckSizeObserver=null;
+ // The same breakpoint as the navigation rail: iPads/desktop share the wide preference.
+ const deckWide=matchMedia('(min-width: 761px) and (pointer: fine), (min-width: 740px) and (min-height: 600px)');
  function applyDeckSize(){
   const deck=document.querySelector('.index .deck');if(!deck)return;
-  const api=window.vwHomeDeckSize,layout=api.layout(deckSize);
+  const api=window.vwHomeDeckSize,layout=api.layout(deckWide.matches?deckSizes.desktop:deckSizes.mobile);
+  deck.dataset.homeDeckProfile=deckWide.matches?'desktop':'mobile';
   deck.dataset.homeDeckSize=String(layout.value);
   document.body.dataset.homeDeckExpanded=String(layout.expanded);
   deck.style.setProperty('--home-deck-size',String(layout.scale));
@@ -137,9 +140,10 @@
   try{
    const rows=await readTable('site_copy','key.asc');
    if(!Array.isArray(rows))return;
-   const next={};let nextSeason='default',nextCustom=null,nextActiveRaw=null,nextDeckSize=100;
+   const next={};let nextSeason='default',nextCustom=null,nextActiveRaw=null,nextDeckSize=100,nextMobileSize=null;
    for(const row of rows){
     if(row?.key===window.vwHomeDeckSize?.key){nextDeckSize=window.vwHomeDeckSize.normalize(row.value);continue}
+    if(row?.key===window.vwHomeDeckSize?.mobileKey){nextMobileSize=row.value;continue}
     if(row?.key==='season_custom'){nextCustom=window.vwCustomTheme?.validate(row.value)||null;continue}
     if(row?.key==='season_theme'){if(seasonChoices.has(row.value))nextSeason=row.value;continue}
     if(row?.key==='season_active'){nextActiveRaw=row.value;continue}
@@ -157,11 +161,13 @@
    }else if(nextSeason==='custom'){
     if(!nextCustom){nextSeason='default';nextPreset='default'}
    }else nextCustom=null;
-   const encoded=JSON.stringify([next,nextSeason,nextPreset,nextCustom,nextDeckSize]);
-   if(encoded!==signature){values=next;seasonTheme=nextSeason;activePresetID=nextPreset;customTheme=nextCustom;deckSize=nextDeckSize;signature=encoded;apply(true)}
+   const nextDeckSizes=window.vwHomeDeckSize.preferences(nextDeckSize,nextMobileSize);
+   const encoded=JSON.stringify([next,nextSeason,nextPreset,nextCustom,nextDeckSizes]);
+   if(encoded!==signature){values=next;seasonTheme=nextSeason;activePresetID=nextPreset;customTheme=nextCustom;deckSizes=nextDeckSizes;signature=encoded;apply(true)}
   }catch(error){/* Built-in defaults and last successful copy remain usable. */}
   finally{busy=false;if(refreshQueued){refreshQueued=false;void syncCopy()}}
  }
  window.addEventListener('storage',event=>{if(event.key==='vw.season.changed'||event.key==='vw.home.deck.changed')void syncCopy()});
+ deckWide.addEventListener('change',applyDeckSize);
  apply(false);syncCopy();window.addEventListener('focus',syncCopy);document.addEventListener('visibilitychange',syncCopy);setInterval(syncCopy,30000);
 })();
