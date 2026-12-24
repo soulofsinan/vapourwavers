@@ -520,3 +520,18 @@ nav{max-width:440px}
 #customThemeValidation{font-size:13px;color:#efc4ff}
 .custom-theme-form .theme-preview{max-width:480px;aspect-ratio:2}
 #customDraftGreeting{max-width:56%;overflow-wrap:anywhere}
+
+/* Video metadata inventory. No video element is mounted here. */
+.inventory-panel{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
+.inventory-panel h3{margin:0;font-size:16px}
+.inventory-panel .storage-heading button{font-size:13px}
+.inventory-panel [role=status]{font-size:12px}
+.inventory-panel [role=status].error{color:var(--red)}
+.inventory-files article{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.inventory-file-details{min-width:0;flex:1}
+.inventory-file-details b{margin:0;display:block;font-size:14px;overflow-wrap:anywhere}
+.inventory-file-details small{display:block;font-size:11px;text-transform:none;letter-spacing:0;overflow-wrap:anywhere;margin:4px 0}
+.inventory-file-details p{font-size:12px;margin:4px 0;overflow-wrap:anywhere}
+.inventory-files button{color:var(--red);font-size:13px;flex:none;padding:4px 8px;min-height:36px}
+.inventory-pages{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.inventory-pages span{font-size:12px;color:var(--secondary)}

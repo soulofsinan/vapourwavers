@@ -67,3 +67,16 @@ body[data-season-theme="custom"]{isolation:isolate;--accent:var(--custom-accent,
 body[data-season-theme="custom"] .season-banner{background:var(--custom-background2);color:var(--custom-accent);border-color:var(--custom-accent)}
 body[data-season-theme="custom"] .season-banner-motif{display:none}
 body[data-season-theme="custom"] .mobile-nav{background:var(--custom-background2);border-top-color:var(--custom-accent)}
+
+/* The year is a large gold background watermark, not an extra content block.
+   It remains visible with reduced-motion and never covers photos or controls. */
+body[data-season-theme="new-year"] .season-year{
+ position:fixed;z-index:-1;pointer-events:none;user-select:none;left:50%;top:53%;
+ transform:translate(-50%,-50%);font-size:clamp(112px,23vw,380px);font-weight:850;
+ letter-spacing:-.065em;line-height:.86;white-space:nowrap;
+ color:rgba(243,200,111,.14);-webkit-text-stroke:1px rgba(255,223,166,.34);
+ text-shadow:0 0 36px rgba(237,178,69,.13);font-variant-numeric:tabular-nums;
+}
+@media(max-width:760px){
+ body[data-season-theme="new-year"] .season-year{top:64%;font-size:28vw;letter-spacing:-.055em;color:rgba(243,200,111,.18)}
+}

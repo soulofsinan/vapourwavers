@@ -586,7 +586,7 @@ function showView(id){
  window.scrollTo(0,0);
  if(id==='content')loadCopy();
  if(id==='seasons')void loadSeasonTheme();
- if(id==='settings'){void refreshStorage();void refreshR2Storage();}
+ if(id==='settings'){void refreshStorage();void refreshR2Storage();void refreshVideoInventory('supabase');void refreshVideoInventory('r2');}
  if(id==='reels')void refreshEngagement();
 }
 for(const btn of document.querySelectorAll('nav button'))btn.onclick=()=>showView(btn.dataset.view);
@@ -1186,10 +1186,7 @@ function drawReels(){
   remove.className='remove';remove.textContent='Remove';
   remove.onclick=()=>run(async()=>{
    if(!confirm('Remove “'+row.title+'” from the site and delete its uploaded files?'))return;
-   await checked(matching(api.from('reels').delete(),row).select().single());
-   if(editing?.id===row.id)form.reset();
-   await refresh();
-   await cleanupUnused([ownedMovie(row),ownedCover(row)]);notify('Reel removed.');
+   await removePublishedReel(row);notify('Reel removed.');
   });
   info.append(tag,name,details,badge,update,manage,remove);article.append(img,info);if(canOrder)article.append(orderControls('reels',reels,row));$('#library').append(article);
  }
@@ -1328,12 +1325,171 @@ async function cleanup(files){
   finally{void refreshR2Storage()}
  }
 }
+// Target references by exact provider/path. Never assume the first page of the
+// public gallery represents every possible reference to a stored object.
+async function movieReferences(file,limit=2){
+ const rows=await checked(api.from('reels').select('*').eq('movie',file.path).eq('movie_provider',file.provider).range(0,limit-1));
+ if(!Array.isArray(rows))throw Error('Cannot verify video references');
+ return rows;
+}
+async function mediaStillUsed(file){
+ if((await movieReferences(file,1)).length)return true;
+ if(file.provider==='supabase'){
+  const rows=await checked(api.from('reels').select('id').eq('cover',file.path).range(0,0));
+  if(!Array.isArray(rows))throw Error('Cannot verify thumbnail references');
+  if(rows.length)return true;
+ }
+ return false;
+}
 async function cleanupUnused(files){
  const candidates=files.filter(Boolean).filter((file,i,all)=>all.findIndex(f=>sameMedia(f,file))===i);
- if(!candidates.length)return;
- const {data,error}=await api.from('reels').select('cover,movie,movie_provider');
- if(error)throw Error('Gallery updated. Check storage for leftover files.');
- await cleanup(candidates.filter(file=>!data.some(r=>sameMedia(ownedCover(r),file)||sameMedia(ownedMovie(r),file))));
+ for(const file of candidates){
+  if(!await mediaStillUsed(file))await cleanup([file]);
+ }
+}
+async function removePublishedReel(row){
+ await checked(matching(api.from('reels').delete(),row).select().single());
+ if(editing?.id===row.id)form.reset();
+ await refresh();
+ await cleanupUnused([ownedMovie(row),ownedCover(row)]);
+}
+
+// Storage inventories are metadata only. Both providers have hard pagination
+// bounds; if a listing cannot be completed, do not label partial rows or allow
+// a destructive operation using an incomplete inventory.
+const STORAGE_VIDEO_KEY=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.mp4$/;
+const STORAGE_PAGE=25;
+const videoInventory={supabase:{generation:0,page:0,items:[]},r2:{generation:0,page:0,items:[]}};
+const inventoryElement=(provider,suffix)=>$('#'+provider+'Files'+suffix);
+function assertInventoryFile(path,size){
+ if(typeof path!=='string'||!STORAGE_VIDEO_KEY.test(path)||!Number.isSafeInteger(size)||size<0)throw Error('Unknown or invalid video metadata');
+ return {path,size};
+}
+function uniqueInventory(files){
+ const names=new Set();
+ for(const file of files){if(names.has(file.path))throw Error('Storage list changed while loading. Refresh and try again.');names.add(file.path)}
+ return files;
+}
+async function listSupabaseVideoFiles(){
+ const files=[],limit=100,allNames=new Set();
+ for(let offset=0;offset<10000;offset+=limit){
+  const rows=await checked(storage.list('',{limit,offset,sortBy:{column:'name',order:'asc'}}));
+  if(!Array.isArray(rows)||rows.length>limit)throw Error('Incomplete Supabase video list');
+  for(const row of rows){
+   if(typeof row?.name!=='string'||allNames.has(row.name))throw Error('Storage list changed while loading. Refresh and try again.');
+   allNames.add(row.name);
+   if(STORAGE_VIDEO_KEY.test(row.name))files.push(assertInventoryFile(row.name,row.metadata?.size));
+  }
+  if(rows.length<limit)return uniqueInventory(files);
+ }
+ throw Error('Supabase inventory exceeds the safe enumeration limit');
+}
+async function listR2VideoFiles(){
+ const usage=r2UsageURL();if(!usage)throw Error('Cloudflare R2 is not connected');
+ const url=new URL(usage);url.pathname=url.pathname.replace(/\/usage$/,'/videos');
+ const {session}=await checked(api.auth.getSession());
+ if(!session?.access_token)throw Error('Sign in again to access Cloudflare R2');
+ const files=[],cursors=new Set();
+ for(let page=0;page<40;page++){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  let json;
+  try{
+   const response=await fetch(url.href,{method:'GET',headers:{Authorization:'Bearer '+session.access_token,Accept:'application/json'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+   if(!response.ok)throw Error('R2 video list unavailable');
+   json=await response.json();
+  }finally{clearTimeout(timeout)}
+  if(!Array.isArray(json?.files)||json.files.length>250)throw Error('Incomplete R2 video list');
+  for(const file of json.files)files.push(assertInventoryFile(file?.path,file?.size));
+  if(json.nextCursor===null)return uniqueInventory(files);
+  if(typeof json.nextCursor!=='string'||!json.nextCursor||json.nextCursor.length>4096||cursors.has(json.nextCursor))throw Error('Incomplete R2 video list');
+  cursors.add(json.nextCursor);url.searchParams.set('cursor',json.nextCursor);
+ }
+ throw Error('R2 inventory exceeds the safe enumeration limit');
+}
+function readVideoFiles(provider){return provider==='r2'?listR2VideoFiles():listSupabaseVideoFiles()}
+async function reelLinkInventory(){
+ const result=[],ids=new Set(),limit=250;
+ for(let offset=0;offset<10000;offset+=limit){
+  const rows=await checked(api.from('reels').select('id,title,movie,movie_provider').order('id').range(offset,offset+limit-1));
+  if(!Array.isArray(rows)||rows.length>limit)throw Error('Cannot verify reel links');
+  for(const row of rows){if(!row?.id||ids.has(row.id))throw Error('Gallery changed while loading');ids.add(row.id);result.push(row)}
+  if(rows.length<limit)return result;
+ }
+ throw Error('Reel list exceeds the safe enumeration limit');
+}
+function drawVideoInventory(provider){
+ const state=videoInventory[provider],list=inventoryElement(provider,'List'),pages=inventoryElement(provider,'Pages');
+ list.replaceChildren();pages.hidden=state.items.length<=STORAGE_PAGE;
+ const totalPages=Math.max(1,Math.ceil(state.items.length/STORAGE_PAGE));state.page=Math.min(state.page,totalPages-1);
+ inventoryElement(provider,'Page').textContent=(state.page+1)+' / '+totalPages;
+ inventoryElement(provider,'Prev').disabled=state.page===0;
+ inventoryElement(provider,'Next').disabled=state.page>=totalPages-1;
+ for(const file of state.items.slice(state.page*STORAGE_PAGE,(state.page+1)*STORAGE_PAGE)){
+  const article=document.createElement('article'),details=document.createElement('div'),title=document.createElement('b'),key=document.createElement('small'),meta=document.createElement('p'),remove=document.createElement('button');
+  article.dataset.videoPath=file.path;details.className='inventory-file-details';
+  title.textContent=file.links.length===1?file.links[0].title:file.links.length>1?'Shared video ('+file.links.length+' reels)':'Unreferenced video';
+  key.textContent=file.path;
+  meta.textContent=providerName(provider)+' · '+storageAmount(file.size)+' · '+(file.links.length===1?'Published reel':file.links.length>1?'Remove individual reels in Gallery first':'Not linked to a published reel');
+  remove.type='button';remove.textContent='Delete';
+  remove.setAttribute('aria-label','Delete '+providerName(provider)+' video '+(file.links.length===1?file.links[0].title:file.path));
+  remove.disabled=file.links.length>1;
+  remove.onclick=()=>run(()=>deleteInventoryVideo(provider,file));
+  details.append(title,key,meta);article.append(details,remove);list.append(article);
+ }
+}
+async function refreshVideoInventory(provider){
+ const state=videoInventory[provider],generation=++state.generation,status=inventoryElement(provider,'Status'),button=inventoryElement(provider,'Refresh');
+ state.items=[];drawVideoInventory(provider);button.disabled=true;status.classList.remove('error');
+ status.textContent='Checking '+providerName(provider)+' video metadata…';
+ try{
+  if(provider==='r2'&&!window.VW_R2_ENDPOINT){status.textContent='Not connected. R2 video list is unavailable.';return false}
+  if(!await checked(api.rpc('is_editor')))throw Error('Editor access required');
+  const [files,links]=await Promise.all([readVideoFiles(provider),reelLinkInventory()]);
+  if(generation!==state.generation)return false;
+  const byPath=new Map();
+  for(const row of links){if(movieProvider(row)!==provider||!row.movie)continue;if(!byPath.has(row.movie))byPath.set(row.movie,[]);byPath.get(row.movie).push(row)}
+  state.items=files.map(file=>({...file,links:byPath.get(file.path)||[]}));
+  drawVideoInventory(provider);
+  status.textContent=files.length?files.length+' '+(files.length===1?'video':'videos')+' · Only files verified in this storage listing.':'No uploaded videos in this provider.';
+  return true;
+ }catch(error){
+  if(generation!==state.generation)return false;
+  status.classList.add('error');status.textContent='Could not load a complete '+providerName(provider)+' video list. Try Refresh.';
+  return false;
+ }finally{if(generation===state.generation)button.disabled=false}
+}
+for(const provider of ['supabase','r2']){
+ inventoryElement(provider,'Refresh').onclick=()=>refreshVideoInventory(provider);
+ inventoryElement(provider,'Prev').onclick=()=>{videoInventory[provider].page--;drawVideoInventory(provider)};
+ inventoryElement(provider,'Next').onclick=()=>{videoInventory[provider].page++;drawVideoInventory(provider)};
+}
+async function deleteInventoryVideo(provider,file){
+ if(file.links.length>1)return;
+ const linked=file.links[0]||null,named=providerName(provider);
+ const message=linked?'Remove the published reel “'+linked.title+'” from the website and delete its unused uploaded files? This '+named+' video ('+storageAmount(file.size)+') will be removed only if no other reel uses it.':'Permanently delete this unreferenced '+named+' video? '+file.path+' ('+storageAmount(file.size)+'). Check the filename: this cannot be undone.';
+ if(!confirm(message))return;
+ let failure=null;
+ try{
+  if(!await checked(api.rpc('is_editor')))throw Error('Editor access required');
+  // Verify the exact object still exists at the displayed size, then check
+  // current references just before the action (the R2 Worker rechecks too).
+  const current=(await readVideoFiles(provider)).find(item=>item.path===file.path);
+  if(!current||current.size!==file.size)throw Error('The storage file changed or is missing. Refresh and review it again.');
+  const target={path:file.path,provider},refs=await movieReferences(target);
+  if(linked){
+   if(refs.length!==1||refs[0].id!==linked.id||refs[0].title!==linked.title)throw Error('This video’s reel links changed. Refresh and review it again.');
+   await removePublishedReel(refs[0]);
+  }else{
+   if(refs.length||await mediaStillUsed(target))throw Error('This video is now used by a reel. Refresh and review it again.');
+   await cleanup([target]);
+  }
+ }catch(error){failure=error}
+ const verified=await refreshVideoInventory(provider);
+ void refreshStorage();void refreshR2Storage();
+ if(linked)void refreshVideoInventory(provider==='r2'?'supabase':'r2');
+ if(failure)throw failure;
+ if(!verified||videoInventory[provider].items.some(item=>item.path===file.path))throw Error('Removal could not be verified in storage. Refresh and check the file before trying again.');
+ notify(linked?'Reel removed and video deletion verified.':'Video deletion verified.');
 }
 function youtubeID(value){
  if(!value)return null;

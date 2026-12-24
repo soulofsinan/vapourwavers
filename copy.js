@@ -77,6 +77,12 @@
    if(seasonTheme==='custom'&&customTheme)style.setProperty('--custom-'+key,customTheme[key]);else style.removeProperty('--custom-'+key);
   }
   festiveMotion();
+  let year=document.querySelector('.season-year');
+  if(seasonTheme==='new-year'){
+   if(!year){year=document.createElement('div');year.className='season-year';year.setAttribute('aria-hidden','true');year.inert=true;document.body.prepend(year)}
+   const chosen=get('season_new_year_year','2027').trim();
+   year.textContent=/^\d{4}$/.test(chosen)?chosen:'2027';
+  }else year?.remove();
   const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':seasonTheme==='custom'&&customTheme?customTheme.background:'#180d22';
   let banner=document.querySelector('.season-banner');
   if(seasonTheme==='default'||(seasonTheme==='custom'&&!customTheme?.greeting)){banner?.remove();return}

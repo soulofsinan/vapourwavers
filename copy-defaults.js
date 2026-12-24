@@ -4,6 +4,7 @@
 window.vwCopyDefaults = {
  season_christmas_greeting:{group:'Seasons',label:'Christmas greeting',value:'Merry Christmas',max:70},
  season_new_year_greeting:{group:'Seasons',label:'New Year greeting',value:'Happy New Year',max:70},
+ season_new_year_year:{group:'Seasons',label:'New Year background year (4 digits)',value:'2027',max:4},
  nav_toggle:{group:'Navigation & footer',label:'Menu toggle',value:'Toggle menu',max:35},
  modal_close:{group:'Navigation & footer',label:'Close dialog',value:'Close',max:25},
  brand:{group:'Navigation & footer',label:'Brand name',value:'Vapourwavers',max:40},

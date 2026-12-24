@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/admin-app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=39">
-<script defer src="../data.js?v=36"></script><script defer src="../copy-defaults.js?v=39"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="studio.js?v=39"></script>
+<link rel="stylesheet" href="studio.css?v=40">
+<script defer src="../data.js?v=36"></script><script defer src="../copy-defaults.js?v=2027"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="studio.js?v=40"></script>
 </head>
 <body>
 <header class="studio-header"><button type="button" id="accountToggle" class="logo" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
@@ -109,12 +109,26 @@
 <div id="storageValues" hidden><div class="storage-stats"><div><small>Used</small><strong id="storageUsed"></strong></div><div><small>Estimated remaining</small><strong id="storageRemaining"></strong></div></div><progress id="storageBar" aria-label="Percentage of 1 GB reference used" max="100"></progress><p id="storageSummary"></p></div>
 <p id="storageStatus" role="status" aria-live="polite">Checking current media storage…</p>
 <details class="storage-info"><summary>Storage details</summary><p class="storage-explanation">Media bucket usage is an estimate against a 1 GB Free plan reference, not a billing quota or guarantee. Storage is averaged across the organization. Per-file limits: video 50 MB, thumbnail 5 MB.</p></details>
+<section class="inventory-panel" aria-labelledby="supabaseFilesTitle">
+<div class="storage-heading"><h3 id="supabaseFilesTitle">Uploaded videos</h3><button id="supabaseFilesRefresh" type="button" aria-label="Refresh Supabase videos">Refresh ↻</button></div>
+<p id="supabaseFilesStatus" role="status" aria-live="polite">Loading video metadata…</p>
+<div id="supabaseFilesList" class="inventory-files"></div>
+<div id="supabaseFilesPages" class="inventory-pages" hidden><button id="supabaseFilesPrev" type="button">Previous</button><span id="supabaseFilesPage"></span><button id="supabaseFilesNext" type="button">Next</button></div>
+<p class="storage-explanation">Only app-managed MP4 videos are listed. Thumbnails are retained unless their published reel is removed and no other reel uses them.</p>
+</section>
 </section><section id="r2StorageUsage" class="list" aria-labelledby="r2StorageTitle">
 <div class="storage-heading"><div><h2 id="r2StorageTitle">Cloudflare R2 storage</h2><small>Standard · 10 GB-month free reference</small></div><button id="refreshR2Storage" type="button" title="Refresh current Cloudflare R2 usage">Refresh ↻</button></div>
 <div class="storage-plan"><span>Application upload ceiling</span><strong id="r2AppLimit">8 GB (planned)</strong></div>
 <div id="r2StorageValues" hidden><div class="storage-stats"><div><small>Used</small><strong id="r2StorageUsed"></strong></div><div><small>Available under app limit</small><strong id="r2StorageRemaining"></strong></div></div><progress id="r2StorageBar" aria-label="Percentage of R2 application storage limit used" max="100"></progress><p id="r2StorageSummary"></p></div>
 <p id="r2StorageStatus" role="status" aria-live="polite">Not connected. R2 usage is not available.</p>
 <details class="storage-info"><summary>Storage details</summary><p class="storage-explanation">Cloudflare R2 Standard includes a 10 GB-month storage free allowance. The application ceiling is 8 GB to leave headroom. Once R2 is connected, the usage and ceiling shown here come from the verified app endpoint. Actual Cloudflare billing is separate and also depends on operations. Choose R2 or Supabase for each new video in Step 2. Thumbnails remain on Supabase; existing videos stay where they are unless replaced.</p></details>
+<section class="inventory-panel" aria-labelledby="r2FilesTitle">
+<div class="storage-heading"><h3 id="r2FilesTitle">Uploaded videos</h3><button id="r2FilesRefresh" type="button" aria-label="Refresh Cloudflare R2 videos">Refresh ↻</button></div>
+<p id="r2FilesStatus" role="status" aria-live="polite">Loading video metadata…</p>
+<div id="r2FilesList" class="inventory-files"></div>
+<div id="r2FilesPages" class="inventory-pages" hidden><button id="r2FilesPrev" type="button">Previous</button><span id="r2FilesPage"></span><button id="r2FilesNext" type="button">Next</button></div>
+<p class="storage-explanation">Only app-managed MP4 videos are listed. Thumbnails are retained unless their published reel is removed and no other reel uses them.</p>
+</section>
 </section></div></div><dialog id="packageEditor" aria-labelledby="packageFormTitle"><div class="package-editor-heading"><h2 id="packageFormTitle">New package</h2><button type="button" id="closePackageEditor" aria-label="Close package editor">×</button></div><form id="packageForm">
 <label>Package name<input name="packageName" required maxlength="40" placeholder="Enter a name"></label>
 <label id="regularPriceField"><span id="packagePriceLabel">Price in rupees</span><input name="price" type="number" min="0" max="999999" inputmode="numeric" required placeholder="0"></label>

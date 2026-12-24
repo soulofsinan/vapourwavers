@@ -88,11 +88,13 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   await admin.locator('[data-theme=new-year]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('New Year is active'));
   await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='new-year',{},{timeout:6000});
   assert.equal(await publicPage.locator('.season-banner-label').textContent(),'Happy New Year');
+  assert.equal(await publicPage.locator('.season-year').count(),1);assert.equal(await publicPage.locator('.season-year').textContent(),'2027');assert.equal(await publicPage.locator('.season-year').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
   assert.equal(await publicPage.locator('.season-banner-motif').first().evaluate(e=>getComputedStyle(e).animationName),'none');
   await publicPage.setViewportSize({width:390,height:844});if(process.env.VW_SCREENSHOTS)await publicPage.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'newyear-phone.png')});
   for(const name of ['gallery.html','places.html','packages.html','contact.html','reels.html']){
    await publicPage.goto(origin+'/'+name);await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='new-year');
    assert.equal(await publicPage.locator('.season-banner-label').textContent(),'Happy New Year');
+  assert.equal(await publicPage.locator('.season-year').count(),1);assert.equal(await publicPage.locator('.season-year').textContent(),'2027');assert.equal(await publicPage.locator('.season-year').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
    if(name==='reels.html')assert(await publicPage.locator('.season-banner').isHidden());
    else assert(await publicPage.locator('.season-banner').isVisible());
   }
@@ -112,7 +114,7 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   await admin.evaluate(()=>{window.__mock.failSeason=false});await admin.locator('#retrySeason').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('New Year is active'));
   await admin.locator('[data-theme=default]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
   await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='default',{},{timeout:6000});assert.equal(await publicPage.locator('.season-banner').count(),0);
-  assert.equal(await publicPage.locator('.season-motion').count(),0);
+  assert.equal(await publicPage.locator('.season-motion').count(),0);assert.equal(await publicPage.locator('.season-year').count(),0);
   await admin.locator('#editCustomTheme').click();await admin.locator('#customThemeForm').waitFor({state:'visible'});
   await admin.locator('#customThemeForm [name=name]').fill('Onam celebration');
   await admin.locator('#customThemeForm [name=background]').fill('#ffffff');assert(await admin.locator('#saveCustomTheme').isDisabled());
@@ -128,7 +130,7 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   assert.equal(await admin.locator('body').getAttribute('data-season-theme'),null);
   if(process.env.VW_SCREENSHOTS)await admin.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'custom-saved.png')});
   await admin.locator('[data-theme=default]').click();await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='default');
-  assert.equal(await publicPage.locator('.season-motion').count(),0);
+  assert.equal(await publicPage.locator('.season-motion').count(),0);assert.equal(await publicPage.locator('.season-year').count(),0);
   assert.equal(await publicPage.locator('body').evaluate(e=>e.style.getPropertyValue('--custom-background')),'');
   await admin.reload();await admin.locator('#studio').waitFor({state:'visible'});await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
   assert.equal(await admin.locator('#customThemeTitle').textContent(),'Onam celebration');
@@ -143,5 +145,5 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   assert.equal(await publicPage.locator('body').getAttribute('data-season-theme'),'default');assert.equal(await publicPage.locator('.season-banner').count(),0);
   assert.deepEqual(errors,[]);
   console.log('PASS reusable Seasons UI: authenticated admin catalog, default/Christmas/New Year manual switch, one editor-policy setting only, same-browser live public refresh, reload persistence, all public pages, responsive bounds, reduced motion, failed save & invalid value safe, no package changes; falling snow, fireworks, reduced-motion/Default removal, custom creator contrast, safe greeting, save, reload and reuse.');
- }finally{await browser?.close();server.close()}
+ }finally{await publicPage?.unrouteAll({behavior:'ignoreErrors'});await admin?.unrouteAll({behavior:'ignoreErrors'});await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

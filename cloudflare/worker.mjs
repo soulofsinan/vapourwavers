@@ -32,6 +32,19 @@ async function usage(bucket){
  }
  throw Error('Bucket listing exceeds safety limit');
 }
+async function videoInventory(bucket,cursor){
+ if(cursor!=null&&(typeof cursor!=='string'||!cursor||cursor.length>4096))return json(400,{error:'Invalid inventory cursor'});
+ const page=await bucket.list({limit:250,cursor:cursor||undefined});
+ if(!Array.isArray(page.objects))throw Error('Incomplete video listing');
+ const files=[];
+ for(const object of page.objects){
+  if(!KEY.test(object.key))continue;
+  if(!Number.isSafeInteger(object.size)||object.size<0)throw Error('Unknown video size');
+  files.push({path:object.key,size:object.size});
+ }
+ if(page.truncated&&(!page.cursor||page.cursor===cursor))throw Error('Incomplete video listing');
+ return json(200,{files,nextCursor:page.truncated?page.cursor:null});
+}
 async function locked(bucket,operation){
  // Fail closed on a stale lock; no automatic expiry during in-flight uploads.
  const lock=await bucket.put(LOCK,new Uint8Array(0),{onlyIf:newOnly(),storageClass:'Standard'});
@@ -104,7 +117,7 @@ async function remove(bucket,key,token){
 }
 export default {
  async fetch(request,env){
-  const path=new URL(request.url).pathname;
+  const requestURL=new URL(request.url),path=requestURL.pathname;
   const route=/^\/(media|upload)\/([^/]+)$/.exec(path);
   const key=route?.[2],media=route?.[1]==='media';
   try{
@@ -113,17 +126,18 @@ export default {
     if(request.method==='GET'||request.method==='HEAD')return await serve(request,env.MEDIA,key);
     return publicProblem(405,'Method not allowed');
    }
-   const isUsage=path==='/usage',isUpload=route?.[1]==='upload'&&KEY.test(key);
-   if(!isUsage&&!isUpload)return json(404,{error:'Not found'});
+   const isUsage=path==='/usage',isInventory=path==='/videos',isUpload=route?.[1]==='upload'&&KEY.test(key);
+   if(!isUsage&&!isInventory&&!isUpload)return json(404,{error:'Not found'});
    const origin=request.headers.get('Origin');
    if(origin&&origin!==ORIGIN)return json(403,{error:'Origin not permitted'});
    if(request.method==='OPTIONS'){
     const h=adminHeaders();h.set('Access-Control-Allow-Methods','GET, PUT, DELETE, OPTIONS');h.set('Access-Control-Allow-Headers','Authorization, Content-Type');return new Response(null,{status:204,headers:h})
    }
-   if(isUsage&&request.method!=='GET'||isUpload&&!['PUT','DELETE'].includes(request.method))return json(405,{error:'Method not allowed'});
+   if((isUsage||isInventory)&&request.method!=='GET'||isUpload&&!['PUT','DELETE'].includes(request.method))return json(405,{error:'Method not allowed'});
    const token=await authorized(request);
    if(!token)return json(403,{error:'Approved editor required'});
    if(isUsage)return json(200,await usage(env.MEDIA));
+   if(isInventory)return await videoInventory(env.MEDIA,requestURL.searchParams.get('cursor'));
    return request.method==='PUT'?await upload(request,env.MEDIA,key):await remove(env.MEDIA,key,token);
   }catch(error){console.error('Media request failed',error?.name||'Error');return media?publicProblem(503,'Media unavailable'):json(503,{error:'Media storage temporarily unavailable'})}
  }
