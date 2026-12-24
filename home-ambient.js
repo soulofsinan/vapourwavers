@@ -6,18 +6,20 @@
  if(!deck)return;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),dialog=document.querySelector('dialog');
  let video=null,canvas=null,context=null,timer=0,lastTime=-1,failed=null,pageAway=false,visible=true;
- const delay=160; // ~6 fps is enough for a heavily blurred backdrop.
+ const delay=66; // Up to 15 fps, on a tiny canvas using the active decoder.
  const mediaEvents=['playing','loadeddata','canplay','timeupdate','pause','ended','emptied','error','waiting','stalled'];
  function remove(){
   clearTimeout(timer);timer=0;lastTime=-1;
   if(canvas){canvas.remove();canvas.width=canvas.height=0;canvas=null;context=null;}
  }
- function eligible(){
-  return body.dataset.videoBackdrop==='on'&&body.style.getPropertyValue('--video-backdrop-opacity')!=='0'&&!pageAway&&!document.hidden&&visible&&!reduce.matches&&!body.classList.contains('paused')&&!deck.hidden&&!dialog?.open&&video&&video!==failed&&!video.paused&&!video.ended&&video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0;
+ function backdropEnabled(){
+  return body.dataset.videoBackdrop==='on'&&body.style.getPropertyValue('--video-backdrop-opacity')!=='0'&&!pageAway&&!document.hidden&&visible&&!reduce.matches&&!body.classList.contains('paused')&&!deck.hidden&&!dialog?.open;
  }
+ function eligible(){return backdropEnabled()&&video&&video!==failed&&!video.paused&&!video.ended&&video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0}
+ function holdFrame(){return backdropEnabled()&&canvas&&video&&video!==failed}
  function draw(){
   timer=0;
-  if(!eligible()){remove();return}
+  if(!eligible()){if(holdFrame())return;remove();return}
   try{
    const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight),scale=Math.min(1,240/Math.max(w,h)),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
    if(!canvas){
@@ -36,18 +38,27 @@
   }catch{failed=video;remove()}
  }
  function sync(){
-  if(!eligible()){remove();return}
+  if(!eligible()){if(holdFrame())return;remove();return}
   if(!timer)draw();
  }
  function onMedia(event){
-  // Do not spin a timer while the single source is paused, buffering or lost.
-  if(['pause','ended','emptied','error','waiting','stalled'].includes(event.type)){remove();return}
+  if(event.type==='error'){failed=video;remove();return}
+  // During buffering keep the last displayed frame, and resume on the
+  // next media event. Explicit clearSource, hide, pause or theme off
+  // still removes the backdrop immediately.
+  if(['pause','ended','emptied','waiting','stalled'].includes(event.type)){
+   clearTimeout(timer);timer=0;if(!holdFrame())remove();return;
+  }
   sync();
  }
  function setSource(next){
   if(video===next){sync();return}
   if(video)for(const event of mediaEvents)video.removeEventListener(event,onMedia);
-  remove();video=next;failed=null;
+  // Preserve the current softly blurred frame while the preloaded next
+  // decoder starts, but never hold stale footage if the feature is off.
+  if(next&&canvas&&backdropEnabled()){clearTimeout(timer);timer=0;lastTime=-1}
+  else remove()
+  video=next;failed=null;
   if(video)for(const event of mediaEvents)video.addEventListener(event,onMedia);
   sync();
  }

@@ -616,3 +616,7 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .index .intro .home-specials-list a:hover{background:transparent}
 .index .intro .home-specials-validity{font-size:12px;line-height:1.45;color:#f3d2ae;padding:0;margin:6px 0 10px;max-width:none}
 @media(max-width:760px){.index .intro .home-specials{margin-top:10px}}
+
+/* Never paint a stale or partially rendered GPU canvas over the CSS deck. */
+.index .deck:not(.lit) > .stage-webgl{visibility:hidden}
+.index .deck.lit > .stage-webgl{visibility:visible}

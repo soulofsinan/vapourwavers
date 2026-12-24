@@ -5,6 +5,7 @@ const buttons=[...deck.querySelectorAll('button')];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const canvas=document.createElement('canvas');
 canvas.setAttribute('aria-hidden','true');
+canvas.className='stage-webgl';
 const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
 if(context && buttons.length) mount().catch(error=>{deck.classList.remove('lit');canvas.remove();console.warn(error)});
 
@@ -208,10 +209,13 @@ async function mount(){
  for(let i=0;i<pos.count;i++)face.attributes.uv.setXY(i,pos.getX(i)/2.095+.5,pos.getY(i)/3.275+.5);
  const metal=new T.MeshPhongMaterial({color:0xb9908d,specular:0xffe7c0,shininess:84});
  const edgeMetal=new T.MeshPhongMaterial({color:0x563045,specular:0xf8c4e6,shininess:48});
+ let lastDepthCard=null;
  const reels=buttons.map(()=>{
   const body=new T.Mesh(frame,[metal,edgeMetal]);
   const print=new T.Mesh(face,new T.MeshPhongMaterial({color:0xf8ffff,specular:0x17101c,shininess:28,emissive:0x666666}));
   print.position.z=.050;
+  // Clear depth once for this complete card (its frame has two materials).
+  body.onBeforeRender=()=>{if(lastDepthCard!==body){renderer.clearDepth();lastDepthCard=body}};
   body.add(print);rig.add(body);
   return body;
  });
@@ -228,11 +232,11 @@ async function mount(){
  });
  deck.prepend(canvas);
  const pointer=new T.Vector2(),ray=new T.Raycaster();
- let goal=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front')),current=goal,elapsed=0,previous=0,raf=0,visible=true,tilt=0,pitch=0;
+ let goal=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front')),current=goal,elapsed=0,previous=0,raf=0,frameTimer=0,visible=true,tilt=0,pitch=0;
  const paused=()=>reduce.matches||document.body.classList.contains('paused');
  // Allocate only the visible sheets and one muted decoder. The canvas already
  // contains the cropped poster; the first successful frame replaces it.
- let playing=null,renderOrder=[];
+ let playing=null,standby=null,renderOrder=[],contextLost=false,renderFailed=false;
  function paint(i,source){
   const sheet=sheets.get(i);
   if(!sheet)return;
@@ -275,26 +279,45 @@ async function mount(){
   mat.emissiveMap=mat.map=null;
   sheet.ctx.canvas.width=0;
  }
- function stopMovie(){
+ function makeVideo(index){
+  const video=document.createElement('video');
+  video.muted=true;video.defaultMuted=true;video.playsInline=true;
+  video.loop=true;video.crossOrigin='anonymous';video.preload='auto';
+  video.src=items[index].movie;video.load();
+  return {video,index,url:items[index].movie,last:0,ready:false};
+ }
+ function release(entry){
+  if(!entry)return;entry.video.pause();entry.video.removeAttribute('src');entry.video.load();
+ }
+ function clearStandby(){if(standby){release(standby);standby=null}}
+ function warmNext(index){
+  const next=count>1?(index+1)%count:-1;
+  if(next<0||!items[next]?.movie){clearStandby();return}
+  if(standby?.index===next&&standby.url===items[next].movie)return;
+  clearStandby();standby=makeVideo(next);
+ }
+ function stopMovie({keepFrame=false,nextVideo=null}={}){
   if(!playing)return;
-  const {video,index}=playing;
-  playing=null;window.vwHomeAmbient?.clearSource(video);video.pause();video.removeAttribute('src');video.load();
-  paint(index,sheets.get(index)?.image);
+  const {video,index,ready}=playing;playing=null;
+  if(nextVideo)window.vwHomeAmbient?.setSource(nextVideo);
+  else window.vwHomeAmbient?.clearSource(video);
+  release({video});
+  if(!keepFrame||!ready)paint(index,sheets.get(index)?.image);
  }
  function preview(i,now){
-  if(playing&&playing.index!==i)stopMovie();
-  if(i<0||!items[i].movie)return;
-  if(!playing){
-   const video=document.createElement('video');
-   video.muted=true;video.defaultMuted=true;video.playsInline=true;
-   video.loop=true;video.crossOrigin='anonymous';
-   playing={video,index:i,last:0,ready:false};
-   video.src=items[i].movie;
-   window.vwHomeAmbient?.setSource(video);
-   video.play().catch(()=>{}); // Low power mode may allow only click-to-play.
+  if(i<0||!items[i]?.movie){stopMovie();clearStandby();return}
+  if(playing?.index!==i){
+   // The next card is already buffered while the current film plays.
+   // Hand off at transition start, not after the card finishes moving.
+   const prepared=standby?.index===i&&standby.url===items[i].movie?standby:makeVideo(i);
+   if(prepared===standby)standby=null;else clearStandby();
+   stopMovie({keepFrame:true,nextVideo:prepared.video});
+   playing=prepared;window.vwHomeAmbient?.setSource(prepared.video);
+   prepared.video.play().catch(()=>{});
+   warmNext(i);
   }
   const {video}=playing;
-  if(!video.paused&&video.readyState>=2&&video.videoWidth&&now-playing.last>=46){
+  if(!video.paused&&video.readyState>=2&&video.videoWidth&&now-playing.last>=40){
    paint(i,video);playing.ready=true;playing.last=now;
   }
  }
@@ -311,23 +334,28 @@ async function mount(){
    if(playing?.index===i)stopMovie();
    unload(i);
   }
+  if(standby&&next[standby.index]?.movie!==standby.url)clearStandby();
   items=next;count=items.length;
+  if(playing)warmNext(playing.index);
   for(const i of captionChanges)if(sheets.has(i))paint(i,playing?.index===i&&playing.ready?playing.video:sheets.get(i)?.image);
   if(changedCount){
    goal=current=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front'));
   }
   reels.forEach((item,i)=>{if(i>=count)item.visible=false});
-  if(count)fit();else{stopMovie();renderOrder=[];renderer.clear();deck.dataset.renderedCards='0';}
+  if(count)fit();else{stopMovie();renderOrder=[];if(!contextLost&&!renderFailed)renderer.clear();deck.dataset.renderedCards='0';deck.classList.remove('lit');}
   wake();
  }
  window.addEventListener('stageitems',updateItems);
  function draw(now){
   raf=0;
-  if(!count||!visible||document.hidden||document.querySelector('dialog[open]')){stopMovie();return}
-  if(!paused()&&goal===current&&now-previous<30){wake();return}
-  const dt=Math.min((now-previous)/1000,.08);previous=now;
+  const drawStart=performance.now();
+  if(!count||!visible||contextLost||renderFailed||document.hidden||document.querySelector('dialog[open]')){stopMovie();clearStandby();return}
+
+  // Progress the card transition by elapsed real time, even when the GPU
+  // misses frames. Cap decorative bobbing independently from interpolation.
+  const dt=previous?Math.max(0,(now-previous)/1000):.016;previous=now;
   const still=paused();
-  if(!still)elapsed+=dt;
+  if(!still)elapsed+=Math.min(dt,.10);
   const k=still?1:1-Math.exp(-dt*7.5);
   current+=(goal-current)*k;
   if(Math.abs(current-goal)<.001)current=goal;
@@ -358,7 +386,7 @@ async function mount(){
   });
   const rendered=String(reels.reduce((total,item)=>total+Number(item.visible),0));
   if(deck.dataset.renderedCards!==rendered)deck.dataset.renderedCards=rendered;
-  preview(still||Math.abs(goal-current)>.08?-1:((goal%count)+count)%count,now);
+  preview(still||!deck.classList.contains('lit')?-1:((goal%count)+count)%count,now);
   // Sort by slot distance, including during a transition. A neighboring
   // frame must never cut through the surface of the foreground film.
   // Each opaque card has its own depth buffer pass so its bevel, art and
@@ -367,19 +395,38 @@ async function mount(){
    const da=Math.abs(wrap(reels.indexOf(a)-current)),db=Math.abs(wrap(reels.indexOf(b)-current));
    return db-da||reels.indexOf(a)-reels.indexOf(b);
   });
-  renderer.clear();
-  for(const item of renderOrder)item.visible=false;
-  for(const item of renderOrder){
-   item.visible=true;renderer.clearDepth();renderer.render(scene,camera);item.visible=false;
+  // A single scene traversal preserves back-to-front layering while each
+  // opaque card resets depth on its first draw. Avoid seven full renders
+  // per frame, which overwhelms mobile and software-rendered GPUs.
+  renderOrder.forEach((item,index)=>{
+   item.renderOrder=index*3+1;item.children[0].renderOrder=index*3+2;
+   const glint=item.children[1];
+   if(glint){glint.visible=index===renderOrder.length-1;glint.renderOrder=index*3+3;}
+  });
+  lastDepthCard=null;
+  renderer.clear();renderer.render(scene,camera);
+  // Reveal the GPU surface only once a complete frame exists. The DOM
+  // fallback remains the sole visible stage during startup or restoration.
+  if(!deck.classList.contains('lit'))deck.classList.add('lit');
+  if(!still){
+   // Let the browser present the finished frame and service input/timers
+   // before submitting another expensive draw, especially on a slow GPU.
+   const delay=Math.max(24,Math.min(120,performance.now()-drawStart));
+   frameTimer=setTimeout(()=>{frameTimer=0;wake()},delay);
   }
-  for(const item of renderOrder)item.visible=true;
-  if(!still)raf=requestAnimationFrame(draw);
  }
- function wake(){if(!raf)raf=requestAnimationFrame(draw)}
+ function safeDraw(now){
+  try{draw(now)}catch(error){
+   renderFailed=true;stopMovie();clearStandby();deck.classList.remove('lit');delete deck.dataset.renderedCards;
+   console.warn('Stage renderer unavailable; using the 3D CSS stage.',error);
+  }
+ }
+ function wake(){if(!raf&&!frameTimer&&!contextLost&&!renderFailed)raf=requestAnimationFrame(safeDraw)}
  function fit(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
-  if(!w||!h)return;
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,1350/w));
+  if(!w||!h||contextLost||renderFailed)return;
+  // Bound work on high-DPI screens; the beveled design stays the same.
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.25,1050/w,Math.sqrt(750000/(w*h))));
   renderer.setSize(w,h,false);camera.aspect=w/h;
   const span=count>=5?6.03:5.58;
   camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(4.54,span/camera.aspect)/14.5));
@@ -414,14 +461,20 @@ async function mount(){
   e.stopImmediatePropagation();
   if(hit)buttons[reels.indexOf(hit.object)].click();
  },true);
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();visible=false;stopMovie();deck.classList.remove('lit');delete deck.dataset.renderedCards});
- canvas.addEventListener('webglcontextrestored',()=>{visible=true;deck.classList.add('lit');fit()});
- deck.classList.add('lit');fit();
+ canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();contextLost=true;cancelAnimationFrame(raf);clearTimeout(frameTimer);raf=frameTimer=0;stopMovie();clearStandby();
+  deck.classList.remove('lit');delete deck.dataset.renderedCards;
+ });
+ canvas.addEventListener('webglcontextrestored',()=>{
+  contextLost=false;renderFailed=false;previous=0;
+  goal=current=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front'));fit();
+ });
+ fit();
  addEventListener('pagehide',e=>{
-  stopMovie();
+  stopMovie();clearStandby();
   if(e.persisted)return;
   window.removeEventListener('stageitems',updateItems);
-  cancelAnimationFrame(raf);size.disconnect();watch.disconnect();changes.disconnect();
+  cancelAnimationFrame(raf);clearTimeout(frameTimer);size.disconnect();watch.disconnect();changes.disconnect();
   glow.dispose();highlights.forEach(s=>s.material.dispose());frame.dispose();face.dispose();metal.dispose();edgeMetal.dispose();buttons.forEach((b,i)=>unload(i));
   reels.forEach(r=>r.children[0].material.dispose());renderer.dispose();
  });

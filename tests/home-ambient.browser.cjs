@@ -16,7 +16,8 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
    await ctx.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
    await ctx.addInitScript(()=>{
     const playing=new Set(),play=HTMLMediaElement.prototype.play,pause=HTMLMediaElement.prototype.pause,draw=CanvasRenderingContext2D.prototype.drawImage;
-    const ids=new WeakMap();let counter=0;
+    const ids=new WeakMap(),load=HTMLMediaElement.prototype.load;let counter=0;
+    window.preloaded=[];HTMLMediaElement.prototype.load=function(){if(this.src&&this.getAttribute('src'))window.preloaded.push({id:id(this),src:this.src,t:performance.now()});return load.call(this)};
     window.ambientFrames=[];window.previewMax=0;window.previewNow=0;window.playCalls=0;
     const id=el=>{if(!ids.has(el))ids.set(el,++counter);return ids.get(el)};
     HTMLMediaElement.prototype.play=function(){window.playCalls++;const result=play.call(this);result?.then(()=>{if(!this.paused){playing.add(this);window.previewNow=playing.size;window.previewMax=Math.max(window.previewMax,playing.size)}},()=>{});return result};
@@ -46,6 +47,8 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
    await page.waitForFunction(()=>window.previewNow===1,{},{timeout:10000});
    assert.equal(await page.locator('.home-video-backdrop').count(),0);assert.equal(await page.evaluate(()=>window.ambientFrames.length),0);
    const calls=await page.evaluate(()=>window.playCalls);
+   await page.waitForFunction(()=>new Set(window.preloaded.map(x=>x.src)).size===2);
+   assert.equal(await page.evaluate(()=>window.previewMax),1,'Only current film plays; next is preloaded');
    await page.evaluate(()=>{document.body.dataset.videoBackdrop='on';window.dispatchEvent(new Event('sitecopychange'))});
    await page.waitForFunction(()=>window.ambientFrames.length>=3,{},{timeout:10000});
    assert.equal(await page.locator('.home-video-backdrop').count(),1);
@@ -67,7 +70,7 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
 
    for(const [width,height] of [[390,844],[1280,800]]){
     await page.setViewportSize({width,height});await page.keyboard.press('Tab');await front.focus();await page.waitForTimeout(400);
-    const rect=await backdrop.boundingBox();assert.equal(Math.round(rect.width),width);assert.equal(Math.round(rect.height),height);
+    await page.waitForFunction(({width,height})=>{const e=document.querySelector('.home-video-backdrop');if(!e)return false;const r=e.getBoundingClientRect();return Math.round(r.width)===width&&Math.round(r.height)===height},{width,height});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(process.env.VW_SCREENSHOTS){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'ambient-'+(webgl?'gl':'css')+'-'+width+'.png')})}
    }

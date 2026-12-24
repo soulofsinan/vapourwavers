@@ -101,6 +101,26 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
    const keyboardFront=await front();await page.waitForTimeout(4350);assert.equal(await front(),keyboardFront);
    await page.locator('.deck [data-slot="front"]').evaluate(b=>b.blur());
    await page.emulateMedia({reducedMotion:'reduce'});const staticFront=await front();await page.waitForTimeout(4350);assert.equal(await front(),staticFront);
+   if(webgl){
+    const stableFront=await front();
+    const available=await page.evaluate(()=>{
+     const canvas=document.querySelector('.stage-webgl');
+     window.lossExt=canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+     if(!window.lossExt)return false;
+     window.lossExt.loseContext();return true;
+    });
+    if(available){
+     await page.waitForFunction(()=>!document.querySelector('.deck').classList.contains('lit'));
+     assert.equal(await page.locator('.stage-webgl').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+     assert.equal(await page.locator('.deck [data-slot=front]').evaluate(e=>getComputedStyle(e).opacity),'1');
+     assert.equal(await front(),stableFront);
+     await page.waitForTimeout(350);await page.evaluate(()=>window.lossExt.restoreContext());
+     await page.waitForFunction(()=>document.querySelector('.deck').classList.contains('lit')&&document.querySelector('.deck').dataset.renderedCards==='7',undefined,{timeout:20000});
+     assert.equal(await page.locator('.stage-webgl').evaluate(e=>getComputedStyle(e).visibility),'visible');
+     assert.equal(await front(),stableFront);
+     console.log('PASS context recovery: CSS and GPU never overdraw, selected card retained.');
+    }
+   }
    assert.deepEqual(errors,[]);await ctx.unrouteAll({behavior:'ignoreErrors'});await browser.close();browser=null;rows=films;
    console.log('PASS layered deck '+(webgl?'WebGL':'CSS')+': actual card counts 2–9, seven visible layers, phone/tablet/desktop geometry, 4s touch autoplay, pause, keyboard and reduced motion; single preview decoder.');
   }
