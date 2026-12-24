@@ -4,7 +4,7 @@ const {chromium}=require(process.env.VW_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..'), fixtures=fs.readFileSync(path.join(__dirname,'admin-studio.browser.cjs'),'utf8');
 const sample={id:'00000000-0000-4000-8000-000000000009',name:'Studio Test <img>',phone:'+919987654321',package_name:'Demo Package',price_rupees:899,shoot_at:'2027-01-01T08:30:00Z',status:'new',notes:'Synthetic venue <img>',created_at:'2026-12-23T08:00:00Z'};
 const mock=fixtures.split('const mock=String.raw\x60')[1].split('\x60;\n(async()=>')[0].replace('rpc:async(fn,args)=>{',
- 'rpc:async(fn,args)=>{if(fn==="list_booking_requests")return ok(window.__request?[window.__request]:[window.__request='+JSON.stringify(sample)+']);if(fn==="set_booking_request_status"){if(args.p_id!==window.__request.id||args.p_expected!==window.__request.status)return ok(false);window.__request.status=args.p_next;return ok(true);}');
+ 'rpc:async(fn,args)=>{if(fn==="list_booking_requests"&&window.__bookingError)return {error:{message:"Synthetic failure"}};if(fn==="list_booking_requests"&&window.__bookingEmpty)return ok([]);if(fn==="list_booking_requests")return ok(window.__request?[window.__request]:[window.__request='+JSON.stringify(sample)+']);if(fn==="set_booking_request_status"){if(args.p_id!==window.__request.id||args.p_expected!==window.__request.status)return ok(false);window.__request.status=args.p_next;return ok(true);}');
 const posts=[];
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://local');
@@ -28,7 +28,7 @@ const server=http.createServer((req,res)=>{
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/tmp/chromium'});
-  const page=await browser.newPage({viewport:{width:390,height:850}});
+  const page=await browser.newPage({viewport:{width:390,height:850},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await page.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
   await page.route('**/*',route=>{
    const u=new URL(route.request().url());
@@ -51,11 +51,20 @@ const server=http.createServer((req,res)=>{
   const submit=page.getByRole('button',{name:'Send booking request'});
   await submit.click();assert.equal(posts.length,0);
   const consent=page.getByRole('checkbox',{name:/Use these details/});
-  await consent.check();await submit.click();
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:850});
+   await consent.scrollIntoViewIfNeeded();
+   const hit=await consent.evaluate(el=>{const r=el.getBoundingClientRect();const style=getComputedStyle(el);return {appearance:style.appearance,padding:style.padding,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}});
+   assert.notEqual(hit.appearance,'none','Native checkbox appearance must not be reset');
+   assert.equal(hit.hit,true);
+   await consent.tap();assert.equal(await consent.isChecked(),true);
+   await page.locator('.booking-consent span').tap();assert.equal(await consent.isChecked(),false);
+  }
+  await consent.tap();await submit.click();
   await page.getByText(/package or offer changed/i).waitFor();
   await page.locator('.booking-offer-price').filter({hasText:'899'}).waitFor();
   assert.equal(await consent.isChecked(),false);
-  await consent.check();await submit.click();
+  await page.locator('.booking-consent span').tap();assert.equal(await consent.isChecked(),true);await submit.click();
   await page.getByText(/Your booking is not confirmed yet/).waitFor();
   assert.equal(posts.length,2);assert.equal(posts[1].p_quote,899);assert.equal(posts[1].p_phone,'9987654321');
   assert.match(page.url(),/contact\.html\?package=1$/);assert.doesNotMatch(page.url(),/9987654321|Dummy/i);
@@ -84,10 +93,17 @@ const server=http.createServer((req,res)=>{
    await page.locator('#settings').waitFor();
   }
   await page.locator('#settingsBack').click();await page.locator('#bookings').waitFor();
-  for(const width of [320,390,1100]){
+  for(const width of [320,390,820,1100]){
    await page.setViewportSize({width,height:850});
    assert.ok(await nav.evaluate(el=>el.scrollWidth<=el.clientWidth));
+   assert.ok(await page.locator('#bookings').evaluate(el=>el.scrollWidth<=el.clientWidth));
   }
+  await page.evaluate(()=>window.__bookingError=true);
+  await page.locator('[data-booking-refresh]').click();
+  await page.getByText('Could not load requests.',{exact:false}).waitFor();
+  await page.evaluate(()=>{window.__bookingError=false;window.__bookingEmpty=true;});
+  await page.locator('[data-booking-refresh]').click();
+  await page.getByText('No booking requests yet.',{exact:true}).waitFor();
   console.log('Booking browser: known-package form, consent, stale offer, private POST, request confirmation, Studio statuses, separate WhatsApp, Settings subnav and sizes.');
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

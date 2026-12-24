@@ -7,3 +7,8 @@
 .booking-form #bookingResult{overflow-wrap:anywhere}
 .booking-form #bookingResult:empty{display:none}
 #booking{scroll-margin-top:6rem}
+
+.booking-form label.booking-consent{display:flex;gap:.8rem;align-items:center;min-height:54px;padding:.8rem;border:1px solid #795c84;border-radius:.75rem;cursor:pointer;touch-action:manipulation}
+.booking-form .booking-consent input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;display:inline-block;box-sizing:border-box;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;margin:0;border:revert;border-radius:revert;background:revert;flex:0 0 24px;accent-color:#934aca;cursor:pointer;touch-action:manipulation}
+.booking-form .booking-consent:focus-within{outline:2px solid currentColor;outline-offset:3px}
+.booking-form .booking-consent:has(input:checked){border-color:currentColor}

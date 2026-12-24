@@ -10,22 +10,31 @@ export function mountBookingInbox(host,api){
  function el(tag,content){
   const n=doc.createElement(tag);if(content)n.textContent=content;return n;
  }
- function sync(){refresh.disabled=more.disabled=busy;more.hidden=!cursor;}
+ function sync(){refresh.disabled=more.disabled=busy;more.hidden=!cursor;list.querySelectorAll('button').forEach(b=>b.disabled=busy);list.setAttribute('aria-busy',String(busy));}
  function draw(row){
-  const item=el('article'), head=el('header'), badge=el('span',stateLabel[row.status]||'Unknown');
-  badge.className='booking-state';head.append(el('h2',row.name),badge);
-  const tel=el('a',row.phone);
+  const item=el('article'), head=el('div'), badge=el('span',stateLabel[row.status]||'Unknown');
+  item.className='booking-request-card';head.className='booking-card-heading';
+  badge.className='booking-state';badge.dataset.state=row.status;
+  const identity=el('div');identity.append(el('small','CLIENT'),el('h2',row.name));
+  head.append(identity,badge);
+  const tel=el('a',row.phone);tel.className='booking-call';
   if(/^\+[1-9][0-9]{9,14}$/.test(row.phone)){tel.href='tel:'+row.phone;tel.textContent='Call '+row.phone;}
-  const quote=el('p',row.package_name+' · '+currency(row.price_rupees)+' at time of request');
-  item.append(head,tel,el('p','Requested shoot: '+dateText(row.shoot_at)),quote);
+  const details=el('dl');details.className='booking-facts';
+  function fact(label,value){const cell=el('div');cell.append(el('dt',label),el('dd',value));details.append(cell);}
+  fact('Shoot · India time',dateText(row.shoot_at));
+  fact('Package',row.package_name);
+  fact('Quoted price',currency(row.price_rupees));
+  item.append(head,tel,details);
   if(row.offer_until){
-   item.append(el('p',(row.offer_event?row.offer_event+' · ':'')+(Date.parse(row.offer_until)<=Date.now()?'Offer ended ':'Offer ends ')+dateText(row.offer_until)+' · 10% advance '+currency(row.advance_paise/100)+'. Confirmed price valid for one year from booking.'));
+   const offer=el('div');offer.className='booking-extra';
+   offer.append(el('strong','Offer at time of request'),el('p',(row.offer_event?row.offer_event+' · ':'')+(Date.parse(row.offer_until)<=Date.now()?'Offer ended ':'Offer ends ')+dateText(row.offer_until)+' · 10% advance '+currency(row.advance_paise/100)+'. Confirmed price valid for one year from booking.'));
+   item.append(offer);
   }
-  if(row.notes)item.append(el('p',row.notes));
-  item.append(el('small','Received '+dateText(row.created_at)));
+  if(row.notes){const note=el('div');note.className='booking-extra';note.append(el('strong','Client notes'),el('p',row.notes));item.append(note);}
+  const received=el('small','Received '+dateText(row.created_at));received.className='booking-received';item.append(received);
   const actions=el('div');actions.className='booking-actions';
   for(const next of transitions[row.status]||[]){
-   const b=el('button','Mark '+stateLabel[next].toLowerCase());b.type='button';
+   const b=el('button','Mark '+stateLabel[next].toLowerCase());b.type='button';b.dataset.action=next;
    b.onclick=async()=>{
     if(!active||busy)return;
     const token=epoch;
