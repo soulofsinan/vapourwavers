@@ -152,7 +152,7 @@ article aside{flex:none}
 #copySearchStatus{font-size:12px;margin-top:2px}
 .copy-row [aria-invalid=true]{outline:2px solid var(--red);outline-offset:2px}
 
-/* Automatic video-frame thumbnail and custom image override. */
+/* Explicitly selected video-frame and custom image thumbnail. */
 .thumbnail-state{padding:0 0 6px}
 #thumbnailStatus{font-size:12px;margin:0 0 8px}
 #thumbnailStatus.error{color:var(--red)}
@@ -612,3 +612,10 @@ nav{max-width:440px}
 .home-deck-actions{flex-wrap:wrap;margin-top:12px}
 .home-deck-actions button{min-height:44px}
 .home-deck-settings p[role=status]{font-size:13px}
+.frame-thumbnail-field{padding:12px;min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--bg);display:grid;gap:9px}
+.frame-thumbnail-field p{font-size:12px;margin:0;overflow-wrap:anywhere}
+.frame-thumbnail-field video{display:block;width:100%;height:min(36vh,280px);object-fit:contain;background:#0b0810;border-radius:10px}
+.frame-thumbnail-field label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0}
+.frame-thumbnail-field output{font-variant-numeric:tabular-nums;color:var(--secondary);font-size:12px}
+.frame-thumbnail-field input[type=range]{width:100%;min-width:0;margin:0;accent-color:var(--blue);padding:0}
+.frame-thumbnail-field button{min-height:44px}

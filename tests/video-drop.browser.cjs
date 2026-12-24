@@ -5,11 +5,11 @@ const card=src.slice(src.indexOf('function syncFileCards(){'),src.indexOf('funct
 const wiring=src.slice(src.indexOf('function sourceFileChanged(){'),src.indexOf('fields.sizeMB.onchange'));
 const html=fs.readFileSync('admin/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace('</body>',`<script src="video-drop.js"></script><script>
 const $=s=>document.querySelector(s),form=$('#upload'),fields=form.elements;
-let editing=null,lastVideoSource=null,videoDrop=null,thumbnailMode={value:'auto'};
+let editing=null,lastVideoSource=null,videoDrop=null,thumbnailMode={value:'frame'};
 let calls=0;
 const preview=(el,url)=>{el.src=url||'';el.hidden=!url;}, mb=n=>(n/1000000).toFixed(2)+' MB', discardVideo=()=>{};
 const applyThumbnailMode=()=>{},updatePublish=()=>{calls++;syncFileCards();$('#clearVideo').hidden=!fields.movie.files.length;};
-const syncSourceMode=()=>updatePublish(),resetWizardResult=()=>{};
+const syncSourceMode=()=>updatePublish(),resetWizardResult=()=>{},resetManualThumbnail=()=>{};
 ${card}
 ${wiring}
 $('#clearVideo').onclick=()=>{fields.movie.value='';videoDrop.reset();sourceFileChanged()};

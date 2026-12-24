@@ -228,12 +228,19 @@ function selectedVideoProvider(){
  return choice;
 }
 for(const radio of providerRadios)radio.onchange=()=>updatePublish();
-let thumbJob=null,automaticCover=null,automaticSource=null,lastVideoSource=null,customJob=null,customCover=null,customSource=null;
-function stopAutomaticThumbnail(){
- thumbJob?.controller.abort();thumbJob=null;automaticCover=null;automaticSource=null;
- $('#retryThumbnail').hidden=true;
- if(thumbnailMode.value==='auto')preview($('.previews img'),null);
+let frameJob=null,frameCover=null,frameCoverSource=null,frameChosenTime=null,lastVideoSource=null,customJob=null,customCover=null,customSource=null;
+const frameVideo=$('#thumbnailFrameVideo'),frameSlider=$('#thumbnailFrameTime'),frameClock=$('#thumbnailFrameClock'),frameStatus=$('#framePickerStatus'),useFrame=$('#useThumbnailFrame');
+let frameSource=null,frameURL='',frameLoad=null,frameSeek=null,frameSeekReady=false;
+function unloadFramePicker(){
+ frameLoad?.abort();frameSeek?.abort();frameLoad=frameSeek=null;frameSource=null;frameSeekReady=false;
+ frameVideo.pause();frameVideo.removeAttribute('src');frameVideo.load();
+ if(frameURL)URL.revokeObjectURL(frameURL);frameURL='';frameSlider.disabled=useFrame.disabled=true;
 }
+function invalidateFrame(){
+ frameJob?.controller.abort();frameJob=null;frameCover=null;frameCoverSource=null;frameChosenTime=null;
+ if(thumbnailMode.value==='frame')preview($('.cover-preview img'),null);
+}
+function resetManualThumbnail(){invalidateFrame();unloadFramePicker();$('#retryThumbnail').hidden=true;}
 function stopCustomThumbnail(){
  customJob?.controller.abort();customJob=null;customCover=null;customSource=null;
 }
@@ -264,33 +271,78 @@ function mediaReady(video,event,ready,signal){
   timeout=setTimeout(()=>{cleanup();reject(Error('Thumbnail capture timed out.'))},12000);
  });
 }
-async function captureThumbnail(file,signal){
- const video=document.createElement('video'),url=URL.createObjectURL(file);
- video.preload='auto';video.muted=true;video.playsInline=true;
- try{
-  video.src=url;video.load();
-  await mediaReady(video,'loadedmetadata',()=>video.readyState>=1&&video.videoWidth>0,signal);
-  const duration=video.duration;
-  if(Number.isFinite(duration)&&duration>.05){const time=duration*.30;video.currentTime=time;await mediaReady(video,'seeked',()=>!video.seeking&&Math.abs(video.currentTime-time)<.12,signal)}
-  await mediaReady(video,'loadeddata',()=>video.readyState>=2,signal);
-  if(signal.aborted)throw new DOMException('Cancelled','AbortError');
-  const canvas=document.createElement('canvas'),scale=Math.min(1,1080/Math.max(video.videoWidth,video.videoHeight));
-  canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
-  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));
-  if(signal.aborted)throw new DOMException('Cancelled','AbortError');
-  if(!blob?.size||blob.type!=='image/jpeg'||blob.size>5000000)throw Error('Could not create a valid JPEG thumbnail.');
-  return await window.compressThumbnail(blob,{signal,image:canvas});
- }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
+const frameTimeText=t=>{
+ const ms=Math.max(0,Math.round(t*1000)),seconds=Math.floor(ms/1000);
+ return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
+};
+function updateFrameClock(t){
+ frameClock.textContent=frameTimeText(t);frameSlider.setAttribute('aria-valuetext',frameTimeText(t));
 }
+async function seekFrame(time,invalidate=true){
+ if(!frameSource||!Number.isFinite(time))return;
+ if(invalidate){invalidateFrame();$('#retryThumbnail').hidden=true;thumbnailMessage('Select a frame, then tap Use this frame.')}
+ frameSeek?.abort();const job=new AbortController();frameSeek=job;
+ const requested=Math.max(0,Math.min(Number(frameSlider.max),time));
+ frameSeekReady=false;useFrame.disabled=true;updateFrameClock(requested);frameStatus.textContent='Seeking…';
+ try{
+  if(Math.abs(frameVideo.currentTime-requested)>.001||frameVideo.seeking){frameVideo.currentTime=requested;await mediaReady(frameVideo,'seeked',()=>!frameVideo.seeking&&Math.abs(frameVideo.currentTime-requested)<.08,job.signal)}
+  await mediaReady(frameVideo,'loadeddata',()=>frameVideo.readyState>=2&&!frameVideo.seeking,job.signal);
+  if(frameSeek!==job||job.signal.aborted)return;
+  frameSeekReady=true;updateFrameClock(frameVideo.currentTime);useFrame.disabled=!!frameJob||locked;
+  frameStatus.textContent='Preview ready.';
+ }catch(error){if(frameSeek===job&&!job.signal.aborted)frameStatus.textContent='Could not preview this frame. Move the timeline or choose Custom image.'}
+ finally{if(frameSeek===job)frameSeek=null;updatePublish()}
+}
+async function openFramePicker(source){
+ if(!source||frameSource===source)return;
+ unloadFramePicker();frameSource=source;frameURL=URL.createObjectURL(source);
+ const job=new AbortController();frameLoad=job;
+ frameVideo.muted=true;frameVideo.src=frameURL;frameVideo.load();
+ frameSlider.max='0';frameSlider.value='0';updateFrameClock(0);frameStatus.textContent='Loading video preview…';
+ try{
+  await mediaReady(frameVideo,'loadedmetadata',()=>frameVideo.readyState>=1&&frameVideo.videoWidth>0,job.signal);
+  if(!Number.isFinite(frameVideo.duration)||frameVideo.duration<=0)throw Error('Video has no duration.');
+  if(frameLoad!==job||job.signal.aborted)return;
+  const max=Math.max(0,frameVideo.duration-Math.min(.04,frameVideo.duration/2));
+  frameSlider.max=String(max);frameSlider.value=String(Math.min(max,frameChosenTime??0));frameSlider.disabled=false;
+  await seekFrame(Number(frameSlider.value),false);
+ }catch(error){if(frameLoad===job&&!job.signal.aborted){frameStatus.textContent='This video cannot be previewed on this device. Choose Custom image.';frameSlider.disabled=useFrame.disabled=true;thumbnailMessage('Video frame unavailable. Choose Custom image.',true)}}
+ finally{if(frameLoad===job)frameLoad=null;updatePublish()}
+}
+frameSlider.oninput=()=>{void seekFrame(Number(frameSlider.value))};
+function chooseDisplayedFrame(){
+ const source=fields.movie.files[0];
+ if(locked||wizardStep!==3||thumbnailMode.value!=='frame'||!source||frameSource!==source||!frameSeekReady||frameVideo.seeking||frameVideo.readyState<2||frameJob)return;
+ const time=frameVideo.currentTime,canvas=document.createElement('canvas'),scale=Math.min(1,1080/Math.max(frameVideo.videoWidth,frameVideo.videoHeight));
+ canvas.width=Math.max(1,Math.round(frameVideo.videoWidth*scale));canvas.height=Math.max(1,Math.round(frameVideo.videoHeight*scale));
+ const ctx=canvas.getContext('2d');if(!ctx){thumbnailMessage('Could not create a frame. Choose Custom image.',true);return}
+ try{ctx.drawImage(frameVideo,0,0,canvas.width,canvas.height)}catch{thumbnailMessage('Could not capture this frame. Choose Custom image.',true);return}
+ invalidateFrame();$('#retryThumbnail').hidden=true;const job={controller:new AbortController(),source,time};frameJob=job;
+ const signal=job.controller.signal;frameSlider.disabled=useFrame.disabled=true;
+ thumbnailMessage('Compressing selected frame to 2% of original size…');
+ void (async()=>{
+  try{
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));
+   if(signal.aborted)return;
+   if(!blob?.size||blob.type!=='image/jpeg'||blob.size>5000000)throw Error('Could not create a valid JPEG thumbnail.');
+   const result=await window.compressThumbnail(blob,{signal,image:canvas});
+   if(frameJob!==job||signal.aborted||thumbnailMode.value!=='frame'||fields.movie.files[0]!==source)return;
+   frameCover=result;frameCoverSource=source;frameChosenTime=time;
+   preview($('.cover-preview img'),URL.createObjectURL(result.blob));thumbnailReady('Selected frame ready at '+frameTimeText(time),result);
+  }catch(error){if(frameJob===job&&!signal.aborted){thumbnailMessage('Could not capture or compress this frame. Try again or choose Custom image.',true);$('#retryThumbnail').hidden=false}}
+  finally{canvas.width=canvas.height=1;if(frameJob===job){frameJob=null;if(frameSource===source&&wizardStep===3){frameSlider.disabled=false;useFrame.disabled=!frameSeekReady||locked}updatePublish()}}
+ })();
+}
+useFrame.onclick=chooseDisplayedFrame;
 function applyThumbnailMode(){
- const mode=thumbnailMode.value,custom=mode==='custom';
+ const mode=thumbnailMode.value,custom=mode==='custom',manual=mode==='frame';
+ $('#frameThumbnailField').hidden=!manual;
  $('#customThumbnailField').hidden=!custom;fields.cover.disabled=!custom;
  if(!custom)stopCustomThumbnail();
  if(mode==='keep'){
-  stopAutomaticThumbnail();preview($('.previews img'),editing?storage.getPublicUrl(editing.cover).data.publicUrl:null);thumbnailMessage('The existing thumbnail will be kept.');
+  resetManualThumbnail();preview($('.cover-preview img'),editing?storage.getPublicUrl(editing.cover).data.publicUrl:null);thumbnailMessage('The existing thumbnail will be kept.');
  }else if(custom){
-  stopAutomaticThumbnail();
+  resetManualThumbnail();
   const file=fields.cover.files[0];
   if(!validThumbnailFile(file)){
    stopCustomThumbnail();preview($('.previews img'),null);
@@ -306,27 +358,25 @@ function applyThumbnailMode(){
     customSource=file;customCover=result;preview($('.previews img'),URL.createObjectURL(result.blob));thumbnailReady('Custom thumbnail ready',result);
    }).catch(()=>{if(customJob===job){thumbnailMessage('Could not compress this image. Choose another or try again.',true);$('#retryThumbnail').hidden=false}}).finally(()=>{if(customJob===job){customJob=null;updatePublish()}});
   }
- }else if(!prepared?.file){
-  stopAutomaticThumbnail();thumbnailMessage(fields.movie.files[0]?'Automatic thumbnail will be compressed to 2% once the video is ready.':'Choose a video file for an automatic thumbnail.');
- }else if(automaticCover&&automaticSource===prepared.file){
-  thumbnailReady('Automatic thumbnail ready',automaticCover);
- }else if(thumbJob?.file!==prepared.file){
-  stopAutomaticThumbnail();const job={controller:new AbortController(),file:prepared.file};thumbJob=job;
-  thumbnailMessage('Capturing and compressing a frame to 2% of original size…');
-  captureThumbnail(job.file,job.controller.signal).then(result=>{
-   if(thumbJob!==job||thumbnailMode.value!=='auto')return;
-   automaticSource=job.file;automaticCover=result;preview($('.previews img'),URL.createObjectURL(result.blob));thumbnailReady('Automatic thumbnail ready',result);
-  }).catch(()=>{if(thumbJob===job){thumbnailMessage('Could not capture or compress a video frame. Select Custom image or try again.',true);$('#retryThumbnail').hidden=false}}).finally(()=>{if(thumbJob===job){thumbJob=null;updatePublish()}});
+ }else{
+  const source=fields.movie.files[0];
+  if(!source){resetManualThumbnail();thumbnailMessage('Choose a local video file first, or select Custom image.');}
+  else{
+   if(frameCoverSource&&frameCoverSource!==source)resetManualThumbnail();
+   if(frameCover&&frameCoverSource===source){thumbnailReady('Selected frame ready at '+frameTimeText(frameChosenTime),frameCover);}
+   else if(!frameJob){preview($('.cover-preview img'),null);if(!frameSource||frameSeekReady)thumbnailMessage('Select a frame, then tap Use this frame.');}
+   if(wizardStep===3)void openFramePicker(source);else if(frameSource)unloadFramePicker();
+  }
  }
  updatePublish();
 }
 function setThumbnailMode(mode){
  const keep=thumbnailMode.querySelector('option[value=keep]');keep.hidden=!editing;keep.disabled=!editing;
- thumbnailMode.value=mode==='keep'&&!editing?'auto':mode==='auto'&&keepLegacy()?'keep':mode;applyThumbnailMode();
+ thumbnailMode.value=mode==='keep'&&!editing?'frame':mode==='frame'&&editing&&!fields.movie.files[0]?'keep':mode;applyThumbnailMode();
 }
 thumbnailMode.onchange=fields.cover.onchange=applyThumbnailMode;
-$('#retryThumbnail').onclick=applyThumbnailMode;
-function chosenThumbnail(){return thumbnailMode.value==='custom'&&customSource===fields.cover.files[0]?customCover?.blob:thumbnailMode.value==='auto'&&automaticSource===prepared?.file?automaticCover?.blob:null;}
+$('#retryThumbnail').onclick=()=>{if(thumbnailMode.value==='frame')chooseDisplayedFrame();else applyThumbnailMode()};
+function chosenThumbnail(){return thumbnailMode.value==='custom'&&customSource===fields.cover.files[0]?customCover?.blob:thumbnailMode.value==='frame'&&frameCoverSource===fields.movie.files[0]?frameCover?.blob:null;}
 
 const sizeText=$('#size'),meter=$('#processing progress');
 const mb=bytes=>(bytes/1000000).toFixed(2)+' MB';
@@ -374,8 +424,8 @@ function updatePublish(){
 }
 function discardVideo(){
  pending?.abort();
- pending=null;prepared=null;stopAutomaticThumbnail();
- preview($('video'),null);
+ pending=null;prepared=null;
+ preview($('.video-preview video'),null);
  $('#processing').hidden=true;
  meter.hidden=$('#cancel').hidden=$('#retry').hidden=true;
  sizeText.classList.remove('error');
@@ -384,11 +434,11 @@ async function prepare(){
  if(wizardStep!==4)return;
  const source=fields.movie.files[0],limit=target(),changed=source!==lastVideoSource;lastVideoSource=source;
  discardVideo();
- if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
- if(changed&&editing&&!source&&thumbnailMode.value==='auto')thumbnailMode.value='keep';
+ if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='frame';
+ if(changed&&editing&&!source&&thumbnailMode.value==='frame')thumbnailMode.value='keep';
  applyThumbnailMode();
  if(!source){
-  if(editing?.movie)preview($('video'),movieURL(editing));
+  if(editing?.movie)preview($('.video-preview video'),movieURL(editing));
   return;
  }
  $('#processing').hidden=false;
@@ -415,7 +465,7 @@ async function prepare(){
   }
   if(pending!==job)return;
   if(!file?.size||file.type!=='video/mp4'||file.size>limit)throw Error('The file could not fit this target. Choose a larger target size.');
-  preview($('video'),URL.createObjectURL(file));
+  preview($('.video-preview video'),URL.createObjectURL(file));
   prepared={source,limit,file};
   applyThumbnailMode();
   sizeText.textContent=(convert?mb(source.size)+' → '+mb(file.size):mb(file.size)+' · Already within target')+' · Ready to preview';
@@ -438,20 +488,21 @@ function syncSourceMode(){
  fields.movie.required=!editing?.movie&&!editing?.youtube;
  $('#existingVideoHelp').hidden=!editing?.movie;
  $('#legacyVideoHelp').hidden=!legacy;
- const auto=thumbnailMode.querySelector('option[value=auto]');
- auto.disabled=auto.hidden=legacy;
- if(legacy&&thumbnailMode.value==='auto')setThumbnailMode('keep');
+ const manual=thumbnailMode.querySelector('option[value=frame]'),noLocal=!!editing&&!fields.movie.files[0];
+ manual.disabled=manual.hidden=noLocal;
+ if(noLocal&&thumbnailMode.value==='frame')setThumbnailMode('keep');
  else applyThumbnailMode();
  updatePublish();
 }
 function sourceFileChanged(){
  const source=fields.movie.files[0],changed=source!==lastVideoSource;lastVideoSource=source;
+ if(changed)resetManualThumbnail();
  if(!$('#wizardResult').hidden)resetWizardResult();
  discardVideo();
- if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
- if(changed&&editing&&!source&&thumbnailMode.value==='auto')thumbnailMode.value='keep';
- if(source&&(source.type==='video/mp4'||/\.mov$/i.test(source.name)&&$('video').canPlayType('video/quicktime')))preview($('video'),URL.createObjectURL(source));
- else if(!source&&editing?.movie)preview($('video'),movieURL(editing));
+ if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='frame';
+ if(changed&&editing&&!source&&thumbnailMode.value==='frame')thumbnailMode.value='keep';
+ if(source&&(source.type==='video/mp4'||/\.mov$/i.test(source.name)&&$('.video-preview video').canPlayType('video/quicktime')))preview($('.video-preview video'),URL.createObjectURL(source));
+ else if(!source&&editing?.movie)preview($('.video-preview video'),movieURL(editing));
  syncSourceMode();
 }
 videoDrop=window.vwVideoDrop?.mount(fields.movie,{zone:$('#videoDropZone'),status:$('#videoDropStatus'),onChange:sourceFileChanged});
@@ -486,7 +537,7 @@ function showWizardStep(step,scroll=true){
  }else{
   filePanel.append(videoPreview);thumbPanel.append(thumbState,coverPreview);
  }
- if(step===3)applyThumbnailMode();
+ if(step===3)applyThumbnailMode();else if(frameSource)unloadFramePicker();
  updatePublish();
  if(scroll)window.scrollTo(0,0);
 }
@@ -504,7 +555,7 @@ function validWizardStep(step){
   if(thumbnailMode.value==='custom'){
    const file=fields.cover.files[0];
    if(!file||!file.size||file.size>5000000||!['image/jpeg','image/png','image/webp'].includes(file.type)){notify('Choose a JPG, PNG or WebP thumbnail up to 5 MB.',true);return false}
-  }else if(thumbnailMode.value==='auto'&&!fields.movie.files[0]){notify('Choose Keep existing or Custom image, or select a new video.',true);return false}
+  }else if(thumbnailMode.value==='frame'&&!chosenThumbnail()){notify('Select a video frame and tap Use this frame before continuing.',true);return false}
  }
  return true;
 }
@@ -524,7 +575,7 @@ function edit(row){
  fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();
  resetStorageChoice();
  syncSourceMode();setThumbnailMode('keep');
- preview($('video'),movieURL(row));
+ preview($('.video-preview video'),movieURL(row));
  $('#editorTitle').textContent='Edit Reel';
  $('#clearReel').textContent='Cancel edit';
  showView('new');
@@ -533,8 +584,8 @@ function edit(row){
 }
 form.onreset=()=>{
  $('#notice').hidden=true;editing=null;lastVideoSource=null;
- preview($('.previews img'),null);stopCustomThumbnail();discardVideo();
- queueMicrotask(()=>{resetStorageChoice();updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(1,false)});
+ preview($('.cover-preview img'),null);stopCustomThumbnail();resetManualThumbnail();discardVideo();
+ queueMicrotask(()=>{resetStorageChoice();updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'frame');showWizardStep(1,false)});
  $('#editorTitle').textContent='New Reel';$('#clearReel').textContent='Clear';
  $('#upload [type=submit]').textContent='Publish reel →';
  publicationBox.hidden=true;$('#wizardResult').hidden=true;
@@ -572,6 +623,7 @@ const packageForm=$('#packageForm'),homeForm=$('#homeForm');
 let currentView='reels',priorView='reels';
 const settingsViews=new Set(['settings','home','content','seasons','analytics','places']);
 function showView(id){
+ if(id!=='new'&&frameSource)unloadFramePicker();
  if(id==='settings'&&!settingsViews.has(currentView))priorView=currentView;
  if(id!=='bookings')window.vwBookingInbox?.close();
  if($('#packageEditor').open&&id!==currentView)$('#packageEditor').close();
@@ -580,6 +632,7 @@ function showView(id){
  for(const view of document.querySelectorAll('.view'))view.hidden=view.id!==id;
  for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item.dataset.view===id));
  window.scrollTo(0,0);
+ if(id==='new'&&wizardStep===3)applyThumbnailMode();
  if(id==='content')loadCopy();
  if(id==='home')void loadHomeDeckSize();
  if(id==='seasons')void loadSeasonTheme();
@@ -1953,4 +2006,4 @@ form.onsubmit=e=>{
 };
 
 // Restore only after all Studio functions and controls are initialized.
-resetStorageChoice();syncSourceMode();setThumbnailMode('auto');showWizardStep(1,false);restoreSession();
+resetStorageChoice();syncSourceMode();setThumbnailMode('frame');showWizardStep(1,false);restoreSession();
