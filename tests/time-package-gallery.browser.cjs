@@ -107,6 +107,18 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   assert.match(await page.locator('.booking-offer-advance').textContent(),/₹99.90/);
   if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'contact-offer-mobile.png')});
   await page.waitForFunction(()=>document.querySelector('.booking-offer').hidden,{},{timeout:8000});assert(!/10% advance/.test(await message()));
+  // A single in-place offer retains its package and exact gallery filter after expiry.
+  packages=[{...p(0,'Birthday Reel',1599),reel_id:'featured-base',special_price:999,special_until:new Date(Date.now()+4500).toISOString(),special_event:'Christmas Special'},p(1,'School Reel',1199),{...p(2,'Birthday Reel',999),active:false,special_merged_into:0}];
+  await page.goto(base+'packages.html');await page.waitForFunction(()=>document.querySelectorAll('.package-row').length===2);
+  const same=page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Reel$/})});
+  assert.equal(await same.count(),1);assert.match(await same.innerText(),/₹999/);assert.match(await same.innerText(),/₹1,599/);assert.match(await same.innerText(),/₹99.90/);
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.package-row')).some(x=>x.textContent.includes('Birthday Reel')&&x.textContent.includes('₹1,599')&&!x.textContent.includes('₹999')),{},{timeout:10000});
+  assert.equal(await same.count(),1);assert.equal(await same.locator('.offer-terms').count(),0);
+  await same.getByRole('button',{name:'View gallery for Birthday Reel'}).click();
+  await page.waitForURL('**/gallery.html?package=0');
+  await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===2);
+  assert.deepEqual(await page.locator('.gallery strong').allTextContents(),['Birthday assigned','Birthday featured']);
+  assert.deepEqual(await page.locator('.gallery-reel-price').allTextContents(),['₹1,599','₹1,599']);
   assert.deepEqual(errors,[]);
   console.log('PASS booking time + package Gallery: separate booking and Gallery actions, exact package ID, featured/linked special films, place/reset/invalid and live expiry, accurate midnight/noon/PM WhatsApp date/time, 320–1280 responsive targets.');
  }finally{await browser?.close();server.close()}

@@ -291,7 +291,7 @@
   if(delay!==null)offerTimer=setTimeout(tickOffers,delay);
  }
  function tickOffers(){
-  const activeItems=list.filter(p=>packageIsActive(p)),expired=activeItems.length!==list.length;
+  const activeItems=publicPackages(list),expired=activeItems.length!==list.length;
   list=activeItems;
   const signature=specialSignature(list);
   if(expired||signature!==offerSignature){
@@ -320,7 +320,7 @@
    ]);
    if(needPackages){
     if(packResult.status==='fulfilled'&&Array.isArray(packResult.value)){
-     list=packResult.value.filter(p=>packageIsActive(p));packagesReady=true;
+     list=publicPackages(packResult.value);packagesReady=true;
     }else if(!packagesReady){
      if(rows){rows.replaceChildren();const error=document.createElement('p');error.setAttribute('role','status');siteCopy.bind(error,'prices_unavailable','Prices unavailable. Contact us for a quote.');rows.append(error);rows.setAttribute('aria-busy','false')}
      if(booking)siteCopy.bind($('.booking-status'),'booking_unavailable','Packages unavailable. You can still send a general enquiry.');

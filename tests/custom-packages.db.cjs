@@ -249,6 +249,23 @@ const sql=name=>fs.readFileSync(path.join(__dirname,'../src/',name),'utf8');
   await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
   const asRegular=(await q("select * from public.set_package_special("+oldPriceOffer.id+",null,(select special_until from public.packages where id="+oldPriceOffer.id+"))"))[0];
   assert.equal(asRegular.special_original_price,null);assert.equal(asRegular.price,1100);assert.equal(asRegular.special_until,null);
+  // Convert old active standalone and linked discounts; keep original IDs and preserved hidden history.
+  const regularBase=(await q("select * from public.create_package('Birthday base',1599,'')"))[0];
+  const duplicate=(await q("select * from public.create_linked_seasonal_offer("+regularBase.id+",'Birthday base',999,'',14,'Christmas')"))[0];
+  const priorStandalone=(await q("select * from public.create_seasonal_package('Existing',899,'',7,'New Year',1299)"))[0];
+  await db.exec("reset role;update public.packages set active=false where special_base_id is not null and id<>"+duplicate.id);await db.exec(sql('in-place-specials.sql'));
+  const baseNew=(await q("select * from public.packages where id="+regularBase.id))[0];assert.equal(baseNew.price,1599);assert.equal(baseNew.special_price,999);assert.equal(baseNew.special_event,'Christmas');assert.equal(baseNew.special_until.toISOString?.()??baseNew.special_until,duplicate.special_until.toISOString?.()??duplicate.special_until);
+  const dupNew=(await q("select * from public.packages where id="+duplicate.id))[0];assert.equal(dupNew.active,false);assert.equal(dupNew.special_merged_into,regularBase.id);
+  const standaloneNew=(await q("select * from public.packages where id="+priorStandalone.id))[0];assert.equal(standaloneNew.price,1299);assert.equal(standaloneNew.special_price,899);
+  await db.exec("set role anon");assert.equal((await q("select count(*)::int n from public.packages where id="+duplicate.id))[0].n,0);
+  await assert.rejects(()=>q("select public.set_package_offer("+regularBase.id+",700,14,'Test',null,1599,null)"));
+  await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
+  const updated=(await q("select * from public.set_package_offer("+regularBase.id+",899,21,'Updated',(select special_until from public.packages where id="+regularBase.id+"),1599,999)"))[0];assert.equal(updated.id,regularBase.id);assert.equal(updated.price,1599);assert.equal(updated.special_price,899);
+  await assert.rejects(()=>q("select public.set_package_offer("+regularBase.id+",1599,7,'Invalid',(select special_until from public.packages where id="+regularBase.id+"),1599,899)"));
+  await db.exec("reset role;update public.packages set special_until=now()-interval '1 second' where id="+regularBase.id+";set role anon");
+  assert.equal((await q("select count(*)::int n from public.packages where id="+regularBase.id))[0].n,1);
+  await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
+  const ended=(await q("select * from public.set_package_offer("+regularBase.id+",null,null,null,(select special_until from public.packages where id="+regularBase.id+"),1599,899)"))[0];assert.equal(ended.price,1599);assert.equal(ended.special_price,null);assert.equal(ended.special_until,null);
   console.log('PASS isolated catalog migration: creation beyond nine, price/details validation, order, archive/restore/delete, preserved reel, editable website copy and editor-only writes and media storage usage, required/editable reel details and legacy retention, seasonal expiry, editor-only renewal and linked discount preservation, places canonicalization, package-only pricing and legacy amount retention, optional atomic special events and regular conversion, standalone previous-price constraints and preservation.');
  }finally{await db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

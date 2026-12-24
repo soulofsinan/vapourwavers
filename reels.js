@@ -156,7 +156,7 @@
   if(delay!==null)offerTimer=setTimeout(tickOffers,delay);
  }
  function tickOffers(){
-  const active=packages.filter(p=>packageIsActive(p)),expired=active.length!==packages.length;
+  const active=publicPackages(packages),expired=active.length!==packages.length;
   packages=active;
   const signature=specialSignature(packages);
   if((expired||signature!==offerSignature)&&ready)render(currentIndex,false);
@@ -175,7 +175,7 @@
   try{
    const [filmResult,packageResult]=await Promise.allSettled([loadReels(),readTable('packages','position.asc,id.asc')]);
    if(packageResult.status==='fulfilled'&&Array.isArray(packageResult.value)){
-    packages=packageResult.value.filter(p=>packageIsActive(p));
+    packages=publicPackages(packageResult.value);
    }
    if(filmResult.status==='fulfilled'&&Array.isArray(filmResult.value)){
     const target=first?initialId:currentId;

@@ -48,6 +48,16 @@ window.loadReels=async()=>{
 // Seasonal packages expire at the server-provided deadline. The public RLS
 // also hides them server-side; this client check keeps an already-open tab
 // from displaying an expired offer while network requests are delayed.
+// Expose one package ID throughout a sale, then automatically restore regular price.
+function publicPackages(rows,now=Date.now()){
+ return rows.filter(p=>p.active!==false&&p.special_merged_into==null).map(p=>{
+  if(p.special_price==null)return p;
+  const regular=p.regular_price??p.price;
+  const live=Number.isFinite(Date.parse(p.special_until))&&Date.parse(p.special_until)>now;
+  return {...p,regular_price:regular,price:live?p.special_price:regular,
+   special_original_price:live?regular:null,special_until:live?p.special_until:null,special_event:live?p.special_event:null};
+ }).filter(p=>packageIsActive(p,now));
+}
 const specialDeadline=p=>p?.special_until==null?null:Date.parse(p.special_until);
 const packageIsActive=(p,now=Date.now())=>{
  const deadline=specialDeadline(p);

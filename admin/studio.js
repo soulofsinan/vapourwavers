@@ -554,16 +554,19 @@ function matching(request,row){
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
 let packages=[],reels=[],places=[],selectedPackage=null,selectedPackageRow=null,homeLoaded=false;
-const activePackage=p=>p.active!==false;
-const expiredPackage=p=>!!p?.special_until&&Date.parse(p.special_until)<=Date.now();
+const visiblePackage=p=>p.special_merged_into==null;
+const activePackage=p=>p.active!==false&&visiblePackage(p);
+const offerLive=p=>!!p?.special_until&&Date.parse(p.special_until)>Date.now();
+const packagePrice=p=>p.special_price!=null&&offerLive(p)?p.special_price:p.price;
+const expiredPackage=p=>p?.special_price==null&&!!p?.special_until&&Date.parse(p.special_until)<=Date.now();
 const availablePackage=p=>activePackage(p)&&!expiredPackage(p);
-const packageLabel=p=>p.name+(!activePackage(p)?' (Archived)':expiredPackage(p)?' (Expired)':p.special_until?' (Special)':'');
+const packageLabel=p=>p.name+(!activePackage(p)?' (Archived)':expiredPackage(p)?' (Expired)':offerLive(p)?' (Special)':'');
 function seasonText(p){
  if(!p?.special_until)return 'Regular package · no automatic expiry';
  const time=Date.parse(p.special_until),date=new Date(time).toLocaleString();
  const seconds=Math.max(0,Math.ceil((time-Date.now())/1000));
  const countdown=seconds>=86400?Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h remaining':seconds>=3600?Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m remaining':seconds>=60?Math.floor(seconds/60)+'m '+seconds%60+'s remaining':seconds+'s remaining';
- return seconds?'Special · '+countdown+' · Ends '+date:'Expired · Ended '+date;
+ return seconds?'Special · '+countdown+' · Ends '+date:'Offer ended · Normal price restored · '+date;
 }
 function seasonDuration(field){
  const days=Number(field.value);
@@ -713,80 +716,23 @@ function updateFeaturedPreview(){
  else block.querySelector('img').removeAttribute('src');
 }
 packageForm.elements.featured.onchange=updateFeaturedPreview;
-let suggestedOfferName='';
-function showBaseHelp(){
- const f=packageForm.elements,base=packages.find(p=>String(p.id)===f.specialBase.value);
- $('#specialBaseHelp').textContent=base?'Original '+base.name+' · '+labelPrice(base.price)+'. Enter a lower offer price. Original package remains unchanged.':'Choose an existing regular package to create a separate discount offer without changing the original.';
-}
-function updateSpecialBaseChoices(){
- const f=packageForm.elements;
- const previous=f.specialBase.value;
- options(f.specialBase,[['Standalone special (no original package)',''],...packages.filter(p=>activePackage(p)&&!p.special_until&&p.price>0).map(p=>[p.name+' · '+labelPrice(p.price),p.id])]);
- if(previous&&!f.specialBase.value)$('#specialBaseHelp').textContent='The selected original is no longer available. Choose another original or a standalone special.';
- else showBaseHelp();
-}
-packageForm.elements.specialBase.onchange=()=>{
- const f=packageForm.elements,base=packages.find(p=>String(p.id)===f.specialBase.value);
- if(base){
-  const nextName=('Special Offer – '+base.name).slice(0,40);
-  if(!f.packageName.value.trim()||f.packageName.value===suggestedOfferName)f.packageName.value=nextName;
-  suggestedOfferName=nextName;
-  if(f.newSpecialPrice.value.trim()&&Number(f.newSpecialPrice.value)>=base.price)f.newSpecialPrice.value='';
- }else suggestedOfferName='';
- showBaseHelp();updateSpecialEventMode();
-};
-function updateSpecialEventMode(){
- const f=packageForm.elements,creating=selectedPackage===null;
- const special=creating?f.packageType.value==='special':!!selectedPackageRow?.special_until;
- const base=special?packages.find(p=>String(p.id)===String(creating?f.specialBase.value:selectedPackageRow?.special_base_id)):null;
- // Regular-price input is never used for a special offer's amount.
- $('#packagePriceLabel').textContent='Price in rupees';
- $('#regularPriceField').hidden=special&&!base;
- f.price.disabled=special;f.price.required=!special;
- if(special)f.price.value=base?.price??'';
- f.newSpecialPrice.disabled=!creating||!special;f.newSpecialPrice.required=creating&&special;
- f.offerPrice.disabled=creating;f.offerPrice.required=!!selectedPackageRow?.special_until;
- const eventFields=$('#specialEventFields');
- const priceLabel=(creating?f.newSpecialPrice:f.offerPrice).closest('label');
- if(eventFields.nextElementSibling!==priceLabel)priceLabel.before(eventFields);
- const originalFields=$('#specialOriginalFields');
- if(originalFields.nextElementSibling!==priceLabel)priceLabel.before(originalFields);
- const standalone=special&&(creating?!f.specialBase.value:selectedPackageRow?.special_base_id==null);
- originalFields.hidden=!standalone;f.specialOriginalPrice.disabled=!standalone;
-
- eventFields.hidden=creating&&!special;f.specialEvent.disabled=creating&&!special;
-}
-function syncSeasonCreate(){
- const special=packageForm.elements.packageType.value==='special';
- $('#newSeasonDuration').hidden=!special;
- packageForm.elements.specialBase.disabled=!special||selectedPackage!==null;
- const field=packageForm.elements.seasonDays;
- field.disabled=!special||selectedPackage!==null;field.required=special&&selectedPackage===null;updateSpecialEventMode();
-}
-let regularDraftPrice='';
-packageForm.elements.packageType.onchange=()=>{
- const f=packageForm.elements;
- if(f.packageType.value==='special')regularDraftPrice=f.price.value;
- else f.price.value=regularDraftPrice;
- syncSeasonCreate();
-};
 function updateSeasonEdit(){
- const p=selectedPackageRow;
+ const p=selectedPackageRow,f=packageForm.elements;
  $('#seasonStatus').textContent=seasonText(p);
- $('#applySeason').textContent=p?.special_until?'Renew special':'Start special';
+ $('#applySeason').textContent=offerLive(p)?'Update offer':'Start special';
  $('#clearSeason').hidden=!p?.special_until;
- const base=packages.find(row=>row.id===p?.special_base_id);
- $('#linkedOfferStatus').hidden=!base;
- $('#applySeason').disabled=!!p&&!p.special_until&&!availablePackage(p);
-
- if(base){const warning=Number(p.price)>=Number(base.price)?' This offer is no longer lower than the original price. Update its amount to restore the discount.':'';$('#linkedOfferStatus').textContent='Linked discount for '+base.name+' · Original '+labelPrice(base.price)+'. Making this package regular removes the discount link.'+warning;}
+ $('#applySeason').disabled=!!p&&(!activePackage(p)||(p.special_until&&p.special_price==null));
+ f.offerPrice.disabled=!p||!activePackage(p);
+ f.specialEvent.disabled=!p||!activePackage(p);
+ const eventFields=$('#specialEventFields');eventFields.hidden=!p;
+ if(p&&eventFields.nextElementSibling!==f.offerPrice.closest('label'))f.offerPrice.closest('label').before(eventFields);
 }
 function packageFormMode(){
  const creating=selectedPackage===null;
  $('#packageFormTitle').textContent=creating?'New package':!activePackage(selectedPackageRow)?'Edit archived package':expiredPackage(selectedPackageRow)?'Edit expired package':'Edit package';
- $('#newSeasonFields').hidden=!creating;packageForm.elements.packageType.disabled=!creating;
+
  $('#editSeasonFields').hidden=creating;packageForm.elements.renewDays.disabled=creating;
- syncSeasonCreate();updateSeasonEdit();
+ updateSeasonEdit();
  $('#featuredFields').hidden=creating;
  packageForm.elements.featured.disabled=creating;
  $('#newPackageHelp').hidden=!creating;
@@ -797,7 +743,7 @@ function packageFormMode(){
 function clearPackage(focus=false){
  selectedPackage=null;selectedPackageRow=null;
  const f=packageForm.elements;
- f.packageName.value='';f.price.value='';regularDraftPrice='';f.newSpecialPrice.value='';f.offerPrice.value='';f.description.value='';f.specialEvent.value='';f.specialOriginalPrice.value='';f.featured.value='';f.packageType.value='regular';f.specialBase.value='';suggestedOfferName='';showBaseHelp();f.seasonDays.value='7';f.renewDays.value='7';
+ f.packageName.value='';f.price.value='';f.offerPrice.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.renewDays.value='7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.remove('active');
  if(focus){packageForm.scrollIntoView({block:'center'});f.packageName.focus({preventScroll:true})}
@@ -826,9 +772,9 @@ function choosePackage(p){
  selectedPackage=p.id;selectedPackageRow=p;
  const f=packageForm.elements;
  f.packageName.value=p.name;
- f.price.value=p.price;f.offerPrice.value=p.special_until?p.price:'';
- f.description.value=p.description||'';f.specialEvent.value=p.special_event||'';f.specialOriginalPrice.value=p.special_original_price??'';
- f.featured.value=p.reel_id||'';f.renewDays.value='7';
+ f.price.value=p.price;f.offerPrice.value=offerLive(p)?p.special_price??p.price:'';
+ f.description.value=p.description||'';f.specialEvent.value=offerLive(p)?p.special_event||'':'';
+ f.featured.value=p.reel_id||'';f.renewDays.value=offerLive(p)?String(Math.max(1,Math.ceil((Date.parse(p.special_until)-Date.now())/86400000))):'7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.toggle('active',item.dataset.id===String(p.id));
 }
@@ -842,12 +788,6 @@ function offerAmount(field,base){
  if(base&&price>=Number(base.price))throw Error('Offer price must be lower than '+labelPrice(base.price)+'.');
  return price;
 }
-function originalAmount(f,price){
- if(f.specialOriginalPrice.disabled||!f.specialOriginalPrice.value.trim())return null;
- const original=Number(f.specialOriginalPrice.value);
- if(!Number.isInteger(original)||original<=price||original>999999)throw Error('Original price must be higher than the offer amount and at most ₹9,99,999.');
- return original;
-}
 function eventName(f){
  const value=f.specialEvent.value.trim()||null;
  if(value&&value.length>80)throw Error('Event name must be 80 characters or fewer.');
@@ -858,25 +798,11 @@ packageForm.onsubmit=e=>{
  run(async()=>{
   const f=packageForm.elements;
   const name=f.packageName.value.trim(),description=f.description.value.trim(),reel_id=f.featured.value||null;
-  const special=selectedPackageRow?!!selectedPackageRow.special_until:f.packageType.value==='special';
-  const price=wholePrice(special?(selectedPackageRow?f.offerPrice:f.newSpecialPrice):f.price);
-  const special_event=special?eventName(f):null;
-  const special_original_price=special?originalAmount(f,price):null;
+  const price=wholePrice(f.price);
   if(!name||name.length>40)throw Error('Enter a package name of 1–40 characters.');
   if(description.length>500)throw Error('Description must be 500 characters or fewer.');
   if(!selectedPackageRow){
-   const args={p_name:name,p_price:price,p_description:description};
-   let linked=false;
-   if(special){
-    args.p_days=seasonDuration(f.seasonDays);args.p_event=special_event;
-    if(f.specialBase.value!==''){
-     const base=packages.find(p=>String(p.id)===f.specialBase.value&&activePackage(p)&&!p.special_until);
-     if(!base)throw Error('Select an active regular package.');
-     if(price>=base.price)throw Error('Offer price must be lower than '+labelPrice(base.price)+'.');
-     args.p_base_id=base.id;linked=true;
-    }else args.p_original_price=special_original_price;
-   }
-   const result=await checked(api.rpc(linked?'create_linked_seasonal_offer':special?'create_seasonal_package':'create_package',args));
+   const result=await checked(api.rpc('create_package',{p_name:name,p_price:price,p_description:description}));
    const row=Array.isArray(result)?result[0]:result;
    await refresh();
    if(packageEditorFromUpload){
@@ -887,16 +813,14 @@ packageForm.onsubmit=e=>{
     packageEditor.close();notify('Package created and selected.');return;
    }
    if(row?.id!=null)choosePackage(packages.find(p=>p.id===row.id));else clearPackage();
-   notify(linked?'Separate discount offer created. Original package is unchanged.':special?'Special package created. It will expire automatically.':'Package created. You can now assign reels to it.');return;
+   notify('Package created. Edit this package to start a special offer.');return;
   }
   const prior=selectedPackageRow;
-  const base=packages.find(p=>p.id===prior.special_base_id);
-  if(base&&price!==prior.price&&price>=base.price)throw Error('Offer price must be lower than '+labelPrice(base.price)+'.');
-  let update=api.from('packages').update({name,price,description,reel_id,special_event,special_original_price}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price).eq('description',prior.description||'').eq('active',activePackage(prior));
+  if(prior.special_price!=null&&price<=prior.special_price)throw Error('End the offer first, or set a normal price higher than the special price.');
+  let update=api.from('packages').update({name,price,description,reel_id}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price).eq('description',prior.description||'').eq('active',activePackage(prior));
   update=prior.reel_id?update.eq('reel_id',prior.reel_id):update.is('reel_id',null);
   update=prior.special_until?update.eq('special_until',prior.special_until):update.is('special_until',null);
-  update=prior.special_event?update.eq('special_event',prior.special_event):update.is('special_event',null);
-  update=prior.special_original_price==null?update.is('special_original_price',null):update.eq('special_original_price',prior.special_original_price);
+  update=prior.special_price==null?update.is('special_price',null):update.eq('special_price',prior.special_price);
   const result=await update.select().single();
   if(result.error){if(result.error.code==='PGRST116'){await refresh();choosePackage(packages.find(p=>p.id===selectedPackage));throw Error('This package was edited elsewhere. The latest version has loaded; please try again.');}throw result.error;}
   await refresh();
@@ -905,40 +829,15 @@ packageForm.onsubmit=e=>{
  });
 };
 async function setSpecial(days){
- const p=selectedPackageRow;if(!p)return;
- const result=await api.rpc('set_package_special',{p_id:p.id,p_days:days,p_expected_until:p.special_until??null});
- if(result.error){
-  await refresh();throw result.error;
- }
+ const p=selectedPackageRow,f=packageForm.elements;if(!p)return;
+ if(days!=null&&(f.packageName.value.trim()!==p.name||Number(f.price.value)!==Number(p.price)||f.description.value.trim()!==(p.description||'')||(f.featured.value||null)!==(p.reel_id==null?null:String(p.reel_id))))throw Error('Save your regular package edits before updating the special offer.');
+ const result=await api.rpc('set_package_offer',{p_id:p.id,p_price:days==null?null:offerAmount(f.offerPrice,p),p_days:days,p_event:days==null?null:eventName(f),p_expected_until:p.special_until??null,p_expected_price:p.price,p_expected_offer:p.special_price??null});
+ if(result.error){await refresh();throw result.error}
  const value=Array.isArray(result.data)?result.data[0]:result.data;
- if(selectedPackageRow?.id===p.id){selectedPackageRow={...selectedPackageRow,special_until:value.special_until,special_base_id:value.special_base_id??null,special_event:value.special_event??null,special_original_price:value.special_original_price??null};if(days==null){packageForm.elements.specialEvent.value='';packageForm.elements.specialOriginalPrice.value='';packageForm.elements.price.value=value.price??p.price;packageForm.elements.offerPrice.value='';}}
- await refresh();
- notify(days==null?'Package is now regular.':'Special duration saved. The package expires automatically.');
+ await refresh();choosePackage(packages.find(x=>x.id===value.id));
+ notify(days==null?'Offer ended. Normal price restored.':'Special offer saved on this package. Normal price returns automatically.');
 }
-$('#applySeason').onclick=()=>run(async()=>{
- const p=selectedPackageRow,f=packageForm.elements;
- if(!p)return;
- const days=seasonDuration(f.renewDays);
- if(!p.special_until){
-  if(!availablePackage(p))throw Error('Restore this regular package before starting a special offer.');
-  if(f.packageName.value.trim()!==p.name||Number(f.price.value)!==Number(p.price)||f.description.value.trim()!==(p.description||'')||(f.featured.value||null)!==(p.reel_id==null?null:String(p.reel_id)))throw Error('Save your regular package edits before starting a special offer.');
-  const price=offerAmount(f.offerPrice,p);
-  const result=await checked(api.rpc('create_linked_seasonal_offer',{p_base_id:p.id,p_name:('Special Offer – '+p.name).slice(0,40),p_price:price,p_description:p.description||'',p_days:days,p_event:eventName(f)}));
-  const row=Array.isArray(result)?result[0]:result;
-  await refresh();choosePackage(packages.find(x=>x.id===row?.id));
-  notify('Separate special offer started. Regular price is unchanged.');return;
- }
- const base=packages.find(x=>x.id===p.special_base_id),price=offerAmount(f.offerPrice,base),special_event=eventName(f),special_original_price=originalAmount(f,price);
- if(price!==p.price||special_event!==(p.special_event??null)||special_original_price!==(p.special_original_price??null)){
-  // Save price and event against the unchanged original offer, then renew with server time.
-  let request=api.from('packages').update({price,special_event,special_original_price}).eq('id',p.id).eq('price',p.price).eq('special_until',p.special_until).eq('active',activePackage(p));
-  request=p.special_event?request.eq('special_event',p.special_event):request.is('special_event',null);
-  request=p.special_original_price==null?request.is('special_original_price',null):request.eq('special_original_price',p.special_original_price);
-  const saved=await checked(request.select().single());
-  selectedPackageRow=saved;
-  try{await setSpecial(days)}catch(error){throw Error('Special price saved, but duration was not renewed. Try renewing again: '+error.message)}
- }else await setSpecial(days);
-});
+$('#applySeason').onclick=()=>run(()=>setSpecial(seasonDuration(packageForm.elements.renewDays)));
 $('#clearSeason').onclick=()=>run(()=>setSpecial(null));
 function orderControls(type,rows,row,visible=rows){
  const bar=document.createElement('aside');
@@ -992,8 +891,8 @@ $('#packageSearch').oninput=drawPackages;
 let lastAvailability='';
 function drawPackages(){
  const term=$('#packageSearch').value.trim().toLowerCase();
- const allActive=packages.filter(availablePackage),allExpired=packages.filter(p=>activePackage(p)&&expiredPackage(p)),allArchived=packages.filter(p=>!activePackage(p));
- lastAvailability=packages.map(p=>availablePackage(p)).join(',');
+ const allActive=packages.filter(availablePackage),allExpired=packages.filter(p=>activePackage(p)&&expiredPackage(p)),allArchived=packages.filter(p=>visiblePackage(p)&&!activePackage(p));
+ lastAvailability=packages.map(p=>availablePackage(p)+':'+offerLive(p)).join(',');
  const matches=p=>[p.name,p.description||''].join(' ').toLowerCase().includes(term);
  const visibleActive=allActive.filter(matches),visibleExpired=allExpired.filter(matches),visibleArchived=allArchived.filter(matches);
  $('#activePackageCount').textContent=String(visibleActive.length)+(term?' / '+allActive.length:'');
@@ -1011,7 +910,7 @@ function drawPackages(){
   const title=document.createElement('b'),tag=document.createElement('small'),button=document.createElement('button');
   title.textContent=p.name;
   const reel=featuredForPackage(p);
-  tag.textContent=(p.special_original_price!=null?labelPrice(p.special_original_price)+' → ':'')+labelPrice(p.price)+(p.special_event?' · '+p.special_event:'')+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
+  tag.textContent=(offerLive(p)&&p.special_price!=null?labelPrice(p.price)+' → ':'')+labelPrice(packagePrice(p))+(offerLive(p)&&p.special_event?' · '+p.special_event:'')+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
   const thumb=reel?new Image():document.createElement('span');
   if(reel){thumb.src=storage.getPublicUrl(reel.cover).data.publicUrl;thumb.alt='';thumb.loading='lazy';}else{thumb.className='reel-placeholder';thumb.textContent='◇';thumb.setAttribute('aria-hidden','true');}
   button.textContent='Edit';
@@ -1019,7 +918,7 @@ function drawPackages(){
    openPackageEditor(p);
   };
   info.append(tag,title);
-  if(p.special_until){const season=document.createElement('span');season.className='season-chip'+(expiredPackage(p)?' expired':'');season.dataset.seasonId=p.id;season.textContent=seasonText(p);info.append(season);}
+  if(offerLive(p)||expiredPackage(p)){const season=document.createElement('span');season.className='season-chip'+(expiredPackage(p)?' expired':'');season.dataset.seasonId=p.id;season.textContent=seasonText(p);info.append(season);}
   const original=packages.find(row=>row.id===p.special_base_id);
   if(original){const linked=document.createElement('p');linked.className='linked-offer-caption';linked.textContent='Discount on '+original.name+' · Original '+labelPrice(original.price);info.append(linked);}
   if(p.description){const description=document.createElement('p');description.className='package-description';description.textContent=p.description;info.append(description);}
@@ -1034,10 +933,10 @@ function drawPackages(){
 // Reassign group and selector eligibility when a special expires while Studio is open.
 function refreshSeasonClock(){
  if($('#studio').hidden||locked)return;
- const availability=packages.map(p=>availablePackage(p)).join(',');
+ const availability=packages.map(p=>availablePackage(p)+':'+offerLive(p)).join(',');
  if(availability!==lastAvailability){
   updateUploadPackageChoices();
-  options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[packageLabel(p),p.id])]);
+  options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.filter(visiblePackage).map(p=>[packageLabel(p),p.id])]);
   packageFormMode();drawPackages();drawReels();
  }else{
   for(const el of document.querySelectorAll('[data-season-id]')){
@@ -1121,16 +1020,17 @@ async function refresh(){
   initial?checked(api.from('homepage').select('*').eq('id',1).single()):null,
   checked(api.from('places').select('name').order('name'))
  ]);
- const isPackageClean=selectedPackageRow&&(selectedPackageRow.special_until||!packageForm.elements.offerPrice.value.trim())&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number((selectedPackageRow.special_until?packageForm.elements.offerPrice:packageForm.elements.price).value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&packageForm.elements.specialEvent.value===(selectedPackageRow.special_event||'')&&packageForm.elements.specialOriginalPrice.value===(selectedPackageRow.special_original_price==null?'':String(selectedPackageRow.special_original_price))&&(packageForm.elements.featured.value||null)===selectedPackageRow.reel_id;
+ const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.featured.value||null)===(selectedPackageRow.reel_id||null)&&packageForm.elements.offerPrice.value===(offerLive(selectedPackageRow)?String(selectedPackageRow.special_price??selectedPackageRow.price):'')&&packageForm.elements.specialEvent.value===(offerLive(selectedPackageRow)?selectedPackageRow.special_event||'':'');
+
  reels=rows;packages=offers;places=locationRows;
- updateSpecialBaseChoices();
+
  updatePlaceChoices();drawPlaces();
  if(initial){
   for(const key of ['headline','intro','cta'])homeForm.elements[key].value=home[key];
   previewHome();homeLoaded=true;
  }
  options($('#filter'),[['All sections',''],...[...new Set(rows.map(r=>r.section))].sort().map(s=>[s,s])]);
- options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.map(p=>[packageLabel(p),p.id])]);
+ options($('#packageFilter'),[['All packages',''],['No package','none'],...packages.filter(visiblePackage).map(p=>[packageLabel(p),p.id])]);
  updateUploadPackageChoices();
  options(packageForm.elements.featured,[['Automatic',''],...rows.map(r=>[r.title+' · '+r.section,r.id])]);
  if(initial)clearPackage();
@@ -1170,7 +1070,7 @@ function drawReels(){
   const details=document.createElement('div');details.className='reel-meta';
   const place=document.createElement('span');place.textContent=row.place||'Place not set';details.append(place);
   const pricePackage=packages.find(p=>p.id===row.package_id&&availablePackage(p));
-  if(pricePackage){const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=labelPrice(pricePackage.price);details.append(amount);}
+  if(pricePackage){const amount=document.createElement('span');amount.className='reel-amount';amount.textContent=labelPrice(packagePrice(pricePackage));details.append(amount);}
   const badge=document.createElement('div');badge.className='reel-engagement-count';badge.dataset.engagementId=row.id;badge.textContent=formatEngagement(engagementCounts.get(row.id));
   const manage=document.createElement('button');manage.type='button';manage.textContent='Engagement';manage.setAttribute('aria-label','Manage engagement for '+row.title);manage.onclick=()=>{if(!locked)openEngagement(row)};
   const update=document.createElement('button'),remove=document.createElement('button');

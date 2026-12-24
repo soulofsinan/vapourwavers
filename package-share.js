@@ -16,7 +16,7 @@
   if(blobURL){URL.revokeObjectURL(blobURL);blobURL=''}
  }
  function activeRows(now){
-  return rows.filter(p=>packageIsActive(p,now)).sort((a,b)=>Number(isSpecial(b,now))-Number(isSpecial(a,now))||Number(a.position??0)-Number(b.position??0)||String(a.id).localeCompare(String(b.id)));
+  return publicPackages(rows,now).sort((a,b)=>Number(isSpecial(b,now))-Number(isSpecial(a,now))||Number(a.position??0)-Number(b.position??0)||String(a.id).localeCompare(String(b.id)));
  }
  function model(now){
   const active=activeRows(now);
