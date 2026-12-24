@@ -29,7 +29,14 @@ export function mountBookingInbox(host,api){
   const contacts=el('div');contacts.className='booking-contacts';contacts.append(tel);
   if(/^\+[1-9][0-9]{9,14}$/.test(row.phone)){
    const wa=el('a','WhatsApp client');wa.className='booking-call booking-whatsapp';wa.target='_blank';wa.rel='noopener noreferrer';
-   const message=row.shoot_at&&row.package_name?'Hi! Vapourwavers here, following up on your '+row.package_name+' request for '+dateText(row.shoot_at)+'. Is this a good time to discuss?':'Hi! Vapourwavers here, following up on your '+(row.request_kind==='callback'?'callback request':'enquiry')+'. Is this a good time to discuss?';
+   const value=x=>String(x??'').replace(/[\r\n\t]+/g,' ').trim();
+   const lines=['*VAPOURWAVERS BOOKING*'];
+   if(row.package_name)lines.push('Package: '+value(row.package_name));
+   if(row.shoot_at)lines.push('Date & time: '+dateText(row.shoot_at));
+   if(row.offer_until&&row.offer_event)lines.push('Offer: '+value(row.offer_event));
+   if(Number.isInteger(row.price_rupees))lines.push((row.offer_until?'Quoted Offer Price: ':'Price: ')+(row.offer_until?'*₹'+row.price_rupees.toLocaleString('en-IN')+'*':'₹'+row.price_rupees.toLocaleString('en-IN')));
+   if(!row.package_name)lines.push('Request: '+(kindLabel[row.request_kind]||'Enquiry'));
+   const message=lines.join('\n');
    wa.href='https://wa.me/'+row.phone.slice(1)+'?text='+encodeURIComponent(message);
    contacts.append(wa);
   }

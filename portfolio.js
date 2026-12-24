@@ -6,7 +6,7 @@
  let reels=[],list=[],placeRows=[],serviceTypes=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false,placesReady=false;
  let selectedPlace=placeKey(new URLSearchParams(location.search).get('place')),selectedPackage=new URLSearchParams(location.search).get('package')||'';
  let engagementCounts=new Map(),engagementSequence=0,offerTimer=0,offerSignature='',watchedReel=null;
- const enquire=p=>chatURL('Can I check availability for '+p.name+' ('+money(p.price)+')?'+specialPrebookMessage(p));
+ const enquire=p=>packageEnquiry(p,list);
  function watch(reel,pkg){
   if(!reel)return;
   const player=document.createElement(reel.youtube?'iframe':'video');
@@ -35,7 +35,7 @@
   if(amount!==null)parts.push(money(amount));
   parts.push(reel.place,specialText(pkg),...(isSpecial(pkg)?[specialAdvanceText(pkg),specialValidityText()]:[]));siteCopy.clear(info);
   parts.filter(Boolean).forEach((item,index)=>{if(index)info.append(' · ');info.append(item)});
-  $('.info a').href=reelEnquiry(reel,pkg);
+  bindEnquiry($('.info a'),()=>reelEnquiry(reel,packageForReel(reel,publicPackages(list))||pkg,list));
  }
  function writePlaceURL(name){
   const url=new URL(location.href);if(name)url.searchParams.set('place',name);else url.searchParams.delete('place');
@@ -176,7 +176,7 @@
   }
   for(const p of [...items].sort((a,b)=>Number(isSpecial(b))-Number(isSpecial(a)))){
    const a=document.createElement('a'),details=document.createElement('div'),name=document.createElement('strong'),amount=document.createElement('span');
-   a.href=enquire(p);name.textContent=p.name;name.className='package-name';
+   bindEnquiry(a,()=>enquire(p));name.textContent=p.name;name.className='package-name';
    const serviceName=packageServiceType(p,serviceTypes);if(serviceName){const type=document.createElement('small');type.className='package-service-type';type.textContent=serviceName;a.classList.add('has-service-type');details.append(type)}
    details.append(name);
    if(isSpecial(p)){a.classList.add('package-special');details.append(specialBadge(p))}

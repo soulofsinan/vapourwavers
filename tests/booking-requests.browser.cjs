@@ -2,7 +2,7 @@
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require(process.env.VW_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..'), fixtures=fs.readFileSync(path.join(__dirname,'admin-studio.browser.cjs'),'utf8');
-const sample={id:'00000000-0000-4000-8000-000000000009',name:'Studio Test <img>',phone:'+919987654321',package_name:'Demo Package',price_rupees:899,shoot_at:'2027-01-01T08:30:00Z',status:'new',notes:'Synthetic venue <img>',created_at:'2026-12-23T08:00:00Z'};
+const sample={id:'00000000-0000-4000-8000-000000000009',name:'Studio Test <img>',phone:'+919987654321',package_name:'Demo Package',price_rupees:899,offer_event:'Christmas Special',offer_until:'2027-01-02T10:00:00Z',advance_paise:8990,shoot_at:'2027-01-01T08:30:00Z',status:'new',notes:'Synthetic venue <img>',created_at:'2026-12-23T08:00:00Z'};
 const mock=fixtures.split('const mock=String.raw\x60')[1].split('\x60;\n(async()=>')[0].replace('rpc:async(fn,args)=>{',
  'rpc:async(fn,args)=>{if(fn==="list_booking_requests"&&window.__bookingLeadRows)return ok(window.__bookingLeadRows);if(fn==="list_booking_requests"&&window.__bookingError)return {error:{message:"Synthetic failure"}};if(fn==="list_booking_requests"&&(window.__bookingEmpty||window.__bookingDeleted))return ok([]);if(fn==="list_booking_requests")return ok(window.__request?[window.__request]:[window.__request='+JSON.stringify(sample)+']);if(fn==="delete_booking_request"){window.__deleteCalls=(window.__deleteCalls||0)+1;if(window.__deleteError)return {error:{message:"Synthetic delete error"}};if(window.__deleteStale||args.p_id!==window.__request.id||args.p_expected!==window.__request.status)return ok(false);window.__bookingDeleted=true;return ok(true);}if(fn==="set_booking_request_status"){if(args.p_id!==window.__request.id||args.p_expected!==window.__request.status)return ok(false);window.__request.status=args.p_next;return ok(true);}');
 const posts=[];
@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
    return route.continue();
   });
   await page.goto(origin+'/contact.html?package=1');
-  assert.match(await page.locator('.numbers a.chat').getAttribute('href'),/wa\.me\/[0-9]+$/);
+  assert.equal(new URL(await page.locator('.numbers a.chat').getAttribute('href')).searchParams.get('text'),'*WEBSITE ENQUIRY*');
   assert.equal(await page.locator('header a.cta').getAttribute('href'),'contact.html#booking');
   await page.locator(".booking-offer-price").filter({hasText:"919"}).waitFor();
   assert.equal(await page.locator('select').inputValue(),'1');
@@ -82,7 +82,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(await page.locator('#bookingWhatsApp').isVisible(),kind==='talk');
    if(kind==='talk'){
     const url=new URL(await page.locator('#bookingWhatsApp').getAttribute('href'));
-    assert.equal(url.hostname,'wa.me');assert.doesNotMatch(url.search,/9987654322|Synthetic/);
+    assert.equal(url.hostname,'wa.me');assert.match(url.searchParams.get('text'),/^\*WEBSITE ENQUIRY\*\nReference: [A-F0-9]{8}$/);assert.doesNotMatch(url.search,/9987654322|Synthetic/);
    }
   }
   await page.goto(origin+'/admin/index.html');
@@ -98,7 +98,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.getByRole('link',{name:/Call /}).getAttribute('href'),'tel:+919987654321');
   const reply=new URL(await page.getByRole('link',{name:'WhatsApp client'}).getAttribute('href'));
   assert.equal(reply.pathname,'/919987654321');
-  assert.match(reply.searchParams.get('text'),/Demo Package/);
+  assert.match(reply.searchParams.get('text'),/^\*VAPOURWAVERS BOOKING\*\nPackage: Demo Package\nDate & time: .+ IST\nOffer: Christmas Special\nQuoted Offer Price: \*₹899\*$/);
   assert.doesNotMatch(reply.searchParams.get('text'),/Synthetic venue|Studio Test/);
   await page.getByRole('button',{name:'Mark contacted'}).click();
   await page.getByText(/Marked contacted/).waitFor();

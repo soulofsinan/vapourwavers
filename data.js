@@ -31,8 +31,28 @@ function createPageShuffle(key,random=Math.random){
 // Reel prices are derived exclusively from their currently active package.
 const validPrice=value=>Number.isInteger(value)&&value>=0;
 const reelAmount=(_reel,pkg)=>packageIsActive(pkg)&&validPrice(pkg.price)?pkg.price:null;
-const reelEnquiry=(reel,pkg)=>chatURL('I’m interested in '+reel.title+(pkg?' ('+pkg.name+')':'')+(reelAmount(reel,pkg)!==null?' · '+money(reelAmount(reel,pkg)):'')+(reel.place?' · '+reel.place:'')+'.'+specialPrebookMessage(pkg));
-const chatURL=text=>'https://wa.me/'+(window.siteCopy?.phoneDigits()||'919746968953')+'?text='+encodeURIComponent('Hi '+(window.siteCopy?.get('brand','Vapourwavers')||'Vapourwavers')+'! '+text);
+const chatURL=(lines=[])=>'https://wa.me/'+(window.siteCopy?.phoneDigits()||'919746968953')+'?text='+encodeURIComponent(['*WEBSITE ENQUIRY*',...(Array.isArray(lines)?lines:[])].join('\n'));
+const enquiryValue=value=>String(value??'').replace(/[\r\n\t]+/g,' ').trim();
+function packageEnquiry(pkg,items=[],now=Date.now()){
+ const current=publicPackages(pkg?[pkg]:[],now)[0];
+ if(!current)return chatURL(pkg?.name?['Package: '+enquiryValue(pkg.name)]:[]);
+ const lines=['Package: '+enquiryValue(current.name)];
+ if(isSpecial(current,now)){
+  lines.push('Offer: '+(enquiryValue(current.special_event)||'Special offer'));
+  const original=specialOriginalPrice(current,items,now);
+  if(original!==null)lines.push('Original Price: ~'+money(original)+'~');
+  if(validPrice(current.price))lines.push('Offer Price: *'+money(current.price)+'*');
+ }else if(validPrice(current.price))lines.push('Price: '+money(current.price));
+ return chatURL(lines);
+}
+const reelEnquiry=(reel,pkg,items=[])=>pkg?packageEnquiry(pkg,items):chatURL(reel?.title?['Reel: '+enquiryValue(reel.title)]:[]);
+function bindEnquiry(link,build){
+ const refresh=()=>{link.href=build();};
+ refresh();
+ // Re-evaluate the deadline when the user actually opens the link, even if
+ // a mobile browser delayed the scheduled offer countdown in the background.
+ link.onpointerdown=refresh;link.onclick=refresh;link.onfocus=refresh;
+}
 window.stageItems=[];
 async function readTable(name,order,columns='*',signal){
  const {url,key}=window.vapour;
@@ -77,7 +97,6 @@ const offerCopy=(key,fallback)=>window.siteCopy?.get(key,fallback)||fallback;
 const specialAdvanceText=(p,now=Date.now())=>specialAdvance(p,now)===null?'':offerCopy('special_advance_label','10% advance')+' · '+advanceMoney(specialAdvance(p,now));
 const specialValidityText=()=>offerCopy('special_validity','Pay the 10% advance before the offer ends. Your confirmed offer price is valid for 1 year from booking.');
 const specialPriceLabel=()=>offerCopy('special_price_label','Special price');
-const specialPrebookMessage=p=>{const advance=specialAdvance(p);return advance===null?'':' I’d like to claim the offer at '+money(p.price)+' with a 10% advance of '+advanceMoney(advance)+'. Please confirm availability and payment details. I understand the advance must be paid before the offer ends and the confirmed offer price is valid for one year from booking.'};
 const specialBase=(offer,items,now=Date.now())=>isSpecial(offer,now)&&offer.special_base_id!=null?
  items.find(p=>p.id===offer.special_base_id&&packageIsActive(p,now)&&specialDeadline(p)===null)||null:null;
 const specialOriginalPrice=(offer,items,now=Date.now())=>{

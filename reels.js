@@ -147,7 +147,7 @@
   if(oldId!==currentId)description.open=false;
   count.textContent=String(normalized+1).padStart(2,'0')+' / '+String(films.length).padStart(2,'0');
   previous.disabled=next.disabled=films.length<2;
-  $('.reel-enquire').href=reelEnquiry(reel,pkg);
+  bindEnquiry($('.reel-enquire'),()=>reelEnquiry(reel,packageForReel(reel,publicPackages(packages))||pkg,packages));
   if(updateURL){const url=new URL(location.href);url.searchParams.set('reel',reel.id);history.replaceState(null,'',url)}
   buildPlayer(reel);
   watchAnalytics();

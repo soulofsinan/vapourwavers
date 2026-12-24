@@ -31,7 +31,7 @@
    if(url.protocol==='tel:')a.href='tel:'+phone();
    else{
     url.pathname='/'+phone().slice(1);
-    if(a.dataset.chatTemplate)url.search='?text='+encodeURIComponent('Hi '+get('brand','Vapourwavers')+'! '+a.dataset.chatTemplate);
+    if(!url.searchParams.has('text')||a.dataset.chatTemplate)url.search='?text='+encodeURIComponent('*WEBSITE ENQUIRY*');
     a.href=url.href;
    }
   }

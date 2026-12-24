@@ -69,7 +69,7 @@
      const reference=retry.id.slice(0,8).toUpperCase();
      succeeded=true;form.reset();retry=null;
      result.textContent=(kind==='booking'?'Request received. Vapourwavers will contact you on the number you entered. Your booking is not confirmed yet.':'Request received. We will contact you soon.')+' Reference: '+reference+'.';
-     if(kind==='talk'){wa.href=chatURL('I sent an enquiry. Reference: '+reference+'.');wa.hidden=false;}
+     if(kind==='talk'){wa.href=chatURL(['Reference: '+reference]);wa.hidden=false;}
      break;
     }
     case 'busy':result.textContent='Too many requests right now. Try later or contact us using the general contact details.';break;

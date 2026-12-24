@@ -280,7 +280,7 @@ const rows=[
  assert.equal(await page.locator('.logo .copy-inline').textContent(),'<img src=x onerror=alert(1)>');assert.equal(await page.locator('.logo img').count(),0);
  await page.waitForFunction(()=>document.querySelector('.form select').value==='42');
  assert.equal(await page.locator('.form select option').first().textContent(),'Choose a package');
- assert.equal(await page.locator('.chat').last().getAttribute('href'),'https://wa.me/447700900123');
+ assert.equal(new URL(await page.locator('.chat').last().getAttribute('href')).searchParams.get('text'),'*WEBSITE ENQUIRY*');
  assert.equal(await page.locator('header .cta').getAttribute('href'),'contact.html#booking');
  assert.equal(await page.locator('nav a[href="reels.html"]').textContent(),'Film Feed');
  await page.goto(base);await wait();await page.getByRole('button',{name:'About the studio'}).click();assert.equal(await page.locator('#home-about').innerText(),'Updated description');

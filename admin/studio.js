@@ -4,7 +4,7 @@ const api=window.studioClient(vapour.url,vapour.key);
 void import('./analytics-dashboard.js?v=44').then(m=>m.mountAnalyticsDashboard($('#analytics'),api)).catch(()=>{$('#analyticsStatus').textContent='Analytics couldn’t start. Reload Studio to try again.'});
 let bookingModule;
 function showBookingInbox(){
- bookingModule??=import('./booking-inbox.js?v=49').then(m=>{
+ bookingModule??=import('./booking-inbox.js?v=54').then(m=>{
   return window.vwBookingInbox=m.mountBookingInbox($('#bookings'),api);
  }).catch(()=>{bookingModule=null;$('#bookings [role=status]').textContent='Could not open Booking Requests. Reload Studio to try again.';});
  bookingModule.then(inbox=>{if(inbox&&currentView==='bookings'&&!$('#studio').hidden)inbox.open();});

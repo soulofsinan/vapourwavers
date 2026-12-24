@@ -38,8 +38,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   assert(await page.getByRole('button',{name:'Share packages',exact:true}).isVisible());
   const offer=page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Special$/})});
   assert.match(await offer.innerText(),/Special price/);assert.match(await offer.innerText(),/10% advance · ₹120/);assert.match(await offer.innerText(),/valid for 1 year/);
-  assert.match(decodeURIComponent(await offer.locator('a').getAttribute('href')),/10% advance of ₹120/);
-  assert.match(decodeURIComponent(await offer.locator('a').getAttribute('href')),/one year from booking/);
+  assert.equal(new URL(await offer.locator('a').getAttribute('href')).searchParams.get('text'),'*WEBSITE ENQUIRY*\nPackage: Birthday Special\nOffer: Eid Offer\nOriginal Price: ~₹2,000~\nOffer Price: *₹1,200*');
   assert(!await page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Reel$/})}).locator('.offer-terms').count());
   const birthday=page.locator('.package-row').filter({has:page.locator('.package-name',{hasText:/^Birthday Reel$/})});
   assert.match(await birthday.locator('a').getAttribute('href'),/^https:\/\/wa\.me\/.*\?text=/);
@@ -87,7 +86,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.locator('input[type=time]').fill('19:30');
   await page.locator('textarea[name=notes]').fill('Calicut & venue');
   assert.equal(await page.locator('input[type=time]').inputValue(),'19:30');
-  assert.equal(new URL(await page.locator('.numbers a.chat').getAttribute('href')).search,'');
+  assert.equal(new URL(await page.locator('.numbers a.chat').getAttribute('href')).searchParams.get('text'),'*WEBSITE ENQUIRY*');
   for(const width of [320,390,1024,1280]){
    await page.setViewportSize({width,height:844});
    const date=await page.locator('input[type=date]').boundingBox(),time=await page.locator('input[type=time]').boundingBox();
