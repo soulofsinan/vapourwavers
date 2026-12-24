@@ -66,19 +66,15 @@
  function select(reelId){
   const valid=vwEngagement.validId(reelId)?reelId:null;
   if(valid===id)return;
-  if(panel.open)panel.close();
+  if(panel.open)window.reelPanels.close('comments',false);
   id=valid;current=null;sequence++;loading=false;commentsError=false;body.value='';setText(notice,'');setText(status,'');
   try{writeable=!!id&&vwEngagement.browserIdentity().writable}catch{writeable=false}
   controls();if(id){if(!writeable)inform('engagement_storage');read()}
  }
  function open(){
   if(!id)return;
-  panel.showModal();setText(status,'');renderList();controls();read();
- }
- function viewport(){
-  const vv=window.visualViewport;
-  panel.style.setProperty('--engagement-viewport-height',(vv?.height||window.innerHeight)+'px');
-  panel.style.setProperty('--engagement-keyboard-offset',Math.max(0,window.innerHeight-(vv?.height||window.innerHeight)-(vv?.offsetTop||0))+'px');
+  if(!window.reelPanels.open('comments'))return;
+  setText(status,'');renderList();controls();read();
  }
  async function setLiked(desired,target=id){
   if(target!==id||!vwEngagement.validId(target)||!writeable||pendingLikes.has(target))return false;
@@ -96,9 +92,7 @@
   finally{pendingLikes.delete(target);if(id===target){controls();if(!current)read()}}
  }
  like.addEventListener('click',()=>{if(!like.disabled&&current)void setLiked(!current.liked)});
- comments.addEventListener('click',open);close.addEventListener('click',()=>panel.close());
- panel.addEventListener('click',event=>{if(event.target===panel){const r=panel.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)panel.close()}});
- panel.addEventListener('close',()=>{if(id)comments.focus({preventScroll:true})});
+ comments.addEventListener('click',open);
  refresh.addEventListener('click',()=>read());body.addEventListener('input',controls);
  form.addEventListener('submit',async event=>{
   event.preventDefault();
@@ -114,7 +108,6 @@
   }catch(error){if(id===target)setText(status,error.rateLimited?'engagement_rate':'engagement_comment_error')}
   finally{pendingComments.delete(target);if(id===target)controls()}
  });
- window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);viewport();
  window.addEventListener('sitecopychange',controls);
  window.reelEngagement={select,refresh:()=>{if(id&&!loading&&!panel.open)read({showError:false})},isOpen:()=>panel.open,likeOnly:target=>setLiked(true,target)};
  controls();

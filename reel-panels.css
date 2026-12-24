@@ -1,0 +1,77 @@
+/* Comments and Description occupy a separate right-hand surface on rail
+   layouts. Phones retain the existing modal bottom sheet and inline details. */
+.reel-description-panel {
+ box-sizing:border-box;margin:auto;width:min(94vw,490px);max-width:100%;
+ max-height:min(80dvh,var(--engagement-viewport-height,100dvh) - 24px);overflow:hidden;
+ border:1px solid #e6b9fb38;border-radius:24px;background:#291836;color:var(--paper);
+ box-shadow:0 18px 90px #0009;
+}
+.reel-description-panel[open]{display:flex;flex-direction:column}
+.reel-description-panel::backdrop{background:#080412b3}
+.reel-description-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:18px 20px 24px}
+.reel-description-content h3{font-size:clamp(18px,2.2vw,24px);line-height:1.2;margin:0 0 14px;text-transform:none;letter-spacing:-.02em;overflow-wrap:anywhere}
+.reel-description-content p{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;max-width:none}
+.reel-description-content .reel-description-terms{color:#ffdba3;line-height:1.45;font-size:13px}
+/* Use the actual phone layout rather than width alone, so landscape phones
+   also keep a keyboard-safe bottom sheet. */
+body.reels-page[data-reel-panel-mode=modal] :is(.engagement-dialog,.reel-description-panel){
+ position:fixed;inset:auto 0 var(--engagement-keyboard-offset,0px);margin:0;width:100%;max-width:none;
+ height:min(72dvh,var(--engagement-viewport-height,100dvh) - 12px);max-height:calc(var(--engagement-viewport-height,100dvh) - 12px);border-radius:22px 22px 0 0;border-bottom:0;
+}
+@media(max-height:500px){
+ body.reels-page[data-reel-panel-mode=modal] :is(.engagement-dialog,.reel-description-panel){height:calc(var(--engagement-viewport-height,100dvh) - 12px)}
+}
+body.reels-page[data-reel-panel] .reel-feed,body.reels-page.rail-layout.touch-layout[data-reel-panel] .reel-feed{overflow-y:hidden;touch-action:none}
+body.reels-page.rail-layout[data-reel-panel-mode=side]{
+ --reel-panel-size:clamp(292px,32vw,430px);
+ --reel-panel-end:max(14px,env(safe-area-inset-right,0px));
+ --reel-panel-reserve:calc(var(--reel-panel-size) + var(--reel-panel-end) + 14px);
+ --reel-panel-area:calc(100vw - var(--rail-width,78px) - var(--reel-panel-reserve));
+ --reel-panel-film:min(calc((100dvh - 24px) * .5625),calc(var(--reel-panel-area) - 122px));
+ --reel-width:var(--reel-panel-film);
+ --tablet-reel-width:var(--reel-panel-film);
+ --tablet-reel-height:calc(var(--tablet-reel-width) * 16 / 9);
+}
+body.reels-page.rail-layout[data-reel-panel-mode=side] :is(.engagement-dialog,.reel-description-panel){
+ position:fixed;inset:max(12px,env(safe-area-inset-top,0px)) var(--reel-panel-end) max(12px,var(--engagement-keyboard-offset,0px),env(safe-area-inset-bottom,0px)) auto;
+ z-index:22;margin:0;width:var(--reel-panel-size);height:auto;max-width:none;max-height:none;
+ min-width:0;box-sizing:border-box;border-radius:19px;overflow:hidden;
+ background:var(--rail-surface,#21152d);border:1px solid #ffffff22;box-shadow:0 15px 48px #0005;
+}
+body.reels-page.rail-layout[data-reel-panel-mode=side] :is(.engagement-dialog,.reel-description-panel)[open]{animation:none}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .engagement-grabber{display:none}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .engagement-head{justify-content:flex-start;padding:13px 56px 13px 18px}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .engagement-head h2{text-align:start}
+body.reels-page.rail-layout[data-reel-panel-mode=side]:not(.touch-layout) .reel-viewer{right:var(--reel-panel-reserve)}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-viewer{width:calc(100% - var(--reel-panel-reserve))}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-nav{visibility:hidden;pointer-events:none}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-surface{
+ width:var(--reel-panel-film);height:calc(var(--reel-panel-film) * 16 / 9);
+ min-width:0;min-height:0;max-width:none;aspect-ratio:9/16;overflow:visible
+}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-surface{
+ position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);border-radius:10px
+}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-media{overflow:hidden;border-radius:10px}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-overlay{
+ inset:auto 0 0;width:auto;max-width:none;padding:44px 10px 10px;
+ background:linear-gradient(transparent,#050408df 52%,#050408f2);border-radius:0 0 10px 10px;
+}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-title{font-size:clamp(16px,2vw,24px);max-width:100%;overflow-wrap:anywhere}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-description{max-width:100%}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-description summary{min-height:28px}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-progress{
+ position:static;inset:auto;width:100%;padding:0;background:none;border-radius:0
+}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-slide:has(.reel-surface)>.reel-slide-poster,
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-slide:has(.reel-surface)>.reel-slide-caption{visibility:hidden}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-action-stack{inset:auto auto 12px calc(100% + 9px);gap:7px}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-action-stack button{width:42px;height:42px}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-action-stack{inset:0;display:block;pointer-events:none}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-action-stack button{position:absolute;pointer-events:auto}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-play{left:50%;top:50%;transform:translate(-50%,-50%);width:60px;height:60px}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play :is(.reel-mute,.reel-like,.reel-comments,.reel-share){left:calc(100% + 9px);right:auto}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-mute{bottom:159px}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-like{bottom:110px}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-comments{bottom:61px}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-share{bottom:12px}
