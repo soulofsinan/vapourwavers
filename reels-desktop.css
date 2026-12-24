@@ -1,0 +1,115 @@
+/* Immersive desktop Reels. Touch devices keep the native vertical feed and
+   bottom navigation, while pointer/keyboard devices get a cinema layout. */
+@media (min-width:761px) {
+ .reels-page:not(.touch-layout) {
+  --rail-width:78px;
+  --reel-gap:14px;
+  --reel-width:min(calc((100dvh - 24px) * .5625),calc(100vw - 252px));
+  height:100dvh;min-height:0;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 55%,#211329 0%,#120f19 53%,#0e0d14 100%) !important;
+ }
+ .reels-page:not(.touch-layout)>header {
+  position:fixed;inset:0 auto auto 0;width:var(--rail-width);height:78px;
+  display:grid;place-items:center;z-index:21;padding:0;background:transparent;border:0;
+ }
+ .reels-page:not(.touch-layout)>header .logo{margin:0;justify-content:center}
+ .reels-page:not(.touch-layout)>header .logo>span{width:38px;height:38px}
+ .reels-page:not(.touch-layout)>header .logo>b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .reels-page:not(.touch-layout)>header nav,
+ .reels-page:not(.touch-layout)>header .cta,
+ .reels-page:not(.touch-layout)>header .menu,
+ .reels-page:not(.touch-layout)>footer,
+ .reels-page:not(.touch-layout) .reels-heading{display:none}
+ .reels-page:not(.touch-layout) .mobile-nav{
+  position:fixed;inset:78px auto 0 0;width:var(--rail-width);z-index:20;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  padding:8px 8px 18px;gap:14px;overflow-y:auto;scrollbar-width:none;
+  border-right:1px solid #ffffff0c;
+ }
+ .reels-page:not(.touch-layout) .mobile-nav a{flex:0 0 56px;border-radius:12px;gap:5px;font-size:10px}
+ .reels-page:not(.touch-layout) .mobile-nav a:hover,
+ .reels-page:not(.touch-layout) .mobile-nav a[aria-current=page]{background:#f0a7e414;color:var(--accent)}
+ .reels-page:not(.touch-layout) .reel-viewer{position:fixed;inset:0 0 0 var(--rail-width);min-height:0;overflow:hidden}
+ .reels-page:not(.touch-layout) .reels-shell{
+  display:grid;place-items:center;max-width:none;width:100%;height:100%;padding:0;margin:0;align-content:center;
+ }
+ .reels-page:not(.touch-layout) .reel-theater{
+  display:grid;place-items:center;width:100%;height:100%;max-width:none;margin:0;padding:0;
+ }
+ .reels-page:not(.touch-layout) .reel-surface{
+  width:var(--reel-width);height:calc(var(--reel-width) * 16 / 9);
+  max-width:none;min-height:0;overflow:visible;
+  border:0;border-radius:10px;box-shadow:none;background:#08070a;
+  outline-offset:4px;
+ }
+ .reels-page:not(.touch-layout) .reel-media{
+  overflow:hidden;border:1px solid #ffffff18;border-radius:10px;
+ }
+ .reels-page:not(.touch-layout) .youtube-reel .reel-media{inset:0}
+ .reels-page:not(.touch-layout) .reel-top{border-radius:10px 10px 0 0}
+ .reels-page:not(.touch-layout) .reel-overlay{border-radius:0 0 10px 10px}
+ .reels-page:not(.touch-layout) .reel-action-stack{
+  inset:auto auto 24px calc(100% + var(--reel-gap));gap:12px;align-items:center;
+ }
+ .reels-page:not(.touch-layout) .reel-action-stack button{
+  width:48px;height:48px;background:transparent;border-color:transparent;backdrop-filter:none;
+ }
+ .reels-page:not(.touch-layout) .reel-action-stack button:hover{background:#ffffff19;color:var(--accent)}
+ .reels-page:not(.touch-layout) .reel-action-stack svg{width:26px;height:26px}
+ .reels-page:not(.touch-layout) .reel-like-count,
+ .reels-page:not(.touch-layout) .reel-comment-count{font-size:12px}
+ .reels-page:not(.touch-layout) .reel-nav{
+  position:fixed;right:20px;top:50%;transform:translateY(-50%);
+  width:52px;gap:10px;z-index:5;
+ }
+ .reels-page:not(.touch-layout) .reel-nav button{width:48px;height:48px;background:#ffffff0d;border-color:transparent}
+ .reels-page:not(.touch-layout) .reel-nav button:not(:disabled):hover{background:#ffffff20;color:var(--accent)}
+ .reels-page:not(.touch-layout) .reel-hint{display:none}
+ /* A browser-blocked autoplay still has a big central play affordance. */
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-action-stack{inset:0;display:block;pointer-events:none}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-action-stack button{position:absolute;pointer-events:auto}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-play{
+  left:50%;top:50%;transform:translate(-50%,-50%);width:70px;height:70px;
+  background:#17111cdc;border:1px solid #ffffff70;
+ }
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-mute,
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-like,
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-comments,
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-share{right:auto;left:calc(100% + var(--reel-gap))}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-mute{bottom:204px}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-like{bottom:144px}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-comments{bottom:84px}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-share{bottom:24px}
+ .reels-page:not(.touch-layout) .reel-state{width:min(80%,520px)}
+}
+@media (min-width:1200px) and (min-height:560px) {
+ /* On large displays the information sits beside the film, leaving the
+    image entirely clear. The seek bar stays at the bottom of the video. */
+ .reels-page:not(.touch-layout) .reel-overlay{
+  inset:auto calc(100% + 24px) 24px auto;width:min(285px,calc((100vw - var(--rail-width) - var(--reel-width)) / 2 - 40px));
+  padding:0;background:none;gap:6px;text-align:left;
+ }
+ .reels-page:not(.touch-layout) .reel-title,
+ .reels-page:not(.touch-layout) .reel-category,
+ .reels-page:not(.touch-layout) .reel-place,
+ .reels-page:not(.touch-layout) .reel-description,
+ .reels-page:not(.touch-layout) .reel-special{max-width:100%;overflow-wrap:anywhere}
+ .reels-page:not(.touch-layout) .reel-title{font-size:clamp(20px,2vw,29px)}
+ .reels-page:not(.touch-layout) .reel-progress{
+  position:absolute;bottom:-16px;left:calc(100% + 36px);width:calc(var(--reel-width) - 24px);
+  padding:4px 8px;background:#08070a9c;border-radius:8px;z-index:3;
+ }
+ .reels-page:not(.touch-layout) .reel-surface.reel-enter-next .reel-overlay,
+ .reels-page:not(.touch-layout) .reel-surface.reel-enter-prev .reel-overlay{animation:none}
+}
+@media (min-width:761px) and (max-height:480px) {
+ .reels-page:not(.touch-layout) .mobile-nav{gap:0}
+ .reels-page:not(.touch-layout) .mobile-nav a{flex-basis:48px}
+ .reels-page:not(.touch-layout) .reel-action-stack{gap:3px;bottom:6px}
+ .reels-page:not(.touch-layout) .reel-action-stack button{width:36px;height:36px}
+ .reels-page:not(.touch-layout) .reel-nav{right:12px}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-mute{bottom:123px}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-like{bottom:84px}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-comments{bottom:45px}
+ .reels-page:not(.touch-layout) .reel-needs-play .reel-share{bottom:6px}
+}

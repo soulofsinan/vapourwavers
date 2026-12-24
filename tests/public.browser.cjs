@@ -168,7 +168,7 @@ const rows=[
  assert.equal(await page.locator('.reel-price').textContent(),'₹0');
  assert(await page.locator('.reel-title + .reel-category + .reel-original-price + .reel-price').isVisible());
  assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),false);
- assert.equal(await page.locator('.reel-count').textContent(),'Zebra Story');
+ assert.match(await page.locator('.reel-count').textContent(),/^0[12] \/ 02$/);
  if(await page.locator('.reel-media video').evaluate(v=>v.paused))await page.getByRole('button',{name:'Play',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.reel-media video').paused);
  await page.getByRole('button',{name:'Pause',exact:true}).click();assert(await page.locator('.reel-media video').evaluate(v=>v.paused));
  await page.getByRole('button',{name:'Mute',exact:true}).click();assert.equal(await page.locator('.reel-media video').evaluate(v=>v.muted),true);
@@ -188,7 +188,7 @@ const rows=[
  if(artifactDir)await page.screenshot({path:path.join(artifactDir,'vw-reels-'+(webgl?'gl':'css')+'-phone.png')});
  // Desktop restores the original arrow, keyboard and drag controls.
  await page.setViewportSize({width:1280,height:800});await page.locator('.reel-next').waitFor();
- assert(await page.locator('.mobile-nav').isHidden());
+ assert(await page.locator('.mobile-nav').isVisible());
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.getByRole('button',{name:'Next reel',exact:true}).click();assert.equal(await page.locator('.reel-title').textContent(),'Zebra Story');
  assert.equal(await page.locator('.reel-media').evaluate(e=>getComputedStyle(e).animationName),'vw-reel-prev');

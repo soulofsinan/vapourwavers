@@ -238,8 +238,8 @@
   }
  });
  let lastWheel=0;
- surface.addEventListener('wheel',e=>{
-  if(touchLayout.matches||films.length<2||Math.abs(e.deltaY)<15||e.ctrlKey)return;
+ theater.addEventListener('wheel',e=>{
+  if(touchLayout.matches||films.length<2||Math.abs(e.deltaY)<15||e.ctrlKey||e.target.closest?.('input,.reel-description'))return;
   e.preventDefault();const now=performance.now();
   if(now-lastWheel>500){lastWheel=now;step(e.deltaY>0?1:-1)}
  },{passive:false});
