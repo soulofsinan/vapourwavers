@@ -54,12 +54,12 @@ const mock=original.replace(' db.reel_comments='," const presetRows=JSON.parse(l
   await save();await closed();assert.equal(await get('season_active'),undefined);assert.equal(await get('season_theme'),'christmas');
   assert.equal(JSON.parse(await get('season_preset_christmas')).videoBackdrop,true);
   assert.equal(await admin.locator('[data-theme=christmas]').innerText(),'Apply saved changes');
-  await pub.evaluate(()=>window.dispatchEvent(new Event('focus')));await pub.waitForTimeout(100);assert.equal(await pub.locator('.season-banner-label').innerText(),'Merry Christmas');
-  await apply('christmas');await pub.waitForFunction(()=>document.body.dataset.videoBackdrop==='on');assert.equal(await pub.locator('.season-banner-label').innerText(),'Festive edit');
+  await pub.evaluate(()=>window.dispatchEvent(new Event('focus')));await pub.waitForTimeout(100);assert.equal(await pub.locator('.season-banner').count(),0);
+  await apply('christmas');await pub.waitForFunction(()=>document.body.dataset.videoBackdrop==='on');assert.equal(await pub.locator('.season-banner').count(),0);
   assert.equal(JSON.parse(await get('season_active')).id,'christmas');assert.equal(await pub.locator('body').getAttribute('data-season-customized'),'true');
   await edit('christmas');await admin.locator('#resetThemeDraft').click();await save();await closed();
   assert.equal(JSON.parse(await get('season_active')).config.greeting,'Festive edit');assert.equal(await pub.locator('body').getAttribute('data-video-backdrop'),'on');
-  await apply('christmas');await pub.waitForFunction(()=>document.body.dataset.seasonCustomized==='false');assert.equal(await pub.locator('body').getAttribute('data-video-backdrop'),'off');assert.equal(await pub.locator('.season-banner-label').innerText(),'Merry Christmas');
+  await apply('christmas');await pub.waitForFunction(()=>document.body.dataset.seasonCustomized==='false');assert.equal(await pub.locator('body').getAttribute('data-video-backdrop'),'off');assert.equal(await pub.locator('.season-banner').count(),0);
   await edit('default');await admin.locator('#customThemeForm [name=greeting]').fill('Default custom greeting');await admin.locator('#themeVideoBackdrop').check();await applySave();await closed();await pub.waitForFunction(()=>document.body.dataset.seasonPreset==='default');assert.equal(await pub.locator('.season-banner-label').innerText(),'Default custom greeting');
   await edit('new-year');await admin.locator('#customThemeForm [name=effect]').selectOption('sparkles');await admin.locator('#customThemeForm [name=greeting]').fill('Fresh year');await save();await closed();assert(await get('season_preset_new_year'));assert.equal(JSON.parse(await get('season_active')).id,'default');
   await apply('new-year');assert.equal(await pub.locator('.season-year').innerText(),'2027');assert.equal(await pub.locator('.season-banner-label').innerText(),'Fresh year');assert.equal(await pub.locator('body').getAttribute('data-video-backdrop'),'off');

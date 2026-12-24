@@ -62,7 +62,7 @@ const mock=original.replace(' db.reel_comments='," for(const [key,value] of Obje
   // Same-origin public tab refreshes through the cross-tab change signal, not
   // a locally trusted theme preference. Fresh visits also read server state.
   await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='christmas',{},{timeout:6000});
-  assert(publicReads>readsBefore);assert.equal(await publicPage.locator('.season-banner-label').textContent(),'Merry Christmas');
+  assert(publicReads>readsBefore);assert.equal(await publicPage.locator('.season-banner').count(),0);
   assert.equal(await publicPage.locator('body').evaluate(e=>getComputedStyle(e).getPropertyValue('--accent').trim()),'#ffe0a3');
   if(process.env.VW_SCREENSHOTS)await publicPage.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'christmas-phone.png')});
   await publicPage.setViewportSize({width:1280,height:844});if(process.env.VW_SCREENSHOTS)await publicPage.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'christmas-desktop.png')});

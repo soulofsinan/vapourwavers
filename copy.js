@@ -86,8 +86,8 @@
   }else year?.remove();
   const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=customTheme?colors.background:seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':'#180d22';
   let banner=document.querySelector('.season-banner');
-  // Home-only greeting; theme, year, backdrop and effects remain public.
-  if(!document.body.classList.contains('index')||(customTheme?!customTheme.greeting:seasonTheme==='default')){banner?.remove();return}
+  // Christmas is decoration-only; other seasonal greetings remain Home-only.
+  if(seasonTheme==='christmas'||!document.body.classList.contains('index')||(customTheme?!customTheme.greeting:seasonTheme==='default')){banner?.remove();return}
   if(!banner){
    banner=document.createElement('div');banner.className='season-banner';
    const left=document.createElement('span'),label=document.createElement('span'),right=document.createElement('span');
@@ -96,8 +96,7 @@
    const header=document.querySelector('body>header');if(header)header.after(banner);else document.body.prepend(banner);
   }
   if(customTheme){const label=banner.querySelector('.season-banner-label');clear(label,customTheme.greeting);return}
-  const key=seasonTheme==='christmas'?'season_christmas_greeting':'season_new_year_greeting';
-  bind(banner.querySelector('.season-banner-label'),key,seasonTheme==='christmas'?'Merry Christmas':'Happy New Year');
+  bind(banner.querySelector('.season-banner-label'),'season_new_year_greeting','Happy New Year');
  }
  let deckSizeObserver=null;
  // The same breakpoint as the navigation rail: iPads/desktop share the wide preference.

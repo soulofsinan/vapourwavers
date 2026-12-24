@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 const root=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'};
 const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.url,'http://local').pathname);if(!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);return res.end()}res.setHeader('content-type',types[path.extname(p)]||'application/octet-stream');res.end(fs.readFileSync(p))});
 const custom={name:'Fixture festival',background:'#ffffff',background2:'#eeff66',accent:'#005500',button:'#3355ee',greeting:'Happy festival! Enjoy a wonderful celebration with your family and friends. <b>Safe text</b>',effect:'sparkles'};
-const greetings={christmas:'Merry Christmas', 'new-year':'Happy New Year',custom:custom.greeting};
+const greetings={'new-year':'Happy New Year',custom:custom.greeting};
 const effects={christmas:'snow','new-year':'fireworks',custom:'sparkles'};
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
