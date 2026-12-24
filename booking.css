@@ -12,3 +12,8 @@
 .booking-form .booking-consent input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;display:inline-block;box-sizing:border-box;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;margin:0;border:revert;border-radius:revert;background:revert;flex:0 0 24px;accent-color:#934aca;cursor:pointer;touch-action:manipulation}
 .booking-form .booking-consent:focus-within{outline:2px solid currentColor;outline-offset:3px}
 .booking-form .booking-consent:has(input:checked){border-color:currentColor}
+.booking-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.8rem 0}
+.booking-modes button{font:inherit;font-size:.8rem;font-weight:650;border:1px solid #795c84;border-radius:.65rem;background:transparent;color:inherit;min-height:48px;padding:.45rem .25rem;cursor:pointer}
+.booking-modes button[aria-pressed=true]{background:#934aca22;border-color:currentColor}
+#bookingPackageFields[hidden],#bookingWhatsApp[hidden]{display:none!important}
+#bookingWhatsApp{margin-top:1rem}

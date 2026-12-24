@@ -1,3 +1,4 @@
+const kindLabel={booking:'Quick Booking',talk:'Talk to us',callback:'Callback'};
 const stateLabel={new:'New',contacted:'Contacted',confirmed:'Confirmed',closed:'Closed'};
 const transitions={new:['contacted','confirmed','closed'],contacted:['confirmed','closed'],confirmed:['closed'],closed:[]};
 const dateFormat=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
@@ -16,16 +17,24 @@ export function mountBookingInbox(host,api){
   const item=el('article'), head=el('div'), badge=el('span',stateLabel[row.status]||'Unknown');
   item.className='booking-request-card';head.className='booking-card-heading';
   badge.className='booking-state';badge.dataset.state=row.status;
-  const identity=el('div');identity.append(el('small','CLIENT'),el('h2',row.name));
+  const identity=el('div');identity.append(el('small',kindLabel[row.request_kind]||'Quick Booking'),el('h2',row.name));
   head.append(identity,badge);
   const tel=el('a',row.phone);tel.className='booking-call';
   if(/^\+[1-9][0-9]{9,14}$/.test(row.phone)){tel.href='tel:'+row.phone;tel.textContent='Call '+row.phone;}
   const details=el('dl');details.className='booking-facts';
   function fact(label,value){const cell=el('div');cell.append(el('dt',label),el('dd',value));details.append(cell);}
-  fact('Shoot · India time',dateText(row.shoot_at));
-  fact('Package',row.package_name);
-  fact('Quoted price',currency(row.price_rupees));
-  item.append(head,tel,details);
+  if(row.shoot_at)fact('Shoot · India time',dateText(row.shoot_at));
+  if(row.package_name)fact('Package',row.package_name);
+  if(Number.isInteger(row.price_rupees))fact('Quoted price',currency(row.price_rupees));
+  const contacts=el('div');contacts.className='booking-contacts';contacts.append(tel);
+  if(/^\+[1-9][0-9]{9,14}$/.test(row.phone)){
+   const wa=el('a','WhatsApp client');wa.className='booking-call booking-whatsapp';wa.target='_blank';wa.rel='noopener noreferrer';
+   const message=row.shoot_at&&row.package_name?'Hi! Vapourwavers here, following up on your '+row.package_name+' request for '+dateText(row.shoot_at)+'. Is this a good time to discuss?':'Hi! Vapourwavers here, following up on your '+(row.request_kind==='callback'?'callback request':'enquiry')+'. Is this a good time to discuss?';
+   wa.href='https://wa.me/'+row.phone.slice(1)+'?text='+encodeURIComponent(message);
+   contacts.append(wa);
+  }
+  item.append(head,contacts);
+  if(details.children.length)item.append(details);
   if(row.offer_until){
    const offer=el('div');offer.className='booking-extra';
    offer.append(el('strong','Offer at time of request'),el('p',(row.offer_event?row.offer_event+' · ':'')+(Date.parse(row.offer_until)<=Date.now()?'Offer ended ':'Offer ends ')+dateText(row.offer_until)+' · 10% advance '+currency(row.advance_paise/100)+'. Confirmed price valid for one year from booking.'));

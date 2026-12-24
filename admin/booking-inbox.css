@@ -40,3 +40,7 @@
 
 .booking-actions button[data-action=delete]{color:#ffc5d0;border-color:#b95a70;background:#a53b4b20}
 .booking-actions button[data-action=delete]:hover{background:#a53b4b35}
+
+.booking-contacts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.45rem}
+.booking-whatsapp{border-color:#549d89;background:#218b6822}
+@media(max-width:360px){.booking-contacts{grid-template-columns:1fr}}
