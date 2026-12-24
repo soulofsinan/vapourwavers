@@ -79,7 +79,7 @@ const mock=String.raw`
  try{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
-  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await browser.newPage({viewport:process.env.DESKTOP_UPLOAD==='1'?{width:1440,height:900}:{width:390,height:844},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(new URL(u).origin===origin&&new URL(u).pathname==='/data.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'data.js'),'utf8').replace(/window\.VW_R2_ENDPOINT = '[^']*';/, "window.VW_R2_ENDPOINT = '';")});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
   let r2Requests=0,r2Response={usedBytes:2250000000,limitBytes:8000000000},r2HttpStatus=200;const r2Objects=new Map(),r2Operations=[];
   await page.route('https://r2.example.invalid/**',async route=>{
@@ -115,6 +115,33 @@ const mock=String.raw`
    return route.fulfill({status:r2HttpStatus,headers,contentType:'application/json',body:JSON.stringify(r2Response)});
   });
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
+  if(process.env.DESKTOP_LAYOUT_ONLY==='1'){
+   const nav=page.locator('#studio>nav'),gallery=page.locator('nav [data-view=reels]');
+   const snapshot=()=>page.evaluate(()=>{const box=e=>e.getBoundingClientRect().toJSON(),n=document.querySelector('#studio>nav'),v=document.querySelector('.view:not([hidden])'),logo=document.querySelector('#accountToggle'),c=getComputedStyle(n);return {view:v.id,nav:box(n),logo:box(logo),content:box(v),radius:parseFloat(c.borderTopLeftRadius),background:c.backgroundImage,position:c.position,scroll:document.documentElement.scrollWidth,buttons:[...n.querySelectorAll('button')].map(b=>({rect:box(b),selected:b.getAttribute('aria-pressed'),text:b.textContent.trim()})),activeSettings:logo.getAttribute('aria-pressed'),animations:n.getAnimations({subtree:true}).length}});
+   const visit=async(name,rail,w,h)=>{
+    const g=await snapshot();assert.equal(g.view,name,JSON.stringify(g));assert(g.scroll<=w+1,JSON.stringify(g));assert.equal(g.position,'fixed');
+    assert(g.buttons.every(b=>b.rect.width>=44&&b.rect.height>=44),JSON.stringify(g));
+    assert.deepEqual(g.buttons.map(b=>b.text),['New Reel','Gallery','Packages','Booking Requests']);
+    assert.equal(g.buttons.filter(b=>b.selected==='true').length,['new','reels','packages','bookings'].includes(name)?1:0);
+    assert.equal(g.activeSettings,String(!['new','reels','packages','bookings'].includes(name)));
+    if(rail){assert(g.nav.left===6&&g.nav.right===72&&g.nav.top>=82&&g.nav.bottom<=h-8,JSON.stringify(g));assert(g.radius>=24&&g.background.includes('gradient'));assert(g.content.left>=95&&g.content.right>=w-65,JSON.stringify(g));assert(g.logo.left===10&&g.logo.right===68);assert.equal(g.animations,0);}
+    else{assert(g.nav.bottom>=h-1&&g.nav.top>h-100&&g.nav.width>=w-2,JSON.stringify(g));}
+    if(process.env.VW_SCREENSHOTS&&[1440,390].includes(w)){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,name+'-'+w+'.png')})}
+   };
+   for(const [w,h,rail] of [[1920,1080,true],[1440,900,true],[1280,720,true],[1024,768,true],[851,600,true],[768,1024,false],[390,844,false],[320,568,false]]){
+    await page.setViewportSize({width:w,height:h});await gallery.click();await page.waitForFunction(()=>document.querySelectorAll('#library article').length===2);await visit('reels',rail,w,h);
+    if(rail){const columns=await page.locator('#library').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);assert(columns>=(w>=1024?2:1),String(columns));}
+    await page.locator('nav [data-view=new]').click();await visit('new',rail,w,h);
+    await page.locator('nav [data-view=packages]').click();await visit('packages',rail,w,h);
+    await page.locator('#newPackage').click();await page.locator('#packageEditor').waitFor({state:'visible'});await page.locator('#closePackageEditor').click();
+    await page.locator('nav [data-view=bookings]').click();await visit('bookings',rail,w,h);
+    await page.locator('#accountToggle').click();await visit('settings',rail,w,h);
+    for(const name of ['home','content','seasons','analytics','places']){await page.locator('[data-settings-view='+name+']').click();await visit(name,rail,w,h);await page.locator('[data-settings-back]:visible').click();}
+    await page.locator('#settingsBack').click();await visit('bookings',rail,w,h);
+    console.log('PASS desktop studio layout and all 10 routes '+w+'×'+h);
+   }
+   assert.deepEqual(errors,[]);return;
+  }
   if(process.env.SIZE_ONLY==='1'){
    await page.locator('#accountToggle').click();await page.locator('[data-settings-view=home]').click();
    const slider=page.locator('#homeDeckSize'),mobile=page.locator('#homeDeckMobileSize'),save=page.locator('#homeDeckSave');
@@ -184,10 +211,11 @@ const mock=String.raw`
     assert(await page.locator('#videoDropZone').evaluate(el=>el.scrollWidth<=el.clientWidth));
    }
    await next();assert.equal(await step(),'Step 1 of 4');assert.match(await page.locator('#notice').innerText(),/Choose a video first/);
-   await page.setViewportSize({width:390,height:844});
+   await page.setViewportSize(process.env.DESKTOP_UPLOAD==='1'?{width:1440,height:900}:{width:390,height:844});
    await page.evaluate(()=>window.VW_R2_ENDPOINT='https://r2.example.invalid/api');
    await movie.setInputFiles({name:'owned-fixture.mp4',mimeType:'video/mp4',buffer:distinctVideo()});
    await page.locator('[name=storage_provider][value=supabase]').check({force:true});
+   if(process.env.DESKTOP_UPLOAD==='1'){await page.locator('.video-preview video').waitFor({state:'visible'});const [source,preview]=await Promise.all([page.locator('#uploadSource').boundingBox(),page.locator('.video-preview').boundingBox()]);assert(preview.x>=source.x+source.width,JSON.stringify({source,preview}));}
    await next();assert.equal(await step(),'Step 2 of 4');
    await page.locator('[name=title]').fill('Upload-only fixture');
    await page.locator('#upload [name=package_id]').selectOption('0');
@@ -199,6 +227,7 @@ const mock=String.raw`
    await page.waitForFunction(()=>!document.querySelector('#useThumbnailFrame').disabled);
    await next();assert.equal(await step(),'Step 3 of 4');assert.match(await page.locator('#notice').innerText(),/Use this frame/);
    await chooseFrame(page,.25);
+   if(process.env.DESKTOP_UPLOAD==='1'&&process.env.VW_SCREENSHOTS){await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'thumbnail-desktop.png')})}
    const color=async()=>page.locator('.cover-preview img').evaluate(async img=>{await img.decode();const c=document.createElement('canvas');c.width=c.height=1;const ctx=c.getContext('2d');ctx.drawImage(img,0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data)});
    const red=await color();assert(red[0]>red[2]*2,JSON.stringify(red));
    await page.locator('#thumbnailFrameTime').fill('1.5');await page.waitForFunction(()=>!document.querySelector('#useThumbnailFrame').disabled&&Math.abs(document.querySelector('#thumbnailFrameVideo').currentTime-1.5)<.08);
@@ -206,9 +235,10 @@ const mock=String.raw`
    await chooseFrame(page,1.5);const blue=await color();assert(blue[2]>blue[0]*2,JSON.stringify(blue));
    const sizes=await page.locator('#thumbnailStatus').evaluate(e=>({...e.dataset}));assert.equal(+sizes.targetBytes,Math.floor(+sizes.originalBytes*.02));assert(+sizes.compressedBytes<=+sizes.originalBytes);
    for(const width of [320,390,820,1100]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await page.locator('#thumbnailFrameTime').isVisible());}
-   await page.setViewportSize({width:390,height:844});
+   await page.setViewportSize(process.env.DESKTOP_UPLOAD==='1'?{width:1440,height:900}:{width:390,height:844});
 
    await next();assert.equal(await step(),'Step 4 of 4');assert(await page.locator('#compressionFields').isVisible());
+   if(process.env.DESKTOP_UPLOAD==='1'&&process.env.VW_SCREENSHOTS){await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'review-desktop.png')})}
    await page.locator('#prepareVideo').click();
    await page.waitForFunction(()=>document.querySelector('#prepareVideo').textContent==='Video ready'&&document.querySelector('#thumbnailStatus').textContent.includes('Selected frame ready'));
    await publish();
@@ -229,7 +259,7 @@ const mock=String.raw`
    await page.locator('[data-view=reels]').click();await edit('Red reel');
    const original=(await db()).reels.find(r=>r.title==='Red reel');
    await next();await next();assert.equal(await thumb.inputValue(),'keep');
-   assert(await thumb.locator('option[value=frame]').isDisabled());
+   assert(await thumb.locator('option[value=frame]').evaluate(option=>option.disabled));
    assert(!await page.locator('#thumbnailFrameVideo').getAttribute('src'));
    await thumb.selectOption('custom');assert(await page.locator('#customThumbnailField').isVisible());assert(await page.locator('#frameThumbnailField').isHidden());
    const image=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=260;c.height=400;const ctx=c.getContext('2d');ctx.fillStyle='#19a673';ctx.fillRect(0,0,260,400);return c.toDataURL().split(',')[1]}),'base64');
