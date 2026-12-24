@@ -585,6 +585,7 @@ function showView(id){
  for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item.dataset.view===id));
  window.scrollTo(0,0);
  if(id==='content')loadCopy();
+ if(id==='seasons')void loadSeasonTheme();
  if(id==='settings'){void refreshStorage();void refreshR2Storage();}
  if(id==='reels')void refreshEngagement();
 }
@@ -700,6 +701,57 @@ copyForm.onsubmit=e=>{
   copyChanged();notify('Website text saved.');
  });
 };
+// Reusable public theme setting. This is a fixed enum separate from the
+// copy editor, stored with its existing editor-only Supabase policy.
+const seasonThemes=['default','christmas','new-year'];
+const seasonButtons=[...document.querySelectorAll('.theme-apply')];
+let selectedTheme='default',seasonReady=false,seasonLoading=false;
+const themeName=value=>value==='christmas'?'Christmas':value==='new-year'?'New Year':'Default';
+function syncSeasonControls(){
+ for(const button of seasonButtons){
+  const active=seasonReady&&button.dataset.theme===selectedTheme;
+  button.disabled=!seasonReady||seasonLoading||locked||active;
+  button.setAttribute('aria-pressed',String(active));
+  button.textContent=active?'Active theme':'Apply theme';
+  const card=button.closest('.theme-card');card.classList.toggle('theme-current',active);card.querySelector('.theme-active').hidden=!active;
+ }
+}
+async function readSeasonTheme(){
+ const rows=await checked(api.from('site_copy').select('key,value').eq('key','season_theme'));
+ const value=Array.isArray(rows)?rows.find(r=>r.key==='season_theme')?.value:null;
+ return seasonThemes.includes(value)?value:'default';
+}
+async function loadSeasonTheme(){
+ if(seasonLoading||$('#studio').hidden)return;
+ seasonLoading=true;seasonReady=false;
+ $('#websiteThemeStatus').textContent='Loading current website theme…';$('#retrySeason').hidden=true;syncSeasonControls();
+ try{
+  selectedTheme=await readSeasonTheme();seasonReady=true;
+  $('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.';
+ }catch{
+  $('#websiteThemeStatus').textContent='Could not verify the current website theme. Try again.';$('#retrySeason').hidden=false;
+ }finally{seasonLoading=false;syncSeasonControls()}
+}
+$('#retrySeason').onclick=loadSeasonTheme;
+for(const button of seasonButtons)button.addEventListener('click',async()=>{
+ const value=button.dataset.theme;
+ if(!seasonReady||seasonLoading||locked||$('#studio').hidden||!seasonThemes.includes(value)||value===selectedTheme)return;
+ await run(async()=>{
+  $('#websiteThemeStatus').textContent='Applying '+themeName(value)+'…';$('#retrySeason').hidden=true;seasonLoading=true;syncSeasonControls();
+  try{
+   await checked(api.from('site_copy').upsert([{key:'season_theme',value}],{onConflict:'key'}));
+   // Signal other tabs to re-fetch the authoritative setting, not trust a
+   // client-side persisted theme value. Other devices refresh normally.
+   try{localStorage.setItem('vw.season.changed',String(Date.now()))}catch{}
+   selectedTheme=await readSeasonTheme();
+   if(selectedTheme!==value)throw Error('Could not verify the theme switch. Refresh and try again.');
+   seasonReady=true;$('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.';notify(themeName(selectedTheme)+' website theme applied.');
+  }catch(error){
+   seasonReady=false;$('#websiteThemeStatus').textContent='Could not verify the theme change. Refresh to check the active theme.';$('#retrySeason').hidden=false;throw error;
+  }finally{seasonLoading=false}
+ });
+ syncSeasonControls();
+});
 function latestForPackage(p){
  return reels.filter(r=>r.package_id===p.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
 }
