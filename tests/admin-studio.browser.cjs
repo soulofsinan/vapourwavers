@@ -104,6 +104,41 @@ const mock=String.raw`
    return route.fulfill({status:r2HttpStatus,headers,contentType:'application/json',body:JSON.stringify(r2Response)});
   });
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
+  if(process.env.BULK_ONLY==='1'){
+   await page.evaluate(()=>{
+    window.__bulkOpened=[];window.open=(url,target,features)=>{window.__bulkOpened.push({url,target,features});return null};
+    window.__bulkShares=[];Object.defineProperties(navigator,{canShare:{configurable:true,value:x=>!!x.files?.length},share:{configurable:true,value:async x=>window.__bulkShares.push({name:x.files[0].name,text:x.text,type:x.files[0].type})}});
+   });
+   await page.locator('[data-view=bookings]').click();await page.locator('#bulkSender summary').click();
+   await page.waitForFunction(()=>!!window.vwBulkSender);
+   const number=page.locator('#bulkPhone'),add=page.locator('#bulkManual button'),message=page.locator('#bulkMessage'),consent=page.locator('#bulkConsent'),rows=page.locator('#bulkContacts li');
+   assert.equal(await page.locator('nav button').count(),4);
+   await number.fill('123');await add.click();assert.match(await page.locator('#bulkStatus').innerText(),/valid Indian mobile/);assert.equal(await rows.count(),0);
+   await number.fill('+1 (202) 555-0145');await add.click();assert.equal(await rows.count(),1);await number.fill('+12025550145');await add.click();assert.equal(await rows.count(),1);
+   await number.fill('+44 7700 900123');await add.click();assert.equal(await rows.count(),2);
+   await message.fill('Synthetic editing offer & details');assert.equal(await page.locator('#bulkPreview').innerText(),'Synthetic editing offer & details');
+   assert(await rows.first().locator('[data-open-draft]').isDisabled());await consent.check();
+   await rows.first().locator('[data-open-draft]').click();assert.equal((await page.evaluate(()=>window.__bulkOpened)).length,1);
+   const first=(await page.evaluate(()=>window.__bulkOpened))[0];assert.equal(first.url,'https://wa.me/12025550145?text=Synthetic%20editing%20offer%20%26%20details');assert.equal(first.target,'_blank');assert.match(first.features,/noopener,noreferrer/);
+   await rows.last().locator('[data-open-draft]').click();assert.equal((await page.evaluate(()=>window.__bulkOpened)).length,2);assert.match((await page.evaluate(()=>window.__bulkOpened))[1].url,/447700900123/);
+   assert.match(await page.locator('#bulkStatus').innerText(),/tap Send there/);
+   const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=20;c.height=30;c.getContext('2d').fillRect(0,0,20,30);return c.toDataURL().split(',')[1]}),'base64');
+   await page.locator('#bulkPoster').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png});await page.locator('#bulkPosterBox').waitFor({state:'visible'});
+   assert.match(await page.locator('#bulkPosterPreview').getAttribute('src'),/^blob:/);assert(await rows.first().locator('[data-open-draft]').isDisabled());await consent.check();
+   const dl=page.waitForEvent('download');await page.locator('#bulkPosterSave').click();assert.equal((await dl).suggestedFilename(),'poster.png');
+   await page.locator('#bulkPosterShare').click();assert.deepEqual((await page.evaluate(()=>window.__bulkShares))[0],{name:'poster.png',text:'Synthetic editing offer & details',type:'image/png'});
+   assert.equal((await page.evaluate(()=>window.__bulkOpened)).length,2);
+   await rows.first().locator('[data-open-draft]').click();assert.match(await page.locator('#bulkStatus').innerText(),/Attach the saved poster/);
+   await page.locator('#bulkPoster').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('bad')});await page.waitForFunction(()=>document.querySelector('#bulkStatus').textContent.includes('Choose a JPG'));assert(await page.locator('#bulkPosterPreview').isVisible());
+   for(const width of [320,390,820,1100]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await rows.first().locator('[data-open-draft]').isVisible());}
+   await page.locator('#bulkPosterRemove').click();assert(await page.locator('#bulkPosterBox').isHidden());assert(await rows.first().locator('[data-open-draft]').isDisabled());
+   await rows.last().getByRole('button',{name:/Remove /}).click();assert.equal(await rows.count(),1);
+   await page.locator('#bulkClear').click();assert.equal(await rows.count(),0);assert.equal(await message.inputValue(),'');
+   await number.fill('+12025550145');await add.click();await message.fill('Local draft');await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));assert.equal(await rows.count(),0);assert.equal(await message.inputValue(),'');
+   assert.equal((await page.evaluate(()=>window.__mock.log)).filter(l=>['upload','insert','remove','upsert'].includes(l[0])).length,0);
+   assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('Local draft')),false);
+   assert.deepEqual(errors,[]);console.log('PASS booking Bulk Sender direct add, validation/dedupe, consent, individual encoded manual WhatsApp draft only, local poster preview/save/share/remove, clear/pagehide, 320/390/820/1100, no writes or external sends.');return;
+  }
   if(process.env.UPLOAD_ONLY==='1'){
    const step=()=>page.locator('#wizardStepLabel').innerText(),next=()=>page.locator('#wizardNext').click();
    const db=()=>page.evaluate(()=>window.__mock.db);
@@ -426,8 +461,8 @@ const mock=String.raw`
   await page.evaluate(()=>localStorage.removeItem('synthetic-revoked'));
   await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   await page.locator('#accountToggle').click();await page.locator('#out').click();await page.locator('#login').waitFor({state:'visible'});await page.reload();await page.locator('#login').waitFor({state:'visible'});assert(await page.locator('#studio').isHidden());
-  // Start with zero packages and reels; Studio login and creation must remain available.
-  // Place deletion is explicit and preserves the published Reel.
+  // Place deletion is explicit and preserves the published Reel. Reauthenticate after the sign-out test.
+  await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   await page.locator('#accountToggle').click();await page.locator('[data-settings-view=places]').click();
   await page.locator('#placeForm [name=placeName]').fill('Remove unused');
   await page.locator('#placeForm button[type=submit]').click();
@@ -436,6 +471,8 @@ const mock=String.raw`
   assert(await page.getByRole('button',{name:'Delete Remove unused',exact:true}).isVisible());
   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Delete Remove unused',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('#placeList').textContent.includes('Remove unused'));
+  // Sign out again before exercising the zero-package login flow.
+  await page.locator('#accountToggle').click();await page.locator('#out').click();await page.locator('#login').waitFor({state:'visible'});
   await page.goto(origin+'/admin/index.html?empty=1');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});await page.locator('#accountToggle').click();await page.locator('#storageValues').waitFor({state:'visible'});assert.equal(await page.locator('#storageUsed').innerText(),'0 MB');assert.equal(await page.locator('#storageRemaining').innerText(),'1 GB');assert.equal(await page.locator('#upload [name=package_id] option').count(),1);await page.locator('[data-view=packages]').click();assert.equal(await page.locator('#packageList article').count(),0);assert(await page.locator('#emptyPackages').isVisible());assert(await page.locator('#packageEditor').isHidden());await page.locator('#newPackage').click();assert.equal(await page.locator('#packageFormTitle').innerText(),'New package');await page.locator('#packageForm [name=packageName]').fill('First custom package');await page.locator('#packageForm [name=price]').fill('999');await page.getByRole('button',{name:'Create package',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('#packageList article').length===1);await page.locator('#closePackageEditor').click();await page.locator('[data-view=new]').click();assert((await page.locator('#upload [name=package_id] option').allTextContents()).includes('First custom package'));
   // Existing legacy linked reel is seeded, not newly created by the upload-only UI.
   assert.equal(await page.locator('#upload [name=youtube],.source-options').count(),0);

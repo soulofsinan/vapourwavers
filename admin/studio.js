@@ -10,6 +10,7 @@ function showBookingInbox(){
  bookingModule.then(inbox=>{if(inbox&&currentView==='bookings'&&!$('#studio').hidden)inbox.open();});
 }
 window.vwShowBookingInbox=showBookingInbox;
+void import('./bulk-sender.js?v=57').then(m=>{window.vwBulkSender=m.mountBulk($('#bulkSender'));window.addEventListener('pagehide',()=>window.vwBulkSender?.reset());}).catch(()=>{$('#bulkStatus').textContent='Bulk Sender could not start. Reload Studio.'});
 const storage=api.storage.from('films');
 const form=$('#upload'), access=$('#access'), fields=form.elements;
 const NEW_PLACE='__vapourwavers_create_new_place_in_catalog__'+String('x').repeat(121);
@@ -55,7 +56,7 @@ $('#activate').onclick=()=>{
  });
 };
 function showLogin(message,canRetry=false){
- window.vwBookingInbox?.close();
+ window.vwBookingInbox?.close();window.vwBulkSender?.reset();
  $('#sessionCheck').hidden=true;
  $('#studio').hidden=true;$('#out').hidden=true;$('#accountToggle').disabled=true;
  $('#login').hidden=false;

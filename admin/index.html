@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/admin-app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=56"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=49"><link rel="stylesheet" href="../festival-effects.css?v=41">
-<script defer src="../data.js?v=54"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=51"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=56"></script>
+<link rel="stylesheet" href="studio.css?v=56"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=57"><link rel="stylesheet" href="../festival-effects.css?v=41">
+<script defer src="../data.js?v=54"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=51"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=57"></script>
 </head>
 <body>
 <header class="studio-header"><button type="button" id="accountToggle" class="logo" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
@@ -27,6 +27,19 @@
 <div id="bookings" class="view" hidden>
  <header class="analytics-head booking-inbox-head"><div><small>CLIENT INBOX</small><h1>Booking Requests</h1><p>Bookings, enquiries and callbacks. Call or open WhatsApp manually. Status changes send no messages.</p></div><button type="button" data-booking-refresh>Refresh</button></header>
  <details class="booking-retention"><summary>How long requests are kept</summary><p>Confirmed and upcoming requests are kept. Closed past-shoot requests may be removed after 90 days; unconfirmed past-shoot requests after one year.</p></details><p role="status" class="booking-inbox-status"></p><div class="booking-inbox-list"></div><button type="button" data-booking-more hidden>Load older requests</button>
+ <details id="bulkSender" class="bulk-sender"><summary><span>Bulk Sender</span><small>Draft &amp; send individually</small></summary>
+  <p>Add phone numbers for people who agreed to receive your messages. Each Send opens a separate WhatsApp draft; tap Send there. No message or contact is saved here.</p>
+  <div class="bulk-grid">
+   <section class="bulk-card"><form id="bulkManual"><label>Mobile number<input id="bulkPhone" type="tel" required maxlength="32" autocomplete="off" inputmode="tel" placeholder="+91 or international number"></label><button type="submit">Add number</button></form></section>
+   <section class="bulk-card"><label>Message<textarea id="bulkMessage" maxlength="1000" rows="4" autocomplete="off" placeholder="Write your message"></textarea></label>
+    <pre id="bulkPreview" aria-label="Message preview"></pre>
+    <label>Poster · optional<input type="file" id="bulkPoster" accept="image/png,image/jpeg,image/webp"></label>
+    <div id="bulkPosterBox" hidden><img id="bulkPosterPreview" alt="Selected poster preview"><small id="bulkPosterName"></small><p>Save and attach the poster manually in the chosen WhatsApp chat. Share opens your device chooser without selecting a recipient.</p><div class="bulk-actions"><button type="button" id="bulkPosterSave">Save poster</button><button type="button" id="bulkPosterShare" hidden>Share poster</button><button type="button" id="bulkPosterRemove">Remove poster</button></div></div>
+   </section>
+  </div>
+  <section class="bulk-card bulk-selection"><div class="bulk-count-row"><strong id="bulkCount"></strong><button id="bulkClear" type="button">Clear all</button></div><label class="bulk-consent"><input type="checkbox" id="bulkConsent"><span>These contacts have agreed to receive messages.</span></label><ul id="bulkContacts"></ul></section>
+  <p id="bulkStatus" role="status" aria-live="polite"></p>
+ </details>
 </div>
 <div id="analytics" class="view" hidden><div class="settings-title"><button type="button" data-settings-back aria-label="Back to Settings">‹</button></div>
   <header class="analytics-head"><div><h1>Analytics</h1><p>India time · aggregate counts</p></div><div class="analytics-controls"><label>Period <select id="analyticsPeriod"><option value="day">Today</option><option value="month">Monthly</option><option value="year">Yearly</option><option value="all">All time</option></select></label><button type="button" id="refreshAnalytics">Refresh</button></div></header>
