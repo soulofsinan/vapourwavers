@@ -64,6 +64,16 @@
   document.body.dataset.seasonCustomized=customTheme?'true':'false';
   document.body.dataset.videoBackdrop=customTheme?.videoBackdrop===true?'on':'off';
   const style=document.body.style,colors=customTheme&&window.vwCustomTheme.readable(customTheme);
+  if(customTheme?.videoBackdrop===true){
+   const video=window.vwCustomTheme.videoSettings(customTheme);
+   style.setProperty('--video-backdrop-opacity',String(video.videoOpacity/100));
+   style.setProperty('--video-backdrop-brightness',String((100-video.videoDarkness)/100));
+   style.setProperty('--video-backdrop-blur',video.videoBlur+'px');
+  }else{
+   style.removeProperty('--video-backdrop-opacity');
+   style.removeProperty('--video-backdrop-brightness');
+   style.removeProperty('--video-backdrop-blur');
+  }
   for(const key of ['background','background2','accent','button']){
    if(customTheme)style.setProperty('--custom-'+key,colors[key]);else style.removeProperty('--custom-'+key);
   }

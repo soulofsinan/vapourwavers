@@ -176,7 +176,7 @@ window.vwCopyDefaults = {
 // The custom preset is stored as public JSON, not executable style content.
 // Each independently saved preset and active snapshot stays below 1000 characters.
 window.vwCustomTheme=(()=>{
- const initial={name:'My theme',background:'#251738',background2:'#110d24',accent:'#efc4ff',button:'#663780',greeting:'',effect:'none',backgroundImage:'',backgroundOverlay:78,videoBackdrop:false};
+ const initial={name:'My theme',background:'#251738',background2:'#110d24',accent:'#efc4ff',button:'#663780',greeting:'',effect:'none',backgroundImage:'',backgroundOverlay:78,videoBackdrop:false,videoOpacity:20,videoDarkness:37,videoBlur:22};
  const hex=/^#[0-9a-f]{6}$/i;
  const builtinIDs=['default','christmas','new-year'];
  const isID=id=>typeof id==='string'&&/^(default|christmas|new-year|custom|custom_[a-f0-9]{32})$/.test(id);
@@ -188,11 +188,21 @@ window.vwCustomTheme=(()=>{
  const imagePath=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.jpg$/;
  function lum(c){const n=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return n[0]*.2126+n[1]*.7152+n[2]*.0722}
  function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+ // Numeric, bounded percentages only. Missing/invalid legacy values retain
+ // the previously shipped .20 opacity, .63 brightness, and 22px blur exactly.
+ const percent=(value,min,max,fallback)=>{
+  if(typeof value!=='number'||!Number.isFinite(value))return fallback;
+  return Math.min(max,Math.max(min,Math.round(value)));
+ };
+ function videoSettings(v){
+  const videoOpacity=percent(v?.videoOpacity,0,40,20),videoDarkness=percent(v?.videoDarkness,20,90,37),videoBlur=percent(v?.videoBlur,0,40,22);
+  return {videoOpacity,videoDarkness,videoBlur};
+ }
  function validate(raw){
   try{
    const v=typeof raw==='string'?JSON.parse(raw):raw;
    if(!v||typeof v!=='object')return null;
-   const o={name:typeof v.name==='string'?v.name.trim():'',background:v.background,background2:v.background2,accent:v.accent,button:v.button,greeting:typeof v.greeting==='string'?v.greeting.trim():'',effect:v.effect,backgroundImage:v.backgroundImage??'',backgroundOverlay:v.backgroundOverlay===undefined?78:Number(v.backgroundOverlay),videoBackdrop:v.videoBackdrop===undefined?false:v.videoBackdrop};
+   const o={name:typeof v.name==='string'?v.name.trim():'',background:v.background,background2:v.background2,accent:v.accent,button:v.button,greeting:typeof v.greeting==='string'?v.greeting.trim():'',effect:v.effect,backgroundImage:v.backgroundImage??'',backgroundOverlay:v.backgroundOverlay===undefined?78:Number(v.backgroundOverlay),videoBackdrop:v.videoBackdrop===undefined?false:v.videoBackdrop,...videoSettings(v)};
    if(typeof o.videoBackdrop!=='boolean')return null;
    if(typeof o.backgroundImage!=='string'||(o.backgroundImage&&!imagePath.test(o.backgroundImage))||!Number.isInteger(o.backgroundOverlay)||o.backgroundOverlay<65||o.backgroundOverlay>95)return null;
    if(!o.name||o.name.length>40||o.greeting.length>100||!['none','snow','fireworks','rose-petals','marigold','diyas','rangoli','confetti','sparkles','crescent-stars'].includes(o.effect)||!['background','background2','accent','button'].every(k=>typeof o[k]==='string'&&hex.test(o[k])))return null;
@@ -226,5 +236,5 @@ window.vwCustomTheme=(()=>{
  }
  function equal(a,b){const x=validate(a),y=validate(b);return !!x&&!!y&&JSON.stringify(x)===JSON.stringify(y)}
  function stock(id,config){return builtinIDs.includes(id)&&equal(config,builtin(id))}
- return {initial,validate,readable,imagePath,builtinIDs,isID,marker,presetKey,idFromKey,builtin,active,equal,stock};
+ return {initial,validate,readable,imagePath,builtinIDs,isID,marker,presetKey,idFromKey,builtin,active,equal,stock,videoSettings};
 })();

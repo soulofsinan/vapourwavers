@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/admin-app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=43"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=45"><link rel="stylesheet" href="../festival-effects.css?v=41">
-<script defer src="../data.js?v=36"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=45"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=45"></script>
+<link rel="stylesheet" href="studio.css?v=46"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=45"><link rel="stylesheet" href="../festival-effects.css?v=41">
+<script defer src="../data.js?v=36"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=46"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=46"></script>
 </head>
 <body>
 <header class="studio-header"><button type="button" id="accountToggle" class="logo" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
@@ -101,7 +101,13 @@
 </fieldset>
 <label>Greeting (optional)<input name="greeting" maxlength="100" placeholder="e.g. Happy Onam!"></label>
   <label>Animation<select name="effect"><option value="none">None</option><option value="snow">Falling Snow</option><option value="fireworks">Fireworks</option><option value="rose-petals">Rose Petals</option><option value="marigold">Marigold Flowers</option><option value="diyas">Diwali Diyas</option><option value="rangoli">Rangoli Bloom</option><option value="confetti">Celebration Confetti</option><option value="sparkles">Golden Sparkles</option><option value="crescent-stars">Crescent &amp; Stars</option></select></label>
-  <label class="theme-video-option"><input type="checkbox" name="videoBackdrop" id="themeVideoBackdrop"> Background video blur <span>On / off</span></label><p>When enabled, the live site may show its featured video as a soft blurred backdrop.</p>
+  <label class="theme-video-option"><input type="checkbox" name="videoBackdrop" id="themeVideoBackdrop"> Background video blur <span>On / off</span></label>
+  <fieldset id="themeVideoControls" class="theme-video-controls" disabled><legend>Background video appearance</legend>
+   <label>Opacity <output id="themeVideoOpacityValue" for="themeVideoOpacity">20%</output><input id="themeVideoOpacity" name="videoOpacity" type="range" min="0" max="40" step="1" value="20"></label>
+   <label>Darkness <output id="themeVideoDarknessValue" for="themeVideoDarkness">37%</output><input id="themeVideoDarkness" name="videoDarkness" type="range" min="20" max="90" step="1" value="37"></label>
+   <label>Blur <output id="themeVideoBlurValue" for="themeVideoBlur">22 px</output><input id="themeVideoBlur" name="videoBlur" type="range" min="0" max="40" step="1" value="22"></label>
+   <p>The preview above uses a representative blurred color sample, not another video download. The live homepage uses the active video. Settings are limited to preserve readable text.</p>
+  </fieldset>
   <p id="customThemeValidation" role="status" aria-live="polite"></p>
   <div class="custom-theme-actions"><button type="button" id="resetThemeDraft" hidden>Restore built-in defaults</button><button type="button" id="cancelCustomTheme">Cancel</button><button type="submit" id="saveThemeDraft" class="tool-button">Save theme</button><button type="submit" class="cta" id="saveCustomTheme">Save &amp; apply theme</button></div>
  </form>

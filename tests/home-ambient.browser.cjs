@@ -50,10 +50,21 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
    await page.waitForFunction(()=>window.ambientFrames.length>=3,{},{timeout:10000});
    assert.equal(await page.locator('.home-video-backdrop').count(),1);
    const backdrop=page.locator('.home-video-backdrop');
-   assert.deepEqual(await backdrop.evaluate(e=>({inert:e.inert,aria:e.getAttribute('aria-hidden'),opacity:getComputedStyle(e).opacity,pointer:getComputedStyle(e).pointerEvents,z:getComputedStyle(e).zIndex})),{inert:true,aria:'true',opacity:'0.2',pointer:'none',z:'-2'});
+   // The same short fixture can buffer at a loop boundary. Inspect a connected
+   // canvas and its computed style in one browser callback.
+   await page.waitForFunction(()=>{const e=document.querySelector('.home-video-backdrop');if(!e?.isConnected)return false;const s=getComputedStyle(e);return e.inert&&e.getAttribute('aria-hidden')==='true'&&s.opacity==='0.2'&&s.pointerEvents==='none'&&s.zIndex==='-2'},{},{timeout:10000});
+   const awaitStyle=(opacity,filter)=>page.waitForFunction(({opacity,filter})=>{const e=document.querySelector('.home-video-backdrop');return e?.isConnected&&getComputedStyle(e).opacity===opacity&&getComputedStyle(e).filter===filter},{opacity,filter},{timeout:10000});
    const before=await page.evaluate(()=>window.ambientFrames.at(-1));
    assert(before.muted&&!before.paused&&before.same&&Math.max(before.width,before.height)<=240);
    assert.equal(await page.evaluate(()=>window.playCalls),calls,'Turning ambient on must not start a decoder');
+   await page.evaluate(()=>{document.body.style.setProperty('--video-backdrop-opacity','0.4');document.body.style.setProperty('--video-backdrop-brightness','0.2');document.body.style.setProperty('--video-backdrop-blur','0px');window.dispatchEvent(new Event('sitecopychange'))});
+   await awaitStyle('0.4','blur(0px) brightness(0.2) saturate(0.82)');
+   await page.evaluate(()=>{document.body.style.setProperty('--video-backdrop-opacity','0');window.dispatchEvent(new Event('sitecopychange'))});await backdrop.waitFor({state:'detached'});
+   const zeroFrames=await page.evaluate(()=>window.ambientFrames.length);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>window.ambientFrames.length),zeroFrames);
+   await page.evaluate(()=>{document.body.style.setProperty('--video-backdrop-opacity','0.25');document.body.style.setProperty('--video-backdrop-brightness','0.5');document.body.style.setProperty('--video-backdrop-blur','40px');window.dispatchEvent(new Event('sitecopychange'))});await page.waitForFunction(n=>window.ambientFrames.length>n,zeroFrames);
+   await awaitStyle('0.25','blur(40px) brightness(0.5) saturate(0.82)');
+   assert.equal(await page.evaluate(()=>window.playCalls),calls);
+
    for(const [width,height] of [[390,844],[1280,800]]){
     await page.setViewportSize({width,height});await page.keyboard.press('Tab');await front.focus();await page.waitForTimeout(400);
     const rect=await backdrop.boundingBox();assert.equal(Math.round(rect.width),width);assert.equal(Math.round(rect.height),height);
@@ -82,7 +93,7 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
    await page.evaluate(()=>{delete document.body.dataset.videoBackdrop;window.dispatchEvent(new Event('sitecopychange'))});
    await backdrop.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>window.previewMax),1);
    assert.deepEqual(errors,[]);
-   console.log('PASS Home ambient '+(webgl?'WebGL':'CSS')+': off by default, same active decoder/frame and muted state, no extra play calls, toggle, card switch, viewport, pause, reduced motion, offscreen, removal.');
+   console.log('PASS Home ambient '+(webgl?'WebGL':'CSS')+': off by default, dynamic opacity/darkness/blur and zero-opacity pause, same active decoder/frame and muted state, no extra play calls, toggle, card switch, viewport, pause, reduced motion, offscreen, removal.');
    await ctx.unrouteAll({behavior:'ignoreErrors'});await browser.close();browser=null;ctx=null;
   }
  }finally{await ctx?.unrouteAll({behavior:'ignoreErrors'});await browser?.close();server.close()}

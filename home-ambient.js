@@ -13,7 +13,7 @@
   if(canvas){canvas.remove();canvas.width=canvas.height=0;canvas=null;context=null;}
  }
  function eligible(){
-  return body.dataset.videoBackdrop==='on'&&!pageAway&&!document.hidden&&visible&&!reduce.matches&&!body.classList.contains('paused')&&!deck.hidden&&!dialog?.open&&video&&video!==failed&&!video.paused&&!video.ended&&video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0;
+  return body.dataset.videoBackdrop==='on'&&body.style.getPropertyValue('--video-backdrop-opacity')!=='0'&&!pageAway&&!document.hidden&&visible&&!reduce.matches&&!body.classList.contains('paused')&&!deck.hidden&&!dialog?.open&&video&&video!==failed&&!video.paused&&!video.ended&&video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0;
  }
  function draw(){
   timer=0;

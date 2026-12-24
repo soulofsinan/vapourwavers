@@ -741,7 +741,7 @@ function renderThemeCards(){
   preview.classList.toggle('preview-customized',!!v&&!stock);
   if(v&&!stock)renderThemePreview(preview,v);
   else{
-   previewThemeBackground(preview,'',78);window.vwFestivalEffects?.render(preview,'none',true);
+   previewThemeBackground(preview,'',78);previewThemeVideo(preview,{videoBackdrop:false});window.vwFestivalEffects?.render(preview,'none',true);
    const greeting=preview.querySelector('.theme-preview-festive');
    if(greeting){greeting.textContent=id==='christmas'?'✦ Merry Christmas ✦':id==='new-year'?'✦ Happy New Year ✦':id==='custom'?'Your custom theme':'';greeting.hidden=!greeting.textContent;}
   }
@@ -802,7 +802,8 @@ const THEME_IMAGE_LIMIT=400000,THEME_IMAGE_DIMENSION=1600;
 function themeBackgroundReady(){return !themeImage.processing&&!themeImage.error}
 function customValues(){
  const v=Object.fromEntries(new FormData(customForm));
- v.backgroundImage=themeImage.path||'';v.videoBackdrop=!!customForm.elements.videoBackdrop.checked;return v;
+ v.backgroundImage=themeImage.path||'';v.videoBackdrop=!!customForm.elements.videoBackdrop.checked;
+ v.videoOpacity=Number(customForm.elements.videoOpacity.value);v.videoDarkness=Number(customForm.elements.videoDarkness.value);v.videoBlur=Number(customForm.elements.videoBlur.value);return v;
 }
 function setThemeBackgroundStatus(message,error=false){
  const status=$('#themeBackgroundStatus');status.textContent=message;status.classList.toggle('error',error);
@@ -903,17 +904,31 @@ async function saveThemeBackground(v){
  themeImage.path=path;themeImage.blob=null;
  return {...v,backgroundImage:path};
 }
+function previewThemeVideo(preview,v){
+ let sample=preview.querySelector('.theme-preview-video-sample');
+ const {videoOpacity,videoDarkness,videoBlur}=themeAPI.videoSettings(v);
+ if(!v.videoBackdrop||videoOpacity===0){sample?.remove();return}
+ if(!sample){sample=document.createElement('div');sample.className='theme-preview-video-sample';sample.setAttribute('aria-hidden','true');preview.append(sample)}
+ sample.style.setProperty('--preview-video-opacity',String(videoOpacity/100));
+ sample.style.setProperty('--preview-video-brightness',String((100-videoDarkness)/100));
+ sample.style.setProperty('--preview-video-blur',videoBlur+'px');
+}
 function renderThemePreview(preview,v,draftURL=''){
  const colors=themeAPI.readable(v);
  preview.style.setProperty('--preview-custom-bg',colors.background);preview.style.setProperty('--preview-custom-bg2',colors.background2);
  preview.style.setProperty('--preview-accent',colors.accent);preview.style.setProperty('--preview-button',colors.button);
- previewThemeBackground(preview,draftURL||themeImageURL(v.backgroundImage),Number(v.backgroundOverlay??78));window.vwFestivalEffects?.render(preview,v.effect,true);
+ previewThemeBackground(preview,draftURL||themeImageURL(v.backgroundImage),Number(v.backgroundOverlay??78));previewThemeVideo(preview,v);window.vwFestivalEffects?.render(preview,v.effect,true);
  let greeting=preview.querySelector('.theme-preview-festive');
  if(!greeting){greeting=document.createElement('div');greeting.className='theme-preview-festive';preview.querySelector('.theme-preview-brand').after(greeting)}
  greeting.textContent=v.greeting||v.name||'Your theme';greeting.hidden=!greeting.textContent;
 }
 function updateCustomDraft(){
  const v=customValues();renderThemePreview($('#customDraftPreview'),v,themeImage.url);$('#themeOverlayValue').textContent=String(v.backgroundOverlay??78)+'%';
+ const video=themeAPI.videoSettings(v);
+ $('#themeVideoControls').disabled=!v.videoBackdrop;
+ $('#themeVideoOpacityValue').textContent=video.videoOpacity+'%';
+ $('#themeVideoDarknessValue').textContent=video.videoDarkness+'%';
+ $('#themeVideoBlurValue').textContent=video.videoBlur+' px';
  const valid=themeAPI.validate(v),readable=themeAPI.readable(v);
  const adjusted=valid&&['background','background2','accent','button'].some(k=>readable[k]!==v[k]);
  $('#customThemeValidation').textContent=!valid?'Enter a valid theme name and colors.':adjusted?'Colors automatically toned for readable text. Preview shows the result.':'Colors and details are ready.';
