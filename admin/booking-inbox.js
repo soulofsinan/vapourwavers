@@ -7,6 +7,7 @@ export function mountBookingInbox(host,api){
  const doc=host.ownerDocument, find=s=>host.querySelector(s);
  const status=find('[role=status]'),list=find('.booking-inbox-list'),refresh=find('[data-booking-refresh]'),more=find('[data-booking-more]');
  let active=false,epoch=0,cursor=null,busy=false;
+ status.tabIndex=-1;
  function el(tag,content){
   const n=doc.createElement(tag);if(content)n.textContent=content;return n;
  }
@@ -52,6 +53,28 @@ export function mountBookingInbox(host,api){
    };
    actions.append(b);
   }
+  const remove=el('button','Delete request');remove.type='button';remove.dataset.action='delete';
+  remove.setAttribute('aria-label','Delete request for '+row.name+' ('+(stateLabel[row.status]||'Unknown')+')');
+  remove.onclick=async()=>{
+   if(!active||busy)return;
+   // The named client remains visible in the selected card, not in the native dialog.
+   if(!doc.defaultView.confirm('Permanently delete this '+(stateLabel[row.status]||'booking')+' request? Its details will be removed. This cannot be undone.'))return;
+   const token=epoch;
+   busy=true;sync();status.textContent='Deleting request…';
+   try{
+    const r=await api.rpc('delete_booking_request',{p_id:row.id,p_expected:row.status});
+    if(!active||token!==epoch)return;
+    if(r.error)throw Error();
+    if(r.data!==true){status.textContent='Request changed or was already removed. Refresh to check before deleting.';return;}
+    const next=item.nextElementSibling||item.previousElementSibling;
+    item.remove();
+    status.textContent=list.children.length?'Request deleted. Showing '+list.children.length+' requests.':'Request deleted. No more requests on this page.'+(cursor?' Load older requests to continue.':'');
+    if(next){next.tabIndex=-1;next.focus();}
+    else status.focus();
+   }catch{if(active&&token===epoch)status.textContent='Could not delete this request. Check your access and connection, then retry.';}
+   finally{if(active&&token===epoch){busy=false;sync();}}
+  };
+  actions.append(remove);
   if(actions.children.length)item.append(actions);
   return item;
  }

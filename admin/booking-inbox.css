@@ -37,3 +37,6 @@
 .booking-actions button[data-action=confirmed]{border-color:#549d89}
 .booking-request-card:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:360px){.booking-actions button{flex-basis:100%}.booking-inbox-head h1{font-size:1.55rem}}
+
+.booking-actions button[data-action=delete]{color:#ffc5d0;border-color:#b95a70;background:#a53b4b20}
+.booking-actions button[data-action=delete]:hover{background:#a53b4b35}

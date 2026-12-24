@@ -4,7 +4,7 @@ const {chromium}=require(process.env.VW_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..'), fixtures=fs.readFileSync(path.join(__dirname,'admin-studio.browser.cjs'),'utf8');
 const sample={id:'00000000-0000-4000-8000-000000000009',name:'Studio Test <img>',phone:'+919987654321',package_name:'Demo Package',price_rupees:899,shoot_at:'2027-01-01T08:30:00Z',status:'new',notes:'Synthetic venue <img>',created_at:'2026-12-23T08:00:00Z'};
 const mock=fixtures.split('const mock=String.raw\x60')[1].split('\x60;\n(async()=>')[0].replace('rpc:async(fn,args)=>{',
- 'rpc:async(fn,args)=>{if(fn==="list_booking_requests"&&window.__bookingError)return {error:{message:"Synthetic failure"}};if(fn==="list_booking_requests"&&window.__bookingEmpty)return ok([]);if(fn==="list_booking_requests")return ok(window.__request?[window.__request]:[window.__request='+JSON.stringify(sample)+']);if(fn==="set_booking_request_status"){if(args.p_id!==window.__request.id||args.p_expected!==window.__request.status)return ok(false);window.__request.status=args.p_next;return ok(true);}');
+ 'rpc:async(fn,args)=>{if(fn==="list_booking_requests"&&window.__bookingError)return {error:{message:"Synthetic failure"}};if(fn==="list_booking_requests"&&(window.__bookingEmpty||window.__bookingDeleted))return ok([]);if(fn==="list_booking_requests")return ok(window.__request?[window.__request]:[window.__request='+JSON.stringify(sample)+']);if(fn==="delete_booking_request"){window.__deleteCalls=(window.__deleteCalls||0)+1;if(window.__deleteError)return {error:{message:"Synthetic delete error"}};if(window.__deleteStale||args.p_id!==window.__request.id||args.p_expected!==window.__request.status)return ok(false);window.__bookingDeleted=true;return ok(true);}if(fn==="set_booking_request_status"){if(args.p_id!==window.__request.id||args.p_expected!==window.__request.status)return ok(false);window.__request.status=args.p_next;return ok(true);}');
 const posts=[];
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://local');
@@ -98,6 +98,26 @@ const server=http.createServer((req,res)=>{
    assert.ok(await nav.evaluate(el=>el.scrollWidth<=el.clientWidth));
    assert.ok(await page.locator('#bookings').evaluate(el=>el.scrollWidth<=el.clientWidth));
   }
+  await page.setViewportSize({width:320,height:850});
+  const remove=page.getByRole('button',{name:/Delete request for Studio Test/});
+  await remove.waitFor();
+  page.once('dialog',dialog=>{assert.match(dialog.message(),/Permanently delete this Closed request/);assert.doesNotMatch(dialog.message(),/Studio Test|9987654321/);return dialog.dismiss();});
+  await remove.tap();
+  assert.equal(await page.evaluate(()=>window.__deleteCalls||0),0);
+  assert.equal(await page.locator('.booking-request-card').count(),1);
+  await page.evaluate(()=>window.__deleteStale=true);
+  page.once('dialog',dialog=>dialog.accept());await remove.tap();
+  await page.getByText('Request changed or was already removed.',{exact:false}).waitFor();
+  assert.equal(await page.locator('.booking-request-card').count(),1);
+  await page.evaluate(()=>{window.__deleteStale=false;window.__deleteError=true;});
+  page.once('dialog',dialog=>dialog.accept());await remove.tap();
+  await page.getByText('Could not delete this request.',{exact:false}).waitFor();
+  assert.equal(await page.locator('.booking-request-card').count(),1);
+  await page.evaluate(()=>window.__deleteError=false);
+  page.once('dialog',dialog=>dialog.accept());await remove.tap();
+  await page.getByText('Request deleted.',{exact:false}).waitFor();
+  assert.equal(await page.locator('.booking-request-card').count(),0);
+  assert.equal(await page.evaluate(()=>window.__deleteCalls),3);
   await page.evaluate(()=>window.__bookingError=true);
   await page.locator('[data-booking-refresh]').click();
   await page.getByText('Could not load requests.',{exact:false}).waitFor();
