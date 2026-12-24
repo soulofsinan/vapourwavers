@@ -504,3 +504,9 @@ nav{max-width:440px}
 .theme-site-link{color:var(--blue);font-weight:650}
 @media(max-width:850px){#studio>nav{max-width:none;padding-inline:8px}#studio>nav button{font-size:11px;gap:4px}.theme-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.theme-catalog{grid-template-columns:1fr;gap:12px}.theme-preview{aspect-ratio:1.85}.theme-preview-heading{font-size:23px}.theme-card-body{padding:14px}.theme-preview-film{width:32%}#studio>nav button{font-size:10px}#studio>nav button svg{width:21px;height:21px}}
+
+/* Saved place actions fit mobile rows and never crowd the location name. */
+#placeList .place-row-info{min-width:0;display:grid;gap:4px;flex:1}
+#placeList .place-row-info b{overflow-wrap:anywhere}
+#placeList .delete-place{flex:none;min-height:42px;padding:8px 12px;color:#ffb4bd;border:1px solid #e88b9c55;background:#ff60831a;border-radius:12px}
+#placeList .delete-place:hover{background:#ff608333}

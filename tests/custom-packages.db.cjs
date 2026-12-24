@@ -266,6 +266,22 @@ const sql=name=>fs.readFileSync(path.join(__dirname,'../src/',name),'utf8');
   assert.equal((await q("select count(*)::int n from public.packages where id="+regularBase.id))[0].n,1);
   await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
   const ended=(await q("select * from public.set_package_offer("+regularBase.id+",null,null,null,(select special_until from public.packages where id="+regularBase.id+"),1599,899)"))[0];assert.equal(ended.price,1599);assert.equal(ended.special_price,null);assert.equal(ended.special_until,null);
+  // Place deletion: editor only, exact confirmation count, no Reel deletion.
+  await db.exec("reset role");await db.exec(sql('delete-place.sql'));
+  await db.exec("set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
+  await q("select * from public.register_place('Delete test place')");
+  const target=(await q("select id,title,cover,movie,package_id,description from public.reels limit 1"))[0];
+  await db.exec("update public.reels set place='Delete test place' where id='"+target.id+"'");
+  await assert.rejects(()=>q("select public.delete_place('Delete test place',0)"),/linked reels changed/);
+  assert.equal((await q("select place from public.reels where id='"+target.id+"'"))[0].place,'Delete test place');
+  await db.exec("reset role;set role anon");await assert.rejects(()=>q("select public.delete_place('Delete test place',1)"));
+  await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000002'");await assert.rejects(()=>q("select public.delete_place('Delete test place',1)"));
+  await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
+  assert.equal((await q("select public.delete_place('Delete test place',1) as n"))[0].n,1);
+  assert.deepEqual((await q("select id,title,cover,movie,package_id,description from public.reels where id='"+target.id+"'"))[0],target);
+  assert.equal((await q("select place from public.reels where id='"+target.id+"'"))[0].place,null);
+  assert.equal((await q("select count(*)::integer as n from public.places where name='Delete test place'"))[0].n,0);
+  await q("select * from public.register_place('Delete test place')");assert.equal((await q("select public.delete_place('Delete test place',0) as n"))[0].n,0);
   console.log('PASS isolated catalog migration: creation beyond nine, price/details validation, order, archive/restore/delete, preserved reel, editable website copy and editor-only writes and media storage usage, required/editable reel details and legacy retention, seasonal expiry, editor-only renewal and linked discount preservation, places canonicalization, package-only pricing and legacy amount retention, optional atomic special events and regular conversion, standalone previous-price constraints and preservation.');
  }finally{await db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

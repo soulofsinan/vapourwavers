@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/admin-app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=37">
-<script defer src="../data.js?v=36"></script><script defer src="../copy-defaults.js?v=37"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="studio.js?v=37"></script>
+<link rel="stylesheet" href="studio.css?v=38">
+<script defer src="../data.js?v=36"></script><script defer src="../copy-defaults.js?v=37"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="studio.js?v=38"></script>
 </head>
 <body>
 <header class="studio-header"><button type="button" id="accountToggle" class="logo" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
@@ -64,7 +64,7 @@
 <div class="list"><div class="list-title package-list-title"><h2>Manage packages</h2></div><details class="package-guide"><summary>Package management guide</summary><p id="packageOrderHelp">Move active packages up or down to change their order on the website.</p><p>Archived packages are hidden; their reels stay. Offers expire back to the normal price.</p></details><div class="list-title package-group-title"><h2>Active packages</h2><span id="activePackageCount" aria-live="polite"></span></div><p id="emptyPackages">No active packages. Create one to get started.</p><div id="packageList"></div><div class="list-title package-group-title archived-group"><h2>Expired packages</h2><span id="expiredPackageCount" aria-live="polite"></span></div><p id="emptyExpired">No expired packages.</p><div id="expiredPackageList"></div><div class="list-title package-group-title archived-group"><h2>Archived packages</h2><span id="archivedPackageCount" aria-live="polite"></span></div><p id="emptyArchive">No archived packages.</p><div id="archivedPackageList"></div></div></div>
 <div id="places" class="view" hidden><h1>Places</h1><div class="page-toolbar"><div class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="placeSearch" aria-label="Search places" placeholder="Search places"></div></div>
 <div class="desk">
-<form id="placeForm"><h2>Add place</h2><label>Place name<input name="placeName" required maxlength="120" placeholder="e.g. Kozhikode"></label><p>Places are shared with your website. Duplicate spelling differences reuse the existing place.</p><button class="cta" type="submit">Add place</button></form>
+<form id="placeForm"><h2>Add place</h2><label>Place name<input name="placeName" required maxlength="120" placeholder="e.g. Kozhikode"></label><p>Places are shared with your website. Duplicate spelling differences reuse the existing place. Deleting only removes the place label, never a video.</p><button class="cta" type="submit">Add place</button></form>
 <div class="list"><div class="list-title"><h2>Saved places</h2><span id="placeCount" aria-live="polite"></span></div><p id="emptyPlaces">No saved places yet.</p><div id="placeList"></div></div>
 </div></div>
 <div id="seasons" class="view" hidden>

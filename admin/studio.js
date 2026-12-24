@@ -1036,7 +1036,19 @@ function drawPlaces(){
  for(const p of visible){
   const item=document.createElement('article'),name=document.createElement('b'),count=document.createElement('small');
   name.textContent=p.name;const n=reels.filter(r=>r.place===p.name).length;count.textContent=n+' '+(n===1?'reel':'reels');
-  item.append(name,count);$('#placeList').append(item);
+  const info=document.createElement('div');info.className='place-row-info';info.append(name,count);
+  const remove=document.createElement('button');remove.type='button';remove.className='delete-place';remove.textContent='Delete';remove.setAttribute('aria-label','Delete '+p.name);
+  remove.onclick=()=>run(async()=>{
+   const explanation=n?' This will remove the place label from '+n+' '+(n===1?'reel':'reels')+'. The videos will stay published.':' No reels use this place.';
+   if(!confirm('Delete place “'+p.name+'”?'+explanation+' You can add the place again later.'))return;
+   const result=await api.rpc('delete_place',{p_name:p.name,p_expected_reels:n});
+   if(result.error){await refresh();throw result.error}
+   if(editing?.place===p.name)editing={...editing,place:null};
+   if(fields.place.value===p.name)fields.place.value='';
+   await refresh();
+   notify('Place deleted. '+(n?'The '+(n===1?'reel is':'reels are')+' still published.':''));
+  });
+  item.append(info,remove);$('#placeList').append(item);
  }
 }
 placeForm.onsubmit=e=>{
