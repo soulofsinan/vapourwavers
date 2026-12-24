@@ -18,7 +18,7 @@ function selectedSection(prior,packageId){
  const selected=packages.find(p=>p.id===packageId);
  return (selected?.name||prior?.section||'General').trim().slice(0,40);
 }
-let editing=null,locked=false,timer,wizardStep=0,videoDrop=null;
+let editing=null,locked=false,timer,wizardStep=1,videoDrop=null;
 function notify(message,error=false){
  const el=$('#notice');
  el.textContent=message;el.hidden=false;el.classList.toggle('error',error);
@@ -207,13 +207,13 @@ function preview(el,url){
  if(url)el.src=url;else el.removeAttribute('src');
 }
 const thumbStatus=$('#thumbnailStatus'),thumbnailMode=fields.thumbnail_mode;
-const isUpload=()=>fields.source_mode.value==='upload';
+const keepLegacy=()=>!!(editing?.youtube&&!editing?.movie&&!fields.movie.files[0]);
 const providerRadios=[...form.querySelectorAll('input[name=storage_provider]')];
 const providerName=provider=>provider==='r2'?'Cloudflare R2':'Supabase';
 const defaultProvider=()=>window.VW_R2_ENDPOINT?'r2':'supabase';
 function resetStorageChoice(){fields.storage_provider.value=editing?.movie?movieProvider(editing):defaultProvider()}
 function syncStorageChoice(){
- const upload=isUpload(),keep=upload&&editing?.movie&&!fields.movie.files[0],configured=!!window.VW_R2_ENDPOINT;
+ const upload=!keepLegacy(),keep=upload&&editing?.movie&&!fields.movie.files[0],configured=!!window.VW_R2_ENDPOINT;
  $('#storageChoice').hidden=!upload;
  if(keep)fields.storage_provider.value=movieProvider(editing);
  else if(!configured&&fields.storage_provider.value==='r2')fields.storage_provider.value='supabase';
@@ -306,7 +306,7 @@ function applyThumbnailMode(){
    }).catch(()=>{if(customJob===job){thumbnailMessage('Could not compress this image. Choose another or try again.',true);$('#retryThumbnail').hidden=false}}).finally(()=>{if(customJob===job){customJob=null;updatePublish()}});
   }
  }else if(!prepared?.file){
-  stopAutomaticThumbnail();thumbnailMessage(fields.movie.files[0]?'Automatic thumbnail will be compressed to 2% once the video is ready.':'Choose a local video for an automatic thumbnail. For YouTube, select Custom image.');
+  stopAutomaticThumbnail();thumbnailMessage(fields.movie.files[0]?'Automatic thumbnail will be compressed to 2% once the video is ready.':'Choose a video file for an automatic thumbnail.');
  }else if(automaticCover&&automaticSource===prepared.file){
   thumbnailReady('Automatic thumbnail ready',automaticCover);
  }else if(thumbJob?.file!==prepared.file){
@@ -321,7 +321,7 @@ function applyThumbnailMode(){
 }
 function setThumbnailMode(mode){
  const keep=thumbnailMode.querySelector('option[value=keep]');keep.hidden=!editing;keep.disabled=!editing;
- thumbnailMode.value=mode==='keep'&&!editing?(isUpload()?'auto':'custom'):mode==='auto'&&!isUpload()?'custom':mode;applyThumbnailMode();
+ thumbnailMode.value=mode==='keep'&&!editing?'auto':mode==='auto'&&keepLegacy()?'keep':mode;applyThumbnailMode();
 }
 thumbnailMode.onchange=fields.cover.onchange=applyThumbnailMode;
 $('#retryThumbnail').onclick=applyThumbnailMode;
@@ -362,12 +362,12 @@ function syncFileCards(){
 }
 function updatePublish(){
  syncFileCards();syncStorageChoice();
- const source=isUpload()?fields.movie.files[0]:null;
+ const source=fields.movie.files[0];
  const ready=!!source&&prepared?.source===source&&prepared.limit===target();
  $('#clearVideo').hidden=!source;
  $('#prepareVideo').disabled=locked||!!pending||!source||ready;
  $('#prepareVideo').textContent=pending?'Preparing…':ready?'Video ready':'Prepare video';
- if(wizardStep===4)$('#compressionFields').hidden=!source;
+ $('#compressionFields').hidden=wizardStep!==4||!source;
  const hasThumbnail=thumbnailMode.value==='keep'?!!editing:!!chosenThumbnail();
  $('#upload [type=submit]').disabled=locked||wizardStep!==4||!hasThumbnail||!!(source&&!ready);
 }
@@ -380,7 +380,7 @@ function discardVideo(){
  sizeText.classList.remove('error');
 }
 async function prepare(){
- if(!isUpload()||wizardStep!==4)return;
+ if(wizardStep!==4)return;
  const source=fields.movie.files[0],limit=target(),changed=source!==lastVideoSource;lastVideoSource=source;
  discardVideo();
  if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
@@ -398,7 +398,7 @@ async function prepare(){
   let file=source;
   const convert=source.size>limit||source.type!=='video/mp4'||/\.mov$/i.test(source.name);
   if(convert){
-   if(!window.compressReel)throw Error('Compression did not load. Refresh the page or use a YouTube link.');
+   if(!window.compressReel)throw Error('Compression did not load. Refresh the page and try again.');
    meter.value=0;meter.hidden=$('#cancel').hidden=false;
    sizeText.textContent=mb(source.size)+' · Preparing video…';
    file=await window.compressReel(source,{
@@ -413,7 +413,7 @@ async function prepare(){
    });
   }
   if(pending!==job)return;
-  if(!file?.size||file.type!=='video/mp4'||file.size>limit)throw Error('The file could not fit this target. Choose a larger size or use a YouTube link.');
+  if(!file?.size||file.type!=='video/mp4'||file.size>limit)throw Error('The file could not fit this target. Choose a larger target size.');
   preview($('video'),URL.createObjectURL(file));
   prepared={source,limit,file};
   applyThumbnailMode();
@@ -421,7 +421,7 @@ async function prepare(){
  }catch(e){
   if(pending!==job)return;
   sizeText.classList.add('error');
-  sizeText.textContent=e.message||'Compression failed. Try a larger target or use YouTube.';
+  sizeText.textContent=e.message||'Compression failed. Try a larger target size.';
   $('#retry').hidden=false;
  }finally{
   if(pending===job){
@@ -431,44 +431,27 @@ async function prepare(){
   }
  }
 }
-// The selected media source controls both validation and thumbnail capabilities.
-function syncSourceMode(changed=false){
- const upload=isUpload();
- $('#uploadSource').hidden=!upload;$('#youtubeSource').hidden=upload;
- $('#compressionFields').hidden=!upload;
- fields.movie.disabled=!upload;fields.movie.required=upload&&!editing?.movie;
- fields.sizeMB.disabled=!upload;
- fields.youtube.disabled=upload;fields.youtube.required=!upload;
- $('#existingVideoHelp').hidden=!(upload&&editing?.movie);
+// Existing linked reels remain editable, but new reels must use a local file.
+function syncSourceMode(){
+ const legacy=keepLegacy();
+ fields.movie.required=!editing?.movie&&!editing?.youtube;
+ $('#existingVideoHelp').hidden=!editing?.movie;
+ $('#legacyVideoHelp').hidden=!legacy;
  const auto=thumbnailMode.querySelector('option[value=auto]');
- auto.disabled=auto.hidden=!upload;
- if(!upload){
-  if(changed){fields.movie.value='';videoDrop?.reset();lastVideoSource=null;discardVideo()}
-  if(thumbnailMode.value==='auto')setThumbnailMode(editing?'keep':'custom');
-  else applyThumbnailMode();
-  preview($('.previews video'),null);
- }else{
-  if(changed&&editing?.movie&&!fields.movie.files[0])preview($('.previews video'),movieURL(editing));
-  if(changed&&!editing&&thumbnailMode.value==='custom'&&!fields.cover.files[0])setThumbnailMode('auto');
-  else applyThumbnailMode();
- }
+ auto.disabled=auto.hidden=legacy;
+ if(legacy&&thumbnailMode.value==='auto')setThumbnailMode('keep');
+ else applyThumbnailMode();
  updatePublish();
 }
-let lastSourceMode=fields.source_mode.value;
-function chooseSource(radio){
- const changed=lastSourceMode!==radio.value;
- fields.source_mode.value=radio.value;lastSourceMode=radio.value;
- syncSourceMode(changed);resetWizardResult();showWizardStep(1);
-}
-for(const radio of form.querySelectorAll('input[name=source_mode]'))radio.onclick=()=>chooseSource(radio);
 function sourceFileChanged(){
  const source=fields.movie.files[0],changed=source!==lastVideoSource;lastVideoSource=source;
+ if(!$('#wizardResult').hidden)resetWizardResult();
  discardVideo();
  if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
  if(changed&&editing&&!source&&thumbnailMode.value==='auto')thumbnailMode.value='keep';
  if(source&&(source.type==='video/mp4'||/\.mov$/i.test(source.name)&&$('video').canPlayType('video/quicktime')))preview($('video'),URL.createObjectURL(source));
  else if(!source&&editing?.movie)preview($('video'),movieURL(editing));
- applyThumbnailMode();updatePublish();
+ syncSourceMode();
 }
 videoDrop=window.vwVideoDrop?.mount(fields.movie,{zone:$('#videoDropZone'),status:$('#videoDropStatus'),onChange:sourceFileChanged});
 if(!videoDrop)fields.movie.onchange=sourceFileChanged;
@@ -490,14 +473,13 @@ function resetWizardResult(){
 function showWizardStep(step,scroll=true){
  wizardStep=step;
  for(const panel of form.querySelectorAll('[data-wizard-step]'))panel.hidden=Number(panel.dataset.wizardStep)!==step;
- $('#wizardStepLabel').textContent='Step '+(step+1)+' of 5';
- [...document.querySelectorAll('.wizard-track i')].forEach((el,i)=>el.classList.toggle('filled',i<=step));
- $('#wizardBack').hidden=step===0;$('#wizardNext').hidden=step===0||step===4;
- $('#clearReel').hidden=step===0&&!editing;
- $('#videoHeading').textContent=isUpload()?'Choose video':'Add YouTube link';
+ $('#wizardStepLabel').textContent='Step '+step+' of 4';
+ [...document.querySelectorAll('.wizard-track i')].forEach((el,i)=>el.classList.toggle('filled',i<step));
+ $('#wizardBack').hidden=step===1;$('#wizardNext').hidden=step===4;
+ $('#clearReel').hidden=step===1&&!editing&&!fields.movie.files[0];
  if(step===4){
   const packageName=fields.package_id.selectedOptions[0]?.textContent||'No package';
-  const provider=isUpload()?providerName(fields.movie.files[0]?selectedVideoProvider():movieProvider(editing))+' storage':'YouTube link';
+  const provider=keepLegacy()?'Existing linked video':providerName(fields.movie.files[0]?selectedVideoProvider():movieProvider(editing))+' storage';
   $('#reviewSummary').textContent=[fields.title.value.trim(),packageName,selectedPlace(),provider].filter(Boolean).join(' · ');
   $('#reviewPreview').append(videoPreview,thumbState,coverPreview);
  }else{
@@ -509,11 +491,9 @@ function showWizardStep(step,scroll=true){
 }
 function validWizardStep(step){
  if(step===1){
-  if(isUpload()){
-   if(!fields.movie.files[0]&&!editing?.movie){notify('Choose a video first.',true);return false}
-   if(fields.movie.files[0]&&!fields.movie.files[0].size){notify('The selected video is empty.',true);return false}
-   if(fields.movie.files[0])try{selectedVideoProvider()}catch(error){notify(error.message,true);return false}
-  }else{try{if(!youtubeID(fields.youtube.value.trim()))throw Error('Enter a YouTube link.')}catch(e){notify(e.message||'Enter a valid YouTube link.',true);return false}}
+  if(!fields.movie.files[0]&&!editing?.movie&&!keepLegacy()){notify('Choose a video first.',true);return false}
+  if(fields.movie.files[0]&&!fields.movie.files[0].size){notify('The selected video is empty.',true);return false}
+  if(fields.movie.files[0])try{selectedVideoProvider()}catch(error){notify(error.message,true);return false}
  }
  if(step===2){
   for(const f of [fields.title,fields.package_id,fields.place,fields.new_place,fields.description])if(!f.disabled&&!f.checkValidity()){f.reportValidity();return false}
@@ -533,15 +513,15 @@ function nextWizard(){
 }
 $('#wizardNext').onclick=nextWizard;
 $('#wizardBack').onclick=()=>{
- if(locked||wizardStep===0)return;
+ if(locked||wizardStep===1)return;
  if(pending){discardVideo();applyThumbnailMode()}
  showWizardStep(wizardStep-1);
 };
 function edit(row){
  form.reset();videoDrop?.reset();
  editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
- fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
- fields.source_mode.value=row.youtube?'youtube':'upload';lastSourceMode=fields.source_mode.value;resetStorageChoice();
+ fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();
+ resetStorageChoice();
  syncSourceMode();setThumbnailMode('keep');
  preview($('video'),movieURL(row));
  $('#editorTitle').textContent='Edit Reel';
@@ -553,7 +533,7 @@ function edit(row){
 form.onreset=()=>{
  $('#notice').hidden=true;editing=null;lastVideoSource=null;
  preview($('.previews img'),null);stopCustomThumbnail();discardVideo();
- queueMicrotask(()=>{resetStorageChoice();lastSourceMode=fields.source_mode.value;updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(0,false)});
+ queueMicrotask(()=>{resetStorageChoice();updateUploadPackageChoices();updateReelDetailsMode();updatePlaceChoices();syncSourceMode();setThumbnailMode(editing?'keep':'auto');showWizardStep(1,false)});
  $('#editorTitle').textContent='New Reel';$('#clearReel').textContent='Clear';
  $('#upload [type=submit]').textContent='Publish reel →';
  publicationBox.hidden=true;$('#wizardResult').hidden=true;
@@ -1856,14 +1836,6 @@ async function deleteInventoryVideo(provider,file){
  if(!verified||videoInventory[provider].items.some(item=>item.path===file.path))throw Error('Removal could not be verified in storage. Refresh and check the file before trying again.');
  notify(linked?'Reel removed and video deletion verified.':'Video deletion verified.');
 }
-function youtubeID(value){
- if(!value)return null;
- const url=new URL(value);
- const host=url.hostname.replace(/^(www\.|m\.)/,'');
- const id=host==='youtu.be'?url.pathname.slice(1):host==='youtube.com'?(url.searchParams.get('v')||url.pathname.match(/^\/(shorts|embed|live)\/([^/]+)/)?.[2]):'';
- if(!/^[\w-]{11}$/.test(id||''))throw Error('Please use a valid YouTube video or Shorts link.');
- return id;
-}
 form.onsubmit=e=>{
  e.preventDefault();
  if(wizardStep!==4){nextWizard();return}
@@ -1878,16 +1850,13 @@ form.onsubmit=e=>{
   if(description.length>1000)throw Error('Description must be 1000 characters or fewer.');
   if((!prior||prior.package_id!=null)&&package_id==null)throw Error('Choose a package.');
   if(package_id!=null&&!packages.some(p=>p.id===package_id&&(availablePackage(p)||p.id===prior?.package_id)))throw Error('Choose an available package.');
-  const uploadMode=isUpload();
-  const source=uploadMode?fields.movie.files[0]:null,image=chosenThumbnail();
+  const source=fields.movie.files[0],image=chosenThumbnail();
   if(source&&(prepared?.source!==source||prepared.limit!==target()))throw Error('Finish preparing the video or remove it first.');
   const file=source?prepared.file:null;
-  const youtube=uploadMode?null:youtubeID(fields.youtube.value.trim());
+  const youtube=!file&&keepLegacy()?prior.youtube:null;
   if(!title)throw Error('Enter a title.');
   if(!image&&(thumbnailMode.value!=='keep'||!prior))throw Error('Choose or generate a thumbnail before publishing.');
-  if(uploadMode&&!file&&!prior?.movie)throw Error('Choose a video to upload.');
-  if(!uploadMode&&!youtube)throw Error('Enter a YouTube video or Shorts link.');
-  if(file&&youtube)throw Error('Use either an MP4 or a YouTube link.');
+  if(!file&&!prior?.movie&&!youtube)throw Error('Choose a video to upload.');
   if(file&&(!file.size||file.size>50000000||file.type!=='video/mp4'))throw Error('Choose an MP4 up to 50 MB.');
   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image?.type];
   if(image&&(!ext||!image.size||image.size>5000000))throw Error('Choose a JPG, PNG or WebP thumbnail up to 5 MB.');
@@ -1910,11 +1879,11 @@ form.onsubmit=e=>{
    return path;
   }
   let row;
-  beginPublication(1+Number(!!image)+Number(!!file));
+  resetWizardResult();beginPublication(1+Number(!!image)+Number(!!file));
   const editable=[...form.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];
   editable.forEach(el=>el.disabled=true);
   try{
-   let cover=prior?.cover,movie=uploadMode?prior?.movie:null,movie_provider=uploadMode?movieProvider(prior):'supabase';
+   let cover=prior?.cover,movie=prior?.movie??null,movie_provider=movieProvider(prior);
    if(image){
     publicationPhase('Uploading thumbnail…',mb(image.size)+' · Keep this tab open.');
     cover=await upload(image,ext);publicationStepDone();
@@ -1947,4 +1916,4 @@ form.onsubmit=e=>{
 };
 
 // Restore only after all Studio functions and controls are initialized.
-resetStorageChoice();syncSourceMode();setThumbnailMode('auto');showWizardStep(0,false);restoreSession();
+resetStorageChoice();syncSourceMode();setThumbnailMode('auto');showWizardStep(1,false);restoreSession();

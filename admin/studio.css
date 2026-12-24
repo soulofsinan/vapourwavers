@@ -190,18 +190,8 @@ article aside{flex:none}
 nav button{min-width:0;white-space:nowrap}
 @media(max-width:520px){nav{padding-inline:5px}nav button{font-size:11px;gap:4px}}
 @media(max-width:340px){nav button{font-size:10px}}
-.source-mode{min-width:0;padding:0;margin:0;border:0}
-.source-mode legend{font-size:14px;font-weight:650;margin-bottom:10px}
-.source-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.source-options label{margin:0;position:relative;min-width:0;cursor:pointer}
-.source-options input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0;padding:0}
-.source-options span{display:flex;align-items:center;justify-content:center;gap:7px;min-height:58px;text-align:center;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:14px;color:var(--secondary)}
-.source-options svg{flex:none}
-.source-options input:checked+span{border-color:var(--blue);color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--surface));font-weight:650}
-.source-options input:focus-visible+span{outline:2px solid var(--blue);outline-offset:3px}
-.source-options input:disabled+span{opacity:.55}
-#uploadSource,#youtubeSource{margin-bottom:16px}
-#uploadSource p,#youtubeSource p{font-size:12px;margin:8px 0}
+#uploadSource{margin-bottom:16px}
+#uploadSource p{font-size:12px;margin:8px 0}
 #viewGallery{display:block;width:100%;border-top:1px solid var(--line);margin-top:3px}
 #reels .list{max-width:900px;margin-inline:auto}
 @media(min-width:700px){#reels .studio-filters{grid-template-columns:2fr 1fr 1fr 1fr;align-items:end}#reels .studio-filters .wide{grid-column:auto}}
@@ -330,8 +320,6 @@ article b{margin-top:2px}
 .upload-heading .step{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#f0a7e41b;color:var(--blue);font-size:12px;font-weight:700}
 .upload-card label:not(.file-pick){margin:10px 0 7px}
 .upload-card label input,.upload-card label textarea,.upload-card label select{margin-top:5px}
-#upload .source-options label{margin:0}
-#upload .source-options span{min-height:46px;padding:8px;font-size:14px}
 .file-pick{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;min-height:78px;padding:13px;margin:12px 0 8px;border:1px dashed #f0a7e478;border-radius:15px;background:#f0a7e40b;cursor:pointer}
 .file-pick:focus-within{outline:2px solid var(--blue);outline-offset:3px}
 .file-pick input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0!important;padding:0;cursor:pointer}
@@ -341,7 +329,7 @@ article b{margin-top:2px}
 .file-copy strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .file-copy small{font-size:11px;letter-spacing:0;text-transform:none;font-weight:450;color:var(--secondary);overflow-wrap:anywhere}
 .file-action{color:#281334;background:var(--coral);font-size:12px;font-weight:650;padding:7px 10px;border-radius:9px;flex:none}
-#uploadSource,#youtubeSource{margin-bottom:0}
+#uploadSource{margin-bottom:0}
 #customThumbnailField{background:none;border:0;padding:0;margin:0}
 #upload .file-pick{margin:9px 0 6px}
 .upload-hint,#sectionHelp,#uploadPackageHelp,#placeHelp,#reelDetailsHelp{font-size:12px;line-height:1.35;margin:3px 0 5px}
@@ -406,11 +394,6 @@ body:has(#packageEditor[open]){overflow:hidden}
 .wizard-track i{height:4px;background:#ffffff20;border-radius:99px;flex:1}
 .wizard-track i.filled{background:var(--blue)}
 .wizard-panel .upload-heading{margin-bottom:14px}
-#upload [data-wizard-step="0"] .source-options{grid-template-columns:1fr;gap:12px}
-#upload [data-wizard-step="0"] .source-options span{min-height:84px;font-size:19px;justify-content:flex-start;padding:18px;gap:14px;background:#ffffff0b;color:var(--ink);border:1px solid var(--line);border-radius:16px}
-#upload [data-wizard-step="0"] .source-options span svg{width:31px;height:31px;color:var(--blue)}
-#upload [data-wizard-step="0"] .source-options span::after{content:'›';margin-left:auto;font-size:27px;color:var(--blue);font-weight:400}
-#upload [data-wizard-step="0"] .source-options input:checked+span{font-weight:500}
 .wizard-actions{display:flex;gap:8px;align-items:center}
 .wizard-actions #wizardNext{flex:1}
 .wizard-actions .quiet-reset{font-size:13px;color:var(--secondary);margin-left:auto;padding-inline:10px}

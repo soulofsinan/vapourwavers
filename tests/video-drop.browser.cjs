@@ -9,6 +9,7 @@ let editing=null,lastVideoSource=null,videoDrop=null,thumbnailMode={value:'auto'
 let calls=0;
 const preview=(el,url)=>{el.src=url||'';el.hidden=!url;}, mb=n=>(n/1000000).toFixed(2)+' MB', discardVideo=()=>{};
 const applyThumbnailMode=()=>{},updatePublish=()=>{calls++;syncFileCards();$('#clearVideo').hidden=!fields.movie.files.length;};
+const syncSourceMode=()=>updatePublish(),resetWizardResult=()=>{};
 ${card}
 ${wiring}
 $('#clearVideo').onclick=()=>{fields.movie.value='';videoDrop.reset();sourceFileChanged()};
