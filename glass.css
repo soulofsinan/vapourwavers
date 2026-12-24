@@ -355,12 +355,28 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .deck .card-special{position:absolute;top:5%;left:5%;max-width:59%;color:#fff6df;background:#54273beb;padding:6px 8px;border-radius:10px;border:1px solid #ffd59477;display:grid;gap:3px;text-align:left;line-height:1.1;font-size:clamp(10px,1.3vw,19px);font-weight:700;letter-spacing:0;text-transform:none;z-index:2;overflow-wrap:anywhere}
 .deck .card-special em{font-style:normal;color:#ffdd9b}
 .deck .card-special i{color:#fff4e5;font-size:.85em;font-style:normal;overflow-wrap:anywhere}
+/* Home shows each offer as two compact rows: name/price, campaign/countdown.
+   All text can wrap; only the shared terms disclosure contains payment detail. */
 .home-specials{position:relative;margin:12px auto 0;padding:12px 13px;width:min(100%,520px);border:1px solid #f5a65f60;border-radius:16px;background:#38203b;text-align:left}
-.home-specials h2{font-size:15px;line-height:1.3;font-weight:720;letter-spacing:0;text-transform:none;color:#ffda9a;margin:0 0 8px}
-.home-specials-list{display:grid;gap:6px}
-.home-specials-list a{display:flex;justify-content:space-between;align-items:center;gap:7px;min-width:0;padding:6px 0;color:var(--paper);text-decoration:none}
-.home-specials-list a strong{min-width:0;overflow-wrap:anywhere;font-size:13px}
-.home-specials-list a .special-chip{flex-shrink:0;max-width:55%;border:0;padding:4px 7px}
+.home-specials h2{font-size:15px;line-height:1.3;font-weight:720;letter-spacing:0;text-transform:none;color:#ffda9a;margin:0 0 4px;overflow-wrap:anywhere}
+.home-specials-list{display:grid;gap:0}
+.home-specials-list a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,43%);align-items:center;gap:3px 9px;min-width:0;padding:8px 0;color:var(--paper);text-decoration:none;border-bottom:1px solid #f5a65f26;line-height:1.25;min-height:51px}
+.home-specials-list a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.home-specials-list a:last-child{border-bottom:0}
+.home-specials-list a:hover strong{color:var(--accent)}
+.home-specials-list a strong{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.2;font-weight:700}
+.home-specials-list a .special-chip{display:contents}
+.home-specials-list a .special-chip[hidden]{display:none}
+.home-specials-list a .special-chip em{font-size:11px;line-height:1.25;min-width:0;overflow-wrap:anywhere;color:#ffda9a;font-weight:650}
+.home-specials-list a .special-time{justify-self:end;min-width:0;max-width:100%;padding:3px 7px;background:#72394b;border:1px solid #ffb86f3b;border-radius:999px;color:#fff1d6;font-size:10px;line-height:1.25;font-weight:650;text-align:center;overflow-wrap:anywhere}
+.home-specials-terms{border-top:1px solid #f5a65f38;margin-top:3px}
+.home-specials-terms summary{font-size:12px;color:#ffda9a;font-weight:650;line-height:1.3;padding:8px 0 2px;min-height:30px;cursor:pointer;overflow-wrap:anywhere}
+.home-specials-terms summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:5px}
+.home-specials-validity{font-size:12px;line-height:1.45;color:#f3d2ae;margin:6px 0 10px;overflow-wrap:anywhere}
+.home-specials-advance-label{font-size:11px;line-height:1.3;color:#ffda9a;margin:0 0 6px;font-weight:700;overflow-wrap:anywhere}.home-specials-advance-label[hidden]{display:none}
+.home-specials-advances{padding:0;margin:0;list-style:none;display:grid;gap:5px}
+.home-specials-advances li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,53%);gap:6px;font-size:11px;line-height:1.3;color:#f3d2ae;overflow-wrap:anywhere}
+.home-specials-advances li b{text-align:right;color:#fff4fc;font-weight:650;overflow-wrap:anywhere}
 .gallery .special-chip{margin:0 6px 5px}
 .rows .package-special{background:linear-gradient(115deg,#60405766,#ffffff08);border-color:#f3b76a88}
 .rows .special-chip{margin-top:8px;font-size:12px}
@@ -372,9 +388,8 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .reel-overlay .reel-original-price{color:#f0d7e6;font-size:14px;line-height:1.2}
 .rows .package-price-stack{display:grid;justify-items:end;flex:0 0 auto;gap:4px}
 .rows .package-price-stack .original-price{font-size:14px;color:#e1c9da}
-.home-specials-detail{display:grid;gap:4px;min-width:0}
-.home-specials-prices{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
-.home-specials-prices b{font-size:13px;color:var(--accent)}
+.home-specials-prices{display:flex;gap:3px 6px;justify-content:flex-end;flex-wrap:wrap;align-items:baseline;min-width:0;overflow-wrap:anywhere;text-align:right}
+.home-specials-prices b{font-size:14px;color:var(--accent);font-weight:750;line-height:1.2}.home-specials-prices .original-price{font-size:11px}
 @media(max-width:760px){.gallery .original-price{margin-inline:2px}.deck .card-original-price{font-size:11px}}
 
 /* The canonical place directory and its Gallery filter use the same dark
@@ -521,7 +536,6 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 
 /* Special offer pre-booking terms remain readable without crowding cards. */
 .offer-terms{display:block;margin-top:8px;font-size:12px;line-height:1.4;color:#f3d2ae;white-space:normal;overflow-wrap:anywhere;font-weight:500}
-.home-specials-detail .offer-terms{margin-top:2px}
 .offer-price-label{font-size:11px;color:#ffdba3;font-weight:650;text-align:right;white-space:normal}
 .booking-offer{display:grid;gap:7px;margin:14px 0;padding:14px;border:1px solid #dba26788;border-radius:14px;background:#402744;color:#ffdda8}
 .booking-offer[hidden]{display:none}
@@ -529,7 +543,7 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .booking-offer-advance{font-weight:700;font-size:15px}
 .booking-offer small{color:#f1d9c4;font-size:13px;line-height:1.45}
 .booking-offer .booking-offer-confirmation{color:#e4cfe6}
-@media(max-width:430px){.rows .package-special{align-items:start}.rows .package-special .offer-terms{font-size:11px}.home-specials-list a{align-items:start}}
+@media(max-width:430px){.rows .package-special{align-items:start}.rows .package-special .offer-terms{font-size:11px}.home-specials-list a{gap:3px 6px;padding-block:7px}.home-specials-list a strong,.home-specials-prices b{font-size:13px}.home-specials-list a .special-time{padding-inline:5px}}
 
 .rows .package-special{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
 .rows .package-special .offer-terms{grid-column:1/-1;margin-top:0;border-top:1px solid #f3b76a33;padding-top:10px}

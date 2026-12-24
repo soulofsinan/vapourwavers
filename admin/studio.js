@@ -565,6 +565,7 @@ function matching(request,row){
  for(const key of ['package_id','place','description']){q=row[key]==null?q.is(key,null):q.eq(key,row[key]);}
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
+let campaigns=[],campaignsReady=false;
 let packages=[],reels=[],places=[],selectedPackage=null,selectedPackageRow=null,homeLoaded=false;
 const visiblePackage=p=>p.special_merged_into==null;
 const activePackage=p=>p.active!==false&&visiblePackage(p);
@@ -1035,6 +1036,46 @@ function updateFeaturedPreview(){
  else block.querySelector('img').removeAttribute('src');
 }
 packageForm.elements.featured.onchange=updateFeaturedPreview;
+const campaignForm=$('#campaignForm');
+const campaignLive=c=>Date.parse(c.ends_at)>Date.now();
+function campaignLabel(c){return c.name+(campaignLive(c)?'':' · Ended')+' · '+new Date(c.ends_at).toLocaleDateString()}
+function campaignCount(c){return packages.filter(p=>p.special_campaign_id===c.id).length}
+function chooseCampaign(){
+ const f=campaignForm.elements,c=campaigns.find(c=>c.id===f.campaign.value);
+ f.name.value=c?.name||'';f.days.value='';f.days.required=!c;
+ $('#saveCampaign').textContent=c?'Save campaign':'Create campaign';
+ $('#endCampaign').hidden=!c||!campaignLive(c);
+ $('#campaignStatus').textContent=!campaignsReady?'Campaigns unavailable. Refresh to retry.':c?campaignCount(c)+' linked packages · '+(campaignLive(c)?'Ends ':'Ended ')+new Date(c.ends_at).toLocaleString():'Choose a duration of 1–365 days.';
+}
+function drawCampaigns(){
+ const f=campaignForm.elements,prior=f.campaign.value;
+ options(f.campaign,[['＋ New campaign',''],...campaigns.map(c=>[campaignLabel(c),c.id])]);
+ if(prior!==f.campaign.value||!f.name.value)chooseCampaign();
+ $('#saveCampaign').disabled=!campaignsReady;
+}
+campaignForm.elements.campaign.onchange=chooseCampaign;
+campaignForm.onsubmit=e=>{e.preventDefault();run(async()=>{
+ const f=campaignForm.elements,c=campaigns.find(c=>c.id===f.campaign.value);
+ const name=f.name.value.trim();if(!name||name.length>80)throw Error('Enter an event name of 1–80 characters.');
+ const days=f.days.value?seasonDuration(f.days):null;
+ if(!c&&!days)throw Error('Enter campaign duration.');
+ if(c&&campaignCount(c)>0&&!confirm('Update this campaign for all '+campaignCount(c)+' linked packages?'))return;
+ const result=await checked(api.rpc('save_offer_campaign',{p_id:c?.id??null,p_name:name,p_days:days,p_expected_updated_at:c?.updated_at??null}));
+ const row=Array.isArray(result)?result[0]:result;
+ await refresh();f.campaign.value=row.id;chooseCampaign();notify('Campaign saved.');
+})};
+$('#endCampaign').onclick=()=>run(async()=>{
+ const c=campaigns.find(c=>c.id===campaignForm.elements.campaign.value);if(!c)return;
+ if(!confirm('End “'+c.name+'” for all '+campaignCount(c)+' linked packages? Their regular prices will return.'))return;
+ await checked(api.rpc('end_offer_campaign',{p_id:c.id,p_expected_updated_at:c.updated_at,p_expected_count:campaignCount(c)}));
+ await refresh();chooseCampaign();notify('Campaign ended. Regular prices restored.');
+});
+function updateOfferCampaignChoices(){
+ const f=packageForm.elements,p=selectedPackageRow;
+ options(f.offerCampaign,[['Individual offer',''],...campaigns.filter(c=>campaignLive(c)||c.id===p?.special_campaign_id).map(c=>[campaignLabel(c),c.id])]);
+ if(p?.special_campaign_id&&!campaigns.some(c=>c.id===p.special_campaign_id))f.offerCampaign.add(new Option('Linked campaign unavailable',p.special_campaign_id));
+}
+packageForm.elements.offerCampaign.onchange=updateSeasonEdit;
 function updateSeasonEdit(){
  const p=selectedPackageRow,f=packageForm.elements;
  $('#seasonStatus').textContent=seasonText(p);
@@ -1043,7 +1084,15 @@ function updateSeasonEdit(){
  $('#applySeason').disabled=!!p&&(!activePackage(p)||(p.special_until&&p.special_price==null));
  f.offerPrice.disabled=!p||!activePackage(p);
  f.specialEvent.disabled=!p||!activePackage(p);
- const eventFields=$('#specialEventFields');eventFields.hidden=!p;
+ const linked=!!f.offerCampaign.value;
+ const campaign=campaigns.find(c=>c.id===f.offerCampaign.value);
+ f.offerCampaign.disabled=!p||!activePackage(p)||!campaignsReady;
+ $('#offerDuration').hidden=linked;f.renewDays.disabled=linked||!p;
+ $('#offerCampaignInfo').hidden=!linked;
+ $('#offerCampaignInfo').textContent=campaign?campaignLabel(campaign)+' · Campaign controls the deadline.':'Campaign unavailable.';
+ if(linked&&(!campaign||!campaignLive(campaign)))$('#applySeason').disabled=true;
+ f.specialEvent.disabled=linked||!p||!activePackage(p);
+ const eventFields=$('#specialEventFields');eventFields.hidden=!p||linked;
  if(p&&eventFields.nextElementSibling!==f.offerPrice.closest('label'))f.offerPrice.closest('label').before(eventFields);
 }
 function packageFormMode(){
@@ -1062,7 +1111,7 @@ function packageFormMode(){
 function clearPackage(focus=false){
  selectedPackage=null;selectedPackageRow=null;
  const f=packageForm.elements;
- f.packageName.value='';f.price.value='';f.offerPrice.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.renewDays.value='7';
+ f.offerCampaign.value='';f.packageName.value='';f.price.value='';f.offerPrice.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.renewDays.value='7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.remove('active');
  if(focus){packageForm.scrollIntoView({block:'center'});f.packageName.focus({preventScroll:true})}
@@ -1090,8 +1139,9 @@ function choosePackage(p){
  if(!p){clearPackage();return}
  selectedPackage=p.id;selectedPackageRow=p;
  const f=packageForm.elements;
+ updateOfferCampaignChoices();f.offerCampaign.value=p.special_campaign_id||'';
  f.packageName.value=p.name;
- f.price.value=p.price;f.offerPrice.value=offerLive(p)?p.special_price??p.price:'';
+ f.price.value=p.price;f.offerPrice.value=(offerLive(p)||p.special_campaign_id)?p.special_price??p.price:'';
  f.description.value=p.description||'';f.specialEvent.value=offerLive(p)?p.special_event||'':'';
  f.featured.value=p.reel_id||'';f.renewDays.value=offerLive(p)?String(Math.max(1,Math.ceil((Date.parse(p.special_until)-Date.now())/86400000))):'7';
  packageFormMode();updateFeaturedPreview();
@@ -1150,13 +1200,20 @@ packageForm.onsubmit=e=>{
 async function setSpecial(days){
  const p=selectedPackageRow,f=packageForm.elements;if(!p)return;
  if(days!=null&&(f.packageName.value.trim()!==p.name||Number(f.price.value)!==Number(p.price)||f.description.value.trim()!==(p.description||'')||(f.featured.value||null)!==(p.reel_id==null?null:String(p.reel_id))))throw Error('Save your regular package edits before updating the special offer.');
- const result=await api.rpc('set_package_offer',{p_id:p.id,p_price:days==null?null:offerAmount(f.offerPrice,p),p_days:days,p_event:days==null?null:eventName(f),p_expected_until:p.special_until??null,p_expected_price:p.price,p_expected_offer:p.special_price??null});
+ const campaign=f.offerCampaign.value||null;
+ const shared={p_id:p.id,p_expected_until:p.special_until??null,p_expected_price:p.price,p_expected_offer:p.special_price??null};
+ let result;
+ if(campaign||p.special_campaign_id){
+  if(days!=null&&!campaign)throw Error('End the linked campaign offer first, then start an individual offer.');
+  result=await api.rpc('set_package_campaign',{...shared,p_campaign:days==null?null:campaign,p_price:days==null?null:offerAmount(f.offerPrice,p),p_expected_campaign:p.special_campaign_id??null});
+ }else result=await api.rpc('set_package_offer',{...shared,p_price:days==null?null:offerAmount(f.offerPrice,p),p_days:days,p_event:days==null?null:eventName(f)});
+
  if(result.error){await refresh();throw result.error}
  const value=Array.isArray(result.data)?result.data[0]:result.data;
  await refresh();choosePackage(packages.find(x=>x.id===value.id));
  notify(days==null?'Offer ended. Normal price restored.':'Special offer saved on this package. Normal price returns automatically.');
 }
-$('#applySeason').onclick=()=>run(()=>setSpecial(seasonDuration(packageForm.elements.renewDays)));
+$('#applySeason').onclick=()=>run(()=>setSpecial(packageForm.elements.offerCampaign.value?1:seasonDuration(packageForm.elements.renewDays)));
 $('#clearSeason').onclick=()=>run(()=>setSpecial(null));
 function orderControls(type,rows,row,visible=rows){
  const bar=document.createElement('aside');
@@ -1345,15 +1402,16 @@ function updateUploadPackageChoices(){
 }
 async function refresh(){
  const initial=!homeLoaded;
- const [rows,offers,home,locationRows]=await Promise.all([
+ const [rows,offers,home,locationRows,campaignRows]=await Promise.all([
   checked(api.from('reels').select('*').order('sort_order').order('created_at',{ascending:false})),
   checked(api.from('packages').select('*').order('position').order('id')),
   initial?checked(api.from('homepage').select('*').eq('id',1).single()):null,
-  checked(api.from('places').select('name').order('name'))
+  checked(api.from('places').select('name').order('name')),
+ Promise.resolve().then(()=>checked(api.from('offer_campaigns').select('*').order('ends_at',{ascending:false}))).catch(()=>null)
  ]);
- const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.featured.value||null)===(selectedPackageRow.reel_id||null)&&packageForm.elements.offerPrice.value===(offerLive(selectedPackageRow)?String(selectedPackageRow.special_price??selectedPackageRow.price):'')&&packageForm.elements.specialEvent.value===(offerLive(selectedPackageRow)?selectedPackageRow.special_event||'':'');
+ const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.offerCampaign.value||null)===(selectedPackageRow.special_campaign_id||null)&&(packageForm.elements.featured.value||null)===(selectedPackageRow.reel_id||null)&&packageForm.elements.offerPrice.value===((offerLive(selectedPackageRow)||selectedPackageRow.special_campaign_id)?String(selectedPackageRow.special_price??selectedPackageRow.price):'')&&packageForm.elements.specialEvent.value===(offerLive(selectedPackageRow)?selectedPackageRow.special_event||'':'');
 
- reels=rows;packages=offers;places=locationRows;
+ reels=rows;packages=offers;places=locationRows;campaignsReady=Array.isArray(campaignRows);campaigns=campaignRows||[];drawCampaigns();updateOfferCampaignChoices();
 
  updatePlaceChoices();drawPlaces();
  if(initial){

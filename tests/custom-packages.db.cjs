@@ -266,6 +266,50 @@ const sql=name=>fs.readFileSync(path.join(__dirname,'../src/',name),'utf8');
   assert.equal((await q("select count(*)::int n from public.packages where id="+regularBase.id))[0].n,1);
   await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
   const ended=(await q("select * from public.set_package_offer("+regularBase.id+",null,null,null,(select special_until from public.packages where id="+regularBase.id+"),1599,899)"))[0];assert.equal(ended.price,1599);assert.equal(ended.special_price,null);assert.equal(ended.special_until,null);
+  // Reusable offer campaign: independent prices, one clock, no duplicate packages.
+  await db.exec("reset role");await db.exec(sql('offer-campaigns.sql'));
+  await db.exec("set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
+  const campaign=(await q("select * from public.save_offer_campaign(null,'Christmas campaign',7,null)"))[0];
+  const cid="'"+campaign.id+"'";
+  const link=(id,price)=>q("select * from public.set_package_campaign("+id+","+cid+","+price+",null,(select special_until from public.packages where id="+id+"),(select price from public.packages where id="+id+"),(select special_price from public.packages where id="+id+"))");
+  const regularLinked=(await link(regularBase.id,799))[0];
+  const standaloneLinked=(await link(priorStandalone.id,699))[0];
+  assert.equal(regularLinked.price,1599);assert.equal(standaloneLinked.price,1299);assert.equal(regularLinked.special_price,799);assert.equal(standaloneLinked.special_price,699);
+  assert.equal(regularLinked.special_campaign_id,campaign.id);assert.equal(regularLinked.special_event,'Christmas campaign');
+  assert.deepEqual(regularLinked.special_until,standaloneLinked.special_until);
+  // A normal package edit/archive must still work. Its campaign cannot be independently desynchronized.
+  await db.exec("update public.packages set name='Campaign package edited',price=1699 where id="+regularBase.id);
+  await db.exec("update public.packages set active=false where id="+regularBase.id);
+  await db.exec("update public.packages set active=true,price=1599 where id="+regularBase.id);
+  for(const change of ["special_event='Unlinked name'","special_until=now()","special_campaign_id=null","special_price=100","special_original_price=1999"]){
+   await assert.rejects(()=>q("update public.packages set "+change+" where id="+regularBase.id));
+  }
+  await assert.rejects(()=>q("update public.offer_campaigns set name='Changed directly' where id="+cid));
+  await assert.rejects(()=>q("insert into public.offer_campaigns(name,ends_at) values('Direct unauthorized creation',now())"));
+  assert.equal((await q("select special_event from public.packages where id="+regularBase.id))[0].special_event,'Christmas campaign');
+  assert.equal((await q("select count(*)::int n from pg_proc p join pg_namespace n on p.pronamespace=n.oid where n.nspname='public' and proname in ('save_offer_campaign','end_offer_campaign','set_package_campaign') and not prosecdef"))[0].n,3);
+
+  await assert.rejects(()=>q("select public.save_offer_campaign("+cid+",'New',10,now()-interval '1 year')"));
+  await assert.rejects(()=>q("select public.set_package_offer("+regularBase.id+",999,7,'Bad',(select special_until from public.packages where id="+regularBase.id+"),1599,799)"));
+  const editedCampaign=(await q("select * from public.save_offer_campaign("+cid+",'Festive campaign',10,(select updated_at from public.offer_campaigns where id="+cid+"))"))[0];
+  assert.equal((await q("select count(*)::int n from public.packages where special_campaign_id="+cid+" and special_event='Festive campaign' and special_until=(select ends_at from public.offer_campaigns where id="+cid+")"))[0].n,2);
+  await assert.rejects(()=>q("select public.end_offer_campaign("+cid+",(select updated_at from public.offer_campaigns where id="+cid+"),1)"));
+  await q("select public.end_offer_campaign("+cid+",(select updated_at from public.offer_campaigns where id="+cid+"),2)");
+  assert.equal((await q("select count(*)::int n from public.packages where special_campaign_id="+cid+" and special_until<=now()"))[0].n,2);
+  await db.exec("reset role;set role anon");
+  await assert.rejects(()=>q("select * from public.offer_campaigns"));
+  await assert.rejects(()=>q("select public.save_offer_campaign(null,'Bad',7,null)"));
+  assert.equal((await q("select count(*)::int n from public.packages where id in ("+regularBase.id+","+priorStandalone.id+")"))[0].n,2);
+  await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000002'");
+  await assert.rejects(()=>q("select public.save_offer_campaign(null,'Bad',7,null)"));
+  assert.equal((await q("select count(*)::int n from public.offer_campaigns"))[0].n,0);
+  await assert.rejects(()=>q("select campaign_private.save_offer_campaign(null,'Bad',7,null)"));
+  await db.exec("set request.jwt.claim.sub=''");
+  await assert.rejects(()=>q("select public.save_offer_campaign(null,'No auth',7,null)"));
+
+  await db.exec("reset role;set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");
+  await q("select public.set_package_campaign("+regularBase.id+",null,null,"+cid+",(select special_until from public.packages where id="+regularBase.id+"),1599,799)");
+  assert.equal((await q("select special_campaign_id from public.packages where id="+regularBase.id))[0].special_campaign_id,null);
   // Place deletion: editor only, exact confirmation count, no Reel deletion.
   await db.exec("reset role");await db.exec(sql('delete-place.sql'));
   await db.exec("set role authenticated;set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'");

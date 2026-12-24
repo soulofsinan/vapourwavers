@@ -276,13 +276,30 @@
  }
  function renderHomeSpecials(items){
   const container=$('.home-specials'),cards=$('.home-specials-list');if(!container||!cards)return;
-  const specials=items.filter(p=>isSpecial(p));container.hidden=!specials.length;cards.replaceChildren();
+  const specials=items.filter(p=>isSpecial(p));container.hidden=!specials.length;
+  const terms=container.querySelector('.home-specials-terms'),advances=terms?.querySelector('.home-specials-advances');
+  const priorFocus=cards.contains(document.activeElement)?document.activeElement.getAttribute('href'):null;
+  const nextCards=document.createDocumentFragment(),nextAdvances=document.createDocumentFragment();
   for(const pkg of specials){
    const link=document.createElement('a'),label=document.createElement('strong');
    label.textContent=pkg.name;link.href='contact.html?package='+encodeURIComponent(pkg.id);
-   const desc=document.createElement('div');desc.className='home-specials-detail';desc.append(label);
-   const prices=document.createElement('div');prices.className='home-specials-prices';const amount=document.createElement('b');amount.textContent=money(pkg.price);prices.append(originalPriceBadge(pkg,items),amount);const terms=document.createElement('small');terms.className='offer-terms';terms.textContent=specialAdvanceText(pkg)+' · '+specialValidityText();desc.append(prices,terms);
-   link.append(desc,specialBadge(pkg));cards.append(link);
+   const prices=document.createElement('div');prices.className='home-specials-prices';
+   const amount=document.createElement('b');amount.textContent=money(pkg.price);
+   if(specialOriginalPrice(pkg,items)!==null)prices.append(originalPriceBadge(pkg,items));
+   prices.append(amount);link.append(label,prices,specialBadge(pkg));nextCards.append(link);
+   const advance=specialAdvance(pkg);
+   if(advance!==null){
+    const entry=document.createElement('li'),name=document.createElement('span'),price=document.createElement('b');
+    name.textContent=pkg.name;price.textContent=advanceMoney(advance);
+    entry.append(name,price);nextAdvances.append(entry);
+   }
+  }
+  cards.replaceChildren(nextCards);
+  if(priorFocus)Array.from(cards.children).find(link=>link.getAttribute('href')===priorFocus)?.focus({preventScroll:true});
+  if(terms){
+   terms.querySelector('.home-specials-validity').textContent=specialValidityText();
+   advances.replaceChildren(nextAdvances);terms.querySelector('.home-specials-advance-label').hidden=!advances.children.length;
+   if(!specials.length)terms.open=false;
   }
  }
  function scheduleOffers(){

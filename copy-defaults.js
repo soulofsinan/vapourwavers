@@ -133,6 +133,7 @@ window.vwCopyDefaults = {
  special_original_price:{group:'Special packages',label:'Original price label',value:'Original price',max:35},
  special_badge:{group:'Special packages',label:'Special badge',value:'Special',max:25},
  special_heading:{group:'Special packages',label:'Home active offers heading',value:'Limited-time specials',max:45},
+ special_terms_heading:{group:'Special packages',label:'Home offer terms disclosure',value:'Offer terms',max:45},
  special_day:{group:'Special packages',label:'One day remaining',value:'day',max:15},
  special_days:{group:'Special packages',label:'Days remaining',value:'days',max:15},
  special_hours:{group:'Special packages',label:'Hours remaining abbreviation',value:'h',max:15},
