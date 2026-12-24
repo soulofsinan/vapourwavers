@@ -257,20 +257,23 @@ header .cta span{flex:none}
 body>footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:12px 18px;padding:18px var(--pad);background:transparent;border-top:1px solid #fff4fc22;font-size:14px;line-height:1.3;min-width:0}
 body>footer>a:first-child{justify-self:start;font-size:15px;font-weight:700;overflow-wrap:anywhere}
 body>footer>span{justify-self:center;text-align:center;color:var(--footer-muted);overflow-wrap:anywhere;min-width:0}
-body>footer>a:last-child{justify-self:end;text-align:right;min-width:0;overflow-wrap:anywhere;font-weight:650;color:var(--accent);padding:8px 0}
-body>footer>a:last-child:hover{text-decoration:underline;color:var(--paper)}
+body>footer>a:last-of-type{justify-self:end;text-align:right;min-width:0;overflow-wrap:anywhere;font-weight:650;color:var(--accent);padding:8px 0}
+body>footer>a:last-of-type:hover{text-decoration:underline;color:var(--paper)}
 body:not(.touch-layout)>footer{padding-bottom:max(18px,env(safe-area-inset-bottom))}
 @media(max-width:760px){
  header .cta{gap:6px;padding:10px 12px;font-size:12px;border-radius:9px;flex:0 1 auto}
  body>footer{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:3px 14px;padding:12px var(--pad) 14px;font-size:12px}
  body>footer>a:first-child{grid-column:1;grid-row:1;font-size:14px}
- body>footer>a:last-child{grid-column:2;grid-row:1;padding:8px 0}
+ body>footer>a:last-of-type{grid-column:2;grid-row:1;padding:8px 0}
  body>footer>span{grid-column:1/-1;grid-row:2;justify-self:start;text-align:left}
 }
 @media(max-width:380px){header .cta{font-size:11px;padding:10px 8px;gap:5px}}
-body>footer>a:last-child{display:flex;align-items:center;justify-content:flex-end;gap:5px}
-body>footer>a:last-child svg{width:14px;height:14px;flex:none}
+body>footer>a:last-of-type{display:flex;align-items:center;justify-content:flex-end;gap:5px}
+body>footer>a:last-of-type svg{width:14px;height:14px;flex:none}
 body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
+/* Analytics may append a privacy disclosure after the WhatsApp link. Keep
+   that disclosure in its own full-width row and the SVG inside the link. */
+body>footer>.vw-analytics-note{grid-column:1/-1;justify-self:stretch;min-width:0}
 /* Anonymous public Reel engagement and compact comments sheet. */
 .gallery .gallery-engagement{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--accent);font-weight:600;margin:0 6px 6px;min-width:0;overflow-wrap:anywhere}
 .gallery-engagement svg{width:15px;height:15px;flex:none}

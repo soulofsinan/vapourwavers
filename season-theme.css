@@ -13,13 +13,13 @@ body[data-season-theme="new-year"]{
 body[data-season-theme="new-year"]:not(.reels-page){
  background:radial-gradient(ellipse at 80% 4%,#b38b4b38,transparent 39%),radial-gradient(ellipse at 22% 24%,#754c9854,transparent 51%),linear-gradient(135deg,#321a42,#150b23 78%);
 }
-.season-banner{display:flex;justify-content:center;align-items:center;gap:10px;min-height:31px;padding:5px max(15px,env(safe-area-inset-left)) 5px max(15px,env(safe-area-inset-right));border-top:1px solid #ffffff0b;border-bottom:1px solid #eec98b46;color:#ffe0a3;background:#ffffff05;font-size:clamp(11px,1.3vw,14px);font-weight:650;line-height:1.3;text-align:center;letter-spacing:.06em;position:relative;overflow:hidden}
+.season-banner{display:flex;justify-content:center;align-items:center;gap:10px;width:min(540px,calc(100% - 2 * max(12px,var(--pad))));min-height:39px;margin:5px auto 12px;padding:8px 16px;border:1px solid #f9d9af4a;border-radius:21px;color:#ffe9bf;background:linear-gradient(130deg,#ffffff18,#ffffff05 48%,#00000010),rgba(25,15,35,.66);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 1px #ffffff24,0 5px 18px #08040e32;font-size:clamp(12px,1.3vw,15px);font-weight:650;line-height:1.35;text-align:center;letter-spacing:.045em;position:relative;overflow:hidden}
 .season-banner-label{overflow-wrap:anywhere;min-width:0}
 .season-banner-motif{width:36px;height:20px;flex:none;background-position:center;background-size:contain;background-repeat:no-repeat;opacity:.95;pointer-events:none}
-body[data-season-theme="christmas"] .season-banner{background:linear-gradient(90deg,#24443770,#5f2d3d70,#24443770)}
+
 body[data-season-theme="christmas"] .season-banner-motif{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 24'%3E%3Cpath d='M3 21 37 5M9 18 6 10m9 6-1-10m7 7 1-10m5 8 4-8M10 17l8 5m-3-7 10 3m-4-6 10 2m-4-5 10-1' stroke='%239ebc9a' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='36' cy='6' r='2.2' fill='%23fbd99b'/%3E%3Ccircle cx='25' cy='14' r='2.3' fill='%23d2737c'/%3E%3Ccircle cx='16' cy='19' r='2' fill='%23ffdba0'/%3E%3C/svg%3E")}
 body[data-season-theme="christmas"] .season-banner-motif:last-child{transform:scaleX(-1)}
-body[data-season-theme="new-year"] .season-banner{background:linear-gradient(90deg,#5f407044,#9b744a42,#5f407044)}
+body[data-season-theme="new-year"] .season-banner{background:linear-gradient(120deg,#80604c58,#63457965,#b58b4c4a),rgba(24,13,34,.64);border-color:#f6dca76b}
 body[data-season-theme="new-year"] .season-banner-motif{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 24'%3E%3Cpath d='M22 1l2.8 7.5 7.2 3.5-7.2 3.5L22 23l-2.8-7.5L12 12l7.2-3.5L22 1zM7 3l1.3 3.9L12 8.2l-3.7 1.3L7 13l-1.3-3.5L2 8.2l3.7-1.3L7 3zM38 13l1.2 3.5 3.8 1.3-3.8 1.3L38 23l-1.3-3.9-3.7-1.3 3.7-1.3L38 13z' fill='%23ffe7aa'/%3E%3Ccircle cx='39' cy='4' r='1.4' fill='%23f8e4c9'/%3E%3C/svg%3E")}
 body[data-season-theme="christmas"] .showcase:before{background:radial-gradient(ellipse 39% 42% at 56% 47%,#c6ac6c45,#9a4e5b35 48%,transparent 100%)}
 body[data-season-theme="new-year"] .showcase:before{background:radial-gradient(ellipse 39% 42% at 56% 47%,#edca7970,#916ab335 48%,transparent 100%)}
@@ -31,8 +31,8 @@ body[data-season-theme="christmas"] .deck:not(.lit) button,body[data-season-them
 body[data-season-theme="christmas"] .mobile-nav{border-top-color:#e3bb7746;background:#29192cf5}
 body[data-season-theme="new-year"] .mobile-nav{border-top-color:#e9cb8846;background:#25172ff5}
 body[data-season-theme="christmas"] .reel-badge,body[data-season-theme="new-year"] .reel-badge{border:1px solid #efc88960;color:#ffdf9d}
-.reels-page .season-banner{display:none}
-@media(max-width:760px){.season-banner{min-height:29px;padding-block:4px;letter-spacing:.04em;gap:6px}.season-banner-motif{width:29px;height:18px}}
+body:not(.index) .season-banner{display:none}
+@media(max-width:760px){.season-banner{min-height:38px;padding:8px 11px;margin:4px auto 10px;letter-spacing:.03em;gap:7px}.season-banner-motif{width:29px;height:18px}}
 @media(prefers-reduced-motion:no-preference){
  body[data-season-theme="new-year"] .season-banner-motif{animation:season-glimmer 4.5s ease-in-out infinite}
  body[data-season-theme="new-year"] .season-banner-motif:last-child{animation-delay:1.2s}
@@ -43,9 +43,9 @@ body[data-season-theme="christmas"],body[data-season-theme="new-year"]{isolation
 /* Stronger holiday red and evergreen while retaining the brand's plum. */
 body[data-season-theme="christmas"]{--accent:#ffe0a3;--booking:#ad2144;--booking-hover:#bd3652;--booking-border:#f4c28f}
 body[data-season-theme="christmas"]:not(.reels-page){background:radial-gradient(ellipse at 8% 6%,#18664c9c,transparent 43%),radial-gradient(ellipse at 85% 27%,#a22c4d86,transparent 48%),linear-gradient(135deg,#30213c,#140b20 76%)}
-body[data-season-theme="christmas"] .season-banner{background:linear-gradient(90deg,#12563a,#922d47,#12563a)}
+body[data-season-theme="christmas"] .season-banner{background:linear-gradient(115deg,#17684e87,#873a5175 52%,#145b4480),rgba(20,12,31,.56);border-color:#f6dca76b}
 body[data-season-theme="custom"]{isolation:isolate;--accent:var(--custom-accent,#efc4ff);--coral:var(--custom-accent,#efc4ff);--booking:var(--custom-button,#663780);--booking-hover:var(--custom-button,#663780);--booking-border:var(--custom-accent,#efc4ff);--footer-muted:#dfcde7;background:linear-gradient(135deg,var(--custom-background,#251738),var(--custom-background2,#110d24))}
-body[data-season-theme="custom"] .season-banner{background:var(--custom-background2);color:var(--custom-accent);border-color:var(--custom-accent)}
+body[data-season-theme="custom"] .season-banner{background:linear-gradient(130deg,#ffffff15,transparent 52%),rgba(25,15,35,.66);background:linear-gradient(130deg,#ffffff15,transparent 52%),color-mix(in srgb,color-mix(in srgb,var(--custom-background2,#251738) 35%,#190f23) 66%,transparent);color:color-mix(in srgb,var(--custom-accent,#efc4ff) 65%,white);border-color:#ffffff48}
 body[data-season-theme="custom"] .season-banner-motif{display:none}
 body[data-season-theme="custom"] .mobile-nav{background:var(--custom-background2);border-top-color:var(--custom-accent)}
 
@@ -76,6 +76,8 @@ body[data-season-customized="true"],body[data-season-customized="true"]:not(.ree
  --booking:var(--custom-button,#663780);--booking-hover:var(--custom-button,#663780);--booking-border:var(--custom-accent,#efc4ff);--footer-muted:#dfcde7;
  background:linear-gradient(135deg,var(--custom-background,#251738),var(--custom-background2,#110d24))
 }
-body[data-season-customized="true"] .season-banner{background:var(--custom-background2);color:var(--custom-accent);border-color:var(--custom-accent)}
+body[data-season-customized="true"] .season-banner{background:linear-gradient(130deg,#ffffff15,transparent 52%),rgba(25,15,35,.66);background:linear-gradient(130deg,#ffffff15,transparent 52%),color-mix(in srgb,color-mix(in srgb,var(--custom-background2,#251738) 35%,#190f23) 66%,transparent);color:color-mix(in srgb,var(--custom-accent,#efc4ff) 65%,white);border-color:#ffffff48}
 body[data-season-customized="true"] .season-banner-motif{display:none}
 body[data-season-customized="true"] .mobile-nav{background:var(--custom-background2);border-top-color:var(--custom-accent)}
+
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.index .season-banner{background:#21152b;color:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}}

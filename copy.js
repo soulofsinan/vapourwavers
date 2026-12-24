@@ -86,7 +86,9 @@
   }else year?.remove();
   const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=customTheme?colors.background:seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':'#180d22';
   let banner=document.querySelector('.season-banner');
-  if(customTheme?!customTheme.greeting:seasonTheme==='default'){banner?.remove();return}
+  // A greeting belongs to the Home page only; the selected palette, image
+  // backdrop, year, and festive motion have already been applied everywhere.
+  if(!document.body.classList.contains('index')||(customTheme?!customTheme.greeting:seasonTheme==='default')){banner?.remove();return}
   if(!banner){
    banner=document.createElement('div');banner.className='season-banner';
    const left=document.createElement('span'),label=document.createElement('span'),right=document.createElement('span');

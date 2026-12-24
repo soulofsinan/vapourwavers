@@ -94,10 +94,8 @@ const mock=original.replace(' db.reel_comments='," for(const [key,value] of Obje
   await publicPage.setViewportSize({width:390,height:844});if(process.env.VW_SCREENSHOTS)await publicPage.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'newyear-phone.png')});
   for(const name of ['gallery.html','places.html','packages.html','contact.html','reels.html']){
    await publicPage.goto(origin+'/'+name);await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='new-year');
-   assert.equal(await publicPage.locator('.season-banner-label').textContent(),'Happy New Year');
+   assert.equal(await publicPage.locator('.season-banner').count(),0);
   assert.equal(await publicPage.locator('.season-year').count(),1);assert.equal(await publicPage.locator('.season-year').textContent(),'2027');assert.equal(await publicPage.locator('.season-year').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
-   if(name==='reels.html')assert(await publicPage.locator('.season-banner').isHidden());
-   else assert(await publicPage.locator('.season-banner').isVisible());
   }
   assert.equal(await publicPage.locator('.season-firework').count(),4);
   assert.equal(await publicPage.locator('.season-motion').count(),1);
