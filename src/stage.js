@@ -99,6 +99,19 @@ function caption(g,item){
  if(!hasPrice&&!packageName)y-=80;
  const lines=titleLines(g,item.name,620);
  lines.forEach((line,j)=>g.fillText(line,48,y-(lines.length-j-1)*67,620));
+ if(item.serviceType){
+  const text=String(item.serviceType),parts=[];let line='';g.fillStyle='#efb8e6';g.font='650 30px Outfit, sans-serif';
+  for(const word of text.split(/\s+/)){
+   const candidate=line?line+' '+word:word;
+   if(g.measureText(candidate).width<=620){line=candidate;continue}
+   if(line){parts.push(line);line=''}
+   for(const char of Array.from(word)){if(line&&g.measureText(line+char).width>620){parts.push(line);line=''}line+=char}
+  }
+  if(line)parts.push(line);
+  const labelY=y-(lines.length-1)*67-72;
+  parts.forEach((line,j)=>g.fillText(line,48,labelY-(parts.length-j-1)*36,620));
+ }
+
  // Keep the full event name, reserving room for the separate like badge.
  const hasLikes=Number.isSafeInteger(item.likeCount)&&item.likeCount>=0;
  const value=hasLikes?String(item.likeCount):'';

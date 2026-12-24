@@ -9,7 +9,7 @@
  let slides=[],slideSignature='',scrollFrame=0,resizeFrame=0,offerTimer=0,offerSignature='';
  const initialId=new URLSearchParams(location.search).get('reel');
  const shuffleFeed=createPageShuffle(r=>r.id);
- let films=[],packages=[],currentId=null,currentIndex=0,player=null,mediaKey='',busy=false,ready=false,first=true,toastTimer;
+ let films=[],packages=[],serviceTypes=[],currentId=null,currentIndex=0,player=null,mediaKey='',busy=false,ready=false,first=true,toastTimer;
  // An explicit mute choice follows the current feed, but a fresh viewer starts with sound.
  const watchAnalytics=()=>window.vwAnalytics?.watchReel(currentId,player);
  document.addEventListener('vw-analytics-ready',watchAnalytics);
@@ -135,7 +135,7 @@
   }
   theater.hidden=false;setState('');layoutFeed(normalized,fromScroll);
   title.textContent=reel.title;
-  const pkg=packageForReel(reel,packages);fillSpecialBadge($('.reel-special'),pkg);fillOriginalPrice($('.reel-original-price'),pkg,packages);
+  const pkg=packageForReel(reel,packages),type=$('.reel-service-type');type.textContent=packageServiceType(pkg,serviceTypes);type.hidden=!type.textContent;fillSpecialBadge($('.reel-special'),pkg);fillOriginalPrice($('.reel-original-price'),pkg,packages);
   category.textContent=pkg?.name||reel.section||'';category.hidden=!category.textContent;
   const amount=reelAmount(reel,pkg);
   price.hidden=amount===null;price.textContent=amount===null?'':money(amount);
@@ -176,7 +176,8 @@
   if(busy||document.hidden)return;
   busy=true;retry.disabled=true;
   try{
-   const [filmResult,packageResult]=await Promise.allSettled([loadReels(),readTable('packages','position.asc,id.asc')]);
+   const [filmResult,packageResult,typeResult]=await Promise.allSettled([loadReels(),readTable('packages','position.asc,id.asc'),loadServiceTypes()]);
+   if(typeResult.status==='fulfilled')serviceTypes=typeResult.value;
    if(packageResult.status==='fulfilled'&&Array.isArray(packageResult.value)){
     packages=publicPackages(packageResult.value);
    }

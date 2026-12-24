@@ -34,12 +34,19 @@ const reelAmount=(_reel,pkg)=>packageIsActive(pkg)&&validPrice(pkg.price)?pkg.pr
 const reelEnquiry=(reel,pkg)=>chatURL('I’m interested in '+reel.title+(pkg?' ('+pkg.name+')':'')+(reelAmount(reel,pkg)!==null?' · '+money(reelAmount(reel,pkg)):'')+(reel.place?' · '+reel.place:'')+'.'+specialPrebookMessage(pkg));
 const chatURL=text=>'https://wa.me/'+(window.siteCopy?.phoneDigits()||'919746968953')+'?text='+encodeURIComponent('Hi '+(window.siteCopy?.get('brand','Vapourwavers')||'Vapourwavers')+'! '+text);
 window.stageItems=[];
-async function readTable(name,order){
+async function readTable(name,order,columns='*',signal){
  const {url,key}=window.vapour;
- const res=await fetch(url+'/rest/v1/'+name+'?select=*&order='+encodeURIComponent(order),{headers:{apikey:key},cache:'no-store'});
+ const res=await fetch(url+'/rest/v1/'+name+'?select='+encodeURIComponent(columns)+'&order='+encodeURIComponent(order),{headers:{apikey:key},cache:'no-store',signal});
  if(!res.ok)throw Error('Cannot load '+name);
  return res.json();
 }
+// The public API exposes only labels linked to already-public packages.
+window.loadServiceTypes=async()=>{
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),3500);
+ try{const result=await readTable('service_types','name.asc,id.asc','id,name',controller.signal);
+ return Array.isArray(result)?result.filter(t=>typeof t?.id==='string'&&typeof t?.name==='string'&&t.name.trim()&&Array.from(t.name).length<=60).map(t=>({id:t.id,name:t.name})): [];}finally{clearTimeout(timeout)}
+};
+const packageServiceType=(pkg,types)=>pkg?.service_type_id?(types||[]).find(t=>t.id===pkg.service_type_id)?.name||'':'';
 window.loadReels=async()=>{
  const root=vapour.url+'/storage/v1/object/public/films/';
  return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(({amount:legacyAmount,...r})=>({...r,cover:r.cover?root+encodeURIComponent(r.cover):null,movie:movieURL(r)}));

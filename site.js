@@ -152,4 +152,4 @@ const reveal=new IntersectionObserver(entries=>{
 all('.light,.service,.rows a').forEach(el=>reveal.observe(el));
 
 // Aggregate-only, first-party site analytics; independent of navigation and content.
-void import('./analytics.js?v=44').catch(()=>{});
+void import('./analytics.js?v=53').catch(()=>{});

@@ -5,7 +5,7 @@
  const pageURL=shareOrigin+'/packages',filename='vapourwavers-packages.png';
  const get=(key,fallback='')=>siteCopy.get(key,fallback);
  const asOf=timestamp=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(timestamp)+' IST';
- let rows=[],freshAt=0,file=null,blobURL='',renderedSignature='',request=0,generation=0,loading=false,building=false,sharing=false,expiryTimer=0,pollTimer=0;
+ let rows=[],serviceTypes=[],freshAt=0,file=null,blobURL='',renderedSignature='',request=0,generation=0,loading=false,building=false,sharing=false,expiryTimer=0,pollTimer=0;
  const logo=new Promise(resolve=>{
   const image=new Image();let done=false;const finish=value=>{if(done)return;done=true;resolve(value)};
   image.onload=()=>finish(image);image.onerror=()=>finish(null);image.src='assets/mark.svg';setTimeout(()=>finish(null),2000);
@@ -23,7 +23,7 @@
   if(active.some(p=>typeof p.name!=='string'||!p.name.trim()||!validPrice(p.price)))throw Error('A package is missing valid pricing');
   return active.map(p=>{
    const special=isSpecial(p,now);
-   return {id:p.id,name:p.name,price:p.price,special,event:special?specialLabel(p):'',remaining:special?specialRemaining(p,now)+' '+get('special_remaining','left'):'',ends:special?asOf(specialDeadline(p)):'',original:specialOriginalPrice(p,active,now)};
+   return {id:p.id,name:p.name,price:p.price,serviceType:packageServiceType(p,serviceTypes),special,event:special?specialLabel(p):'',remaining:special?specialRemaining(p,now)+' '+get('special_remaining','left'):'',ends:special?asOf(specialDeadline(p)):'',original:specialOriginalPrice(p,active,now)};
   });
  }
  const copyModel=()=>({brand:get('brand','Vapourwavers'),title:get('packages_heading','Packages'),regular:get('packages_poster_regular','Packages'),special:get('packages_poster_special','Limited-time specials'),asof:get('packages_poster_asof','Price list as of'),ends:get('packages_poster_ends','Ends'),termsHeading:get('special_terms_heading','Offer terms'),terms:specialValidityText(),footer:get('packages_poster_footer','Check current prices and availability before booking.'),book:get('packages_poster_whatsapp','Book on WhatsApp'),phone:'+'+siteCopy.phoneDigits()});
@@ -56,12 +56,12 @@
   let controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
   try{
    const {url,key}=window.vapour;
-   const response=await fetch(url+'/rest/v1/packages?select=*&order='+encodeURIComponent('position.asc,id.asc'),{headers:{apikey:key},cache:'no-store',signal:controller.signal});
+   const [response,types]=await Promise.all([fetch(url+'/rest/v1/packages?select=*&order='+encodeURIComponent('position.asc,id.asc'),{headers:{apikey:key},cache:'no-store',signal:controller.signal}),loadServiceTypes().catch(()=>[])]);
    if(!response.ok)throw Error('Unable to fetch current packages');
    const result=await response.json();
    if(!Array.isArray(result))throw Error('Invalid package response');
    if(sequence!==request||!panel.open)return;
-   rows=result;freshAt=Date.now();loading=false;
+   rows=result;serviceTypes=types;freshAt=Date.now();loading=false;
    await build();
    if(explicit&&panel.open&&blobURL)show(feedback,'packages_share_updated');
   }catch{
@@ -117,6 +117,7 @@
    for(const entry of group.items){
     font(measure,720,36);const title=wrap(measure,entry.name,leftW);
     let leftH=title.length*42;
+    font(measure,680,23);const serviceLines=entry.serviceType?wrap(measure,entry.serviceType,leftW):[];if(serviceLines.length)leftH+=serviceLines.length*27+4;
     let eventLines=[],timeLines=[];
     if(entry.special){
      font(measure,680,24);eventLines=wrap(measure,entry.event.toUpperCase(),leftW);leftH+=4+eventLines.length*29;
@@ -124,7 +125,7 @@
     }
     const priceH=entry.original!==null?33+48:48;
     const h=pad*2+Math.max(leftH,priceH);
-    cards.push({entry,x:M,y,w:inner,h,title,eventLines,timeLines,leftH,priceH});y+=h+gap;
+    cards.push({entry,x:M,y,w:inner,h,title,serviceLines,eventLines,timeLines,leftH,priceH});y+=h+gap;
    }
    planned.push({group,groupY,headings,cards});y+=14;
   }
@@ -153,11 +154,12 @@
   for(const {group,groupY,headings,cards} of planned){
    ctx.fillStyle=group.special?'#ffda9a':'#e9b5e6';font(ctx,680,28);headings.forEach((line,i)=>ctx.fillText(line,M,groupY+28+i*34));
    for(const card of cards){
-    const {entry,x,y,w,h,title,eventLines,timeLines,leftH,priceH}=card;
+    const {entry,x,y,w,h,title,serviceLines,eventLines,timeLines,leftH,priceH}=card;
     frame(ctx,x,y,w,h,16);const fill=ctx.createLinearGradient(x,y,x+w,y+h);
     fill.addColorStop(0,entry.special?'#4d2b42':'#30203b');fill.addColorStop(1,entry.special?'#352039':'#23172e');
     ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=entry.special?'#d8a264':'#c8a0df46';ctx.lineWidth=entry.special?2:1;ctx.stroke();
     const X=x+pad;let Y=y+(h-leftH)/2;
+    if(serviceLines.length){ctx.fillStyle='#efb8e6';font(ctx,680,23);serviceLines.forEach(line=>{ctx.fillText(line,X,Y+23);Y+=27});Y+=4}
     ctx.fillStyle='#fff4fc';font(ctx,720,36);title.forEach(line=>{ctx.fillText(line,X,Y+36);Y+=42});
     if(entry.special){
      Y+=4;ctx.fillStyle='#ffda9a';font(ctx,680,24);eventLines.forEach(line=>{ctx.fillText(line,X,Y+24);Y+=29});

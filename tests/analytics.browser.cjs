@@ -48,8 +48,8 @@ const server=http.createServer((req,res)=>{
    assert.equal(await page.locator('.vw-analytics-banner').count(),0);
    assert.equal(await page.evaluate(()=>sessionStorage.getItem('vw-analytics-tab-v1')),null);
    await page.evaluate(()=>document.body.classList.add('touch-layout'));
-   await page.locator('.vw-analytics-inline').waitFor();
-   assert.equal(await page.locator('.vw-analytics-inline').textContent(),'Stats off');
+   assert.equal(await page.locator('.reel-top .vw-analytics-inline').count(),0);
+   assert.equal(await page.getByRole('button',{name:/Stats (on|off)/}).count(),0);
    await page.evaluate(first=>{showFilm(first);for(let i=0;i<11;i++)step(350);},first);
    assert.equal(events.length,0);
    await ctx.close();
@@ -59,6 +59,7 @@ const server=http.createServer((req,res)=>{
   await page.getByRole('button',{name:'Disable anonymous counts'}).waitFor();
   for(let i=0;i<50&&events.length<2;i++)await new Promise(resolve=>setTimeout(resolve,50));
   assert.equal(events.length,2);
+  await page.evaluate(()=>document.body.classList.add('touch-layout'));assert.equal(await page.locator('.reel-top .vw-analytics-inline').count(),0);
   assert.equal(await page.locator('.vw-analytics-banner').count(),0);
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('vw-analytics-tab-v1')),null);
   await page.evaluate(first=>{showFilm(first);step(350);step(350);step(350,13000);step(350);},first);
@@ -86,6 +87,6 @@ const server=http.createServer((req,res)=>{
   }
   await page.getByRole('button',{name:'Gallery',exact:true}).click();assert.equal(await page.locator('#analytics').isVisible(),false);
   await page.locator('#analyticsReport:empty').waitFor({state:'attached'});
-  console.log('Aggregate browser PASS: privacy signals and old preference, no popup or ID, real watch threshold, four periods, no visitor log, responsive navigation.');
+  console.log('Aggregate browser PASS: privacy signals and old preference, no Reel Stats control, no popup or ID, real watch threshold, four periods, no visitor log, responsive navigation.');
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

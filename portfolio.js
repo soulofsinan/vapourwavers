@@ -3,7 +3,7 @@
  const dots=all('.dots button'),order=$('#sort'),search=$('#search'),placeFilter=$('#place-filter'),packageFilter=$('#package-filter'),clearPackage=$('#gallery-clear-package'),resetFilters=$('#gallery-reset');
  const filterToggle=$('#gallery-toggle-filters'),filterPanel=$('#gallery-filter-panel'),filterCount=$('#gallery-active-filters');
  const star=home?.querySelector('.star');
- let reels=[],list=[],placeRows=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false,placesReady=false;
+ let reels=[],list=[],placeRows=[],serviceTypes=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false,placesReady=false;
  let selectedPlace=placeKey(new URLSearchParams(location.search).get('place')),selectedPackage=new URLSearchParams(location.search).get('package')||'';
  let engagementCounts=new Map(),engagementSequence=0,offerTimer=0,offerSignature='',watchedReel=null;
  const enquire=p=>chatURL('Can I check availability for '+p.name+' ('+money(p.price)+')?'+specialPrebookMessage(p));
@@ -30,7 +30,7 @@
  function updateWatchedOffer(pkg){
   if(!watchedReel)return;
   const reel=watchedReel,amount=reelAmount(reel,pkg);
-  const info=$('.info small'),parts=[pkg?.name||reel.section];
+  const info=$('.info small'),parts=[packageServiceType(pkg,serviceTypes),pkg?.name||reel.section];
   if(specialOriginalPrice(pkg,list)!==null)parts.push(originalPriceBadge(pkg,list));
   if(amount!==null)parts.push(money(amount));
   parts.push(reel.place,specialText(pkg),...(isSpecial(pkg)?[specialAdvanceText(pkg),specialValidityText()]:[]));siteCopy.clear(info);
@@ -104,7 +104,7 @@
   }
   all('.filters button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.section===section)));
   const query=search.value.trim().toLowerCase();
-  const filtered=packageReels.filter(r=>(!section||r.section===section)&&(!selectedPlace||placeKey(r.place)===selectedPlace)&&[r.title,r.section,r.place,r.description,packageForReel(r,list)?.name].filter(Boolean).join(' ').toLowerCase().includes(query));
+  const filtered=packageReels.filter(r=>(!section||r.section===section)&&(!selectedPlace||placeKey(r.place)===selectedPlace)&&[r.title,r.section,r.place,r.description,packageForReel(r,list)?.name,packageServiceType(packageForReel(r,list),serviceTypes)].filter(Boolean).join(' ').toLowerCase().includes(query));
   if(order.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title));
   if(order.value==='latest'||order.value==='oldest')filtered.sort((a,b)=>(Date.parse(b.created_at)-Date.parse(a.created_at))*(order.value==='latest'?1:-1));
   if(filterCount){const active=Number(!!selectedPackage)+Number(!!selectedPlace)+Number(!!section)+Number(order.value!=='studio');filterCount.textContent=active;filterCount.hidden=!active}
@@ -122,6 +122,7 @@
    if(reel.cover)img.src=reel.cover;else img.onerror();
    const title=document.createElement('strong');title.textContent=reel.title;
    const pkg=isSpecial(chosenPackage)?chosenPackage:packageForReel(reel,list),amount=reelAmount(reel,pkg);
+   const serviceLabel=document.createElement('small');serviceLabel.className='gallery-service-type';serviceLabel.textContent=packageServiceType(pkg,serviceTypes);serviceLabel.hidden=!serviceLabel.textContent;
    const packageLabel=document.createElement('small');packageLabel.className='gallery-reel-package';packageLabel.textContent=pkg?.name||'';packageLabel.hidden=!pkg;
    const amountLabel=document.createElement('span');amountLabel.className='gallery-reel-price';amountLabel.textContent=amount===null?'':money(amount);amountLabel.hidden=amount===null;
    const tag=document.createElement('small');tag.className='gallery-reel-place';tag.textContent=cleanPlace(reel.place);tag.hidden=!tag.textContent;
@@ -130,7 +131,7 @@
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z');icon.append(path);
    const number=document.createElement('span');number.className='gallery-like-count';
    const label=document.createElement('span');siteCopy.bind(label,'engagement_likes','Likes');
-   stat.append(icon,number,label);button.append(img,title,packageLabel,originalPriceBadge(pkg,list),amountLabel,tag,specialBadge(pkg),stat);button.setAttribute('aria-label',siteCopy.get('gallery_watch_label','Watch')+' '+reel.title);
+   stat.append(icon,number,label);button.append(img,serviceLabel,title,packageLabel,originalPriceBadge(pkg,list),amountLabel,tag,specialBadge(pkg),stat);button.setAttribute('aria-label',siteCopy.get('gallery_watch_label','Watch')+' '+reel.title);
    button.onclick=()=>{location.href='reels.html?reel='+encodeURIComponent(reel.id)};
    gallery.append(button);
   }
@@ -175,7 +176,9 @@
   }
   for(const p of [...items].sort((a,b)=>Number(isSpecial(b))-Number(isSpecial(a)))){
    const a=document.createElement('a'),details=document.createElement('div'),name=document.createElement('strong'),amount=document.createElement('span');
-   a.href=enquire(p);name.textContent=p.name;name.className='package-name';details.append(name);
+   a.href=enquire(p);name.textContent=p.name;name.className='package-name';
+   const serviceName=packageServiceType(p,serviceTypes);if(serviceName){const type=document.createElement('small');type.className='package-service-type';type.textContent=serviceName;a.classList.add('has-service-type');details.append(type)}
+   details.append(name);
    if(isSpecial(p)){a.classList.add('package-special');details.append(specialBadge(p))}
    const descriptionText=p.description?.trim()||'',longDescription=Array.from(descriptionText).length>110||descriptionText.includes('\n');
    if(descriptionText&&!longDescription){const description=document.createElement('small');description.textContent=descriptionText;description.className='package-description';details.append(description)}
@@ -221,7 +224,7 @@
   const add=(reel,pkg)=>{
    if(!reel||!(reel.movie||reel.youtube)||used.has(reel.id)||featured.length>=cards.length)return;
    used.add(reel.id);
-   featured.push({id:pkg?.id??null,stageKey:reel.id,name:reel.title,packageName:pkg?.name||'',price:reelAmount(reel,pkg),originalPrice:specialOriginalPrice(pkg,items),likeCount:engagementCounts.get(reel.id)?.like_count??null,
+   featured.push({id:pkg?.id??null,stageKey:reel.id,name:reel.title,packageName:pkg?.name||'',serviceType:packageServiceType(pkg,serviceTypes),price:reelAmount(reel,pkg),originalPrice:specialOriginalPrice(pkg,items),likeCount:engagementCounts.get(reel.id)?.like_count??null,
     specialLabel:specialLabel(pkg),specialTime:isSpecial(pkg)?specialRemaining(pkg)+' '+siteCopy.get('special_remaining','left'):'',package:pkg||null,reel,cover:reel.cover||null,movie:reel.movie||null,youtube:reel.youtube||null});
   };
   if(filmsReady){
@@ -244,14 +247,15 @@
   renderHomeSpecials(items);
   window.stageItems=featured;
   cards.forEach((button,i)=>{
-   const p=featured[i],img=button.querySelector('img');
+   const p=featured[i],img=button.querySelector('img'),typeLabel=button.querySelector('.card-service-type');
+   typeLabel.textContent=p?.serviceType||'';typeLabel.hidden=!typeLabel.textContent;
    fillSpecialBadge(button.querySelector('.card-special'),p?.package);fillOriginalPrice(button.querySelector('.card-original-price'),p?.package,items);
    if(!p){
     img.hidden=true;img.removeAttribute('src');img.onerror=null;button.disabled=true;button.onclick=null;
     button.querySelector('b').textContent='';button.querySelector('.card-package').textContent='';button.querySelector('.card-package').hidden=true;button.querySelector('.card-price').textContent='';button.querySelector('.card-price').hidden=true;button.querySelector('.card-likes').hidden=true;button.querySelector('.card-likes em').textContent='';button.removeAttribute('aria-label');
     return;
    }
-   const price=p.price===null?'':money(p.price),original=p.originalPrice===null?'':siteCopy.get('special_original_price')+' '+money(p.originalPrice),likes=p.likeCount===null?'':String(p.likeCount),title=[p.name,p.packageName,original,price,likes?likes+' '+siteCopy.get('engagement_likes','Likes'):null,specialText(p.package)].filter(Boolean).join(' · ');
+   const price=p.price===null?'':money(p.price),original=p.originalPrice===null?'':siteCopy.get('special_original_price')+' '+money(p.originalPrice),likes=p.likeCount===null?'':String(p.likeCount),title=[p.serviceType,p.name,p.packageName,original,price,likes?likes+' '+siteCopy.get('engagement_likes','Likes'):null,specialText(p.package)].filter(Boolean).join(' · ');
    button.querySelector('b').textContent=p.name;
    const packageLabel=button.querySelector('.card-package');packageLabel.textContent=p.packageName;packageLabel.hidden=!p.packageName;
    const priceLabel=button.querySelector('.card-price');priceLabel.textContent=price;priceLabel.hidden=!price;
@@ -337,11 +341,12 @@
   busy=true;
   try{
    const needPackages=!!(home||gallery||rows||booking),needFilms=!!(home||gallery);
-   const [packResult,reelResult,copyResult,placeResult]=await Promise.allSettled([
+   const [packResult,reelResult,copyResult,placeResult,typeResult]=await Promise.allSettled([
     needPackages?readTable('packages','position.asc,id.asc'):Promise.resolve([]),
     needFilms?loadReels():Promise.resolve([]),
     home?readTable('homepage','id.asc'):Promise.resolve([]),
-    gallery?readTable('places','name.asc'):Promise.resolve([])
+    gallery?readTable('places','name.asc'):Promise.resolve([]),
+    needPackages?loadServiceTypes():Promise.resolve([])
    ]);
    if(needPackages){
     if(packResult.status==='fulfilled'&&Array.isArray(packResult.value)){
@@ -357,7 +362,8 @@
    }
    if(copyResult.status==='fulfilled'&&copyResult.value[0])copy=copyResult.value[0];
    if(gallery&&placeResult.status==='fulfilled'&&Array.isArray(placeResult.value)){placeRows=placeResult.value;placesReady=true}
-   const key=JSON.stringify([list,reels,placeRows,copy,packagesReady,filmsReady,placesReady]);
+   if(typeResult.status==='fulfilled')serviceTypes=typeResult.value;
+   const key=JSON.stringify([list,reels,placeRows,serviceTypes,copy,packagesReady,filmsReady,placesReady]);
    if(last!==key){
     renderGallery();packageList(list);
     renderHome(packagesReady?list:[],copy);

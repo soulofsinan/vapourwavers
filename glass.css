@@ -574,3 +574,16 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 @media(max-width:430px){.package-catalog .rows .package-row>a{grid-template-columns:minmax(0,1fr) minmax(0,41%);padding:10px 9px;gap:5px 7px}.package-catalog .rows .package-name,.package-catalog .rows .package-price{font-size:15px}.package-catalog .rows .special-chip{font-size:10px}}
 
 @media(max-width:1000px){body.packages .split.inside{grid-template-columns:minmax(0,1fr);gap:22px}}
+
+
+/* Configured service type is a compact eyebrow label, not an inferred category. */
+.package-catalog .rows .package-service-type{grid-row:1;grid-column:1/-1;min-width:0;font-size:11px;font-weight:700;line-height:1.3;color:#efb8e6;letter-spacing:.035em;text-transform:none;overflow-wrap:anywhere}
+.package-catalog .rows .package-row>a.has-service-type .package-name,.package-catalog .rows .package-row>a.has-service-type .package-price-stack,.package-catalog .rows .package-row>a.has-service-type>.package-price{grid-row:2}
+.gallery .gallery-service-type{display:block;color:#f0b9e7;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;line-height:1.25;overflow-wrap:anywhere;margin:3px 6px 0}
+.gallery .gallery-service-type[hidden]{display:none}
+.deck .card-caption .card-service-type{position:static;font-size:clamp(10px,1vw,16px);line-height:1.18;color:#efb8e6;font-weight:700;letter-spacing:0;text-transform:none;overflow-wrap:anywhere;max-width:100%}
+.deck .card-caption .card-service-type[hidden]{display:none}
+.reel-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 10px}
+.reel-top .reel-badge{justify-self:start}.reel-top .reel-count{justify-self:end}
+.reel-top .reel-service-type{grid-row:2;grid-column:1/-1;justify-self:start;max-width:min(85%,360px);padding:5px 9px;border-radius:8px;background:#1d0f26c9;color:#f7c7f0;font-size:12px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;white-space:normal}
+.reel-top .reel-service-type[hidden]{display:none}

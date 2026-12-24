@@ -24,18 +24,13 @@ export function installAnalytics(){
  const note=document.createElement('div');note.className='vw-analytics-note';
  const copy=document.createElement('span');copy.textContent='Site statistics use aggregate counts only, with no visitor identifiers.';
  const button=document.createElement('button');button.type='button';
- // Touch reel view hides its footer; mirror the privacy toggle into its
- // existing top controls, not a banner, dialog or popup.
- const reelTop=document.querySelector('.reel-top'),compact=reelTop?document.createElement('button'):null;
- if(compact){compact.type='button';compact.className='vw-analytics-inline';compact.title=copy.textContent;reelTop.append(compact);}
  const paint=()=>{
   const system=trackingDisabled(navigator,null,window.doNotTrack),label=system?'Privacy signal honored':denied()?'Enable anonymous counts':'Disable anonymous counts';
   button.disabled=system;button.textContent=label;button.setAttribute('aria-pressed',String(denied()));
-  if(compact){compact.disabled=system;compact.textContent=denied()?'Stats off':'Stats on';compact.setAttribute('aria-label',label);compact.setAttribute('aria-pressed',String(denied()));}
  };
  note.append(copy,button);
  (document.querySelector('footer')||document.body).append(note);
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./analytics.css?v=44',import.meta.url).href;document.head.append(stylesheet);
+ const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./analytics.css?v=53',import.meta.url).href;document.head.append(stylesheet);
  let watch=null,epoch=0;
  const sent=new Set();
  let queue=Promise.resolve();
@@ -81,7 +76,7 @@ export function installAnalytics(){
   choice=next;epoch++;cleanWatch();paint();
   if(!denied()){recordPage();startWatch();}
  };
- button.onclick=toggle;if(compact)compact.onclick=toggle;
+ button.onclick=toggle;
  window.vwAnalytics={watchReel(id,media){
    const selected=media instanceof HTMLVideoElement&&uuid.test(id||'')?{id,media}:null;
    if(watch&&selected?.id===watch.id&&selected.media===watch.media)return;
