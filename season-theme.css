@@ -38,3 +38,32 @@ body[data-season-theme="christmas"] .reel-badge,body[data-season-theme="new-year
  body[data-season-theme="new-year"] .season-banner-motif:last-child{animation-delay:1.2s}
  @keyframes season-glimmer{0%,100%{opacity:.75}50%{opacity:1}}
 }
+
+/* Background-only festive effects: actual photos, videos, text, navigation and
+   native dialogs always remain in front. No click targets or audio. CSS owns
+   the timing, and a fixed clipped layer never contributes to page overflow. */
+body[data-season-theme="christmas"],body[data-season-theme="new-year"]{isolation:isolate}
+.season-motion{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;user-select:none;contain:strict}
+.season-motion *{pointer-events:none}
+.season-flake{position:absolute;left:var(--x);top:0;width:var(--size);height:var(--size);border-radius:50%;background:#fff8ed;opacity:0;animation:season-snow var(--duration) linear var(--delay) infinite}
+.season-flake-star{border-radius:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='%23fff8f3' stroke-width='1.15' stroke-linecap='round'%3E%3Cpath d='M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9M7 3.5l3 3 3-3M7 16.5l3-3 3 3M2.5 8l4 .7-.8-4M17.5 12l-4-.7.8 4M2.5 12l4-.7-.8 4M17.5 8l-4 .7.8-4'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+@keyframes season-snow{0%{transform:translate3d(0,-22px,0) rotate(0);opacity:0}7%{opacity:.6}80%{opacity:.52}100%{transform:translate3d(var(--drift),104vh,0) rotate(160deg);opacity:0}}
+.season-firework{position:absolute;width:clamp(90px,19vw,245px);aspect-ratio:1;left:6%;top:12%;--burst-delay:-2s;--burst-duration:9s;opacity:.72}
+.season-firework:nth-child(2){left:auto;right:7%;top:23%;--burst-delay:-6s;--burst-duration:11s;transform:scale(.82)}
+.season-firework:nth-child(3){left:24%;top:1%;--burst-delay:-9s;--burst-duration:13s;transform:scale(.66)}
+.season-firework:nth-child(4){left:auto;right:19%;top:47%;--burst-delay:-4.5s;--burst-duration:14s;transform:scale(.7)}
+.season-launch,.season-burst{position:absolute;display:block;opacity:0}
+.season-launch{left:49%;top:50%;width:3px;height:22px;background:linear-gradient(#fff4c4,transparent);border-radius:50%;animation:season-launch var(--burst-duration) ease-out var(--burst-delay) infinite}
+.season-burst{inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop stop-color='%23ffe3a0' stop-opacity='.2'/%3E%3Cstop offset='1' stop-color='%23ffe3a0' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cg id='r'%3E%3Cpath d='M80 65v-20m0-6v-8' stroke='%23ffda8e' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='80' cy='21' r='2' fill='%23fff0bf'/%3E%3Ccircle cx='80' cy='12' r='1.2' fill='%23e8a5ed'/%3E%3C/g%3E%3C/defs%3E%3Ccircle cx='80' cy='80' r='70' fill='url(%23g)'/%3E%3Cg%3E%3Cuse href='%23r'/%3E%3Cuse href='%23r' transform='rotate(30 80 80)'/%3E%3Cuse href='%23r' transform='rotate(60 80 80)'/%3E%3Cuse href='%23r' transform='rotate(90 80 80)'/%3E%3Cuse href='%23r' transform='rotate(120 80 80)'/%3E%3Cuse href='%23r' transform='rotate(150 80 80)'/%3E%3Cuse href='%23r' transform='rotate(180 80 80)'/%3E%3Cuse href='%23r' transform='rotate(210 80 80)'/%3E%3Cuse href='%23r' transform='rotate(240 80 80)'/%3E%3Cuse href='%23r' transform='rotate(270 80 80)'/%3E%3Cuse href='%23r' transform='rotate(300 80 80)'/%3E%3Cuse href='%23r' transform='rotate(330 80 80)'/%3E%3C/g%3E%3Ccircle cx='80' cy='80' r='2.5' fill='%23ffedb7'/%3E%3C/svg%3E") center/contain no-repeat;animation:season-burst var(--burst-duration) ease-out var(--burst-delay) infinite}
+@keyframes season-launch{0%{transform:translateY(140px) scale(.55);opacity:0}6%{opacity:.75}16%{transform:translateY(-15px) scale(1);opacity:0}17%,100%{opacity:0}}
+@keyframes season-burst{0%,15%{transform:scale(.05);opacity:0}20%{opacity:.9}34%{transform:scale(.9);opacity:.75}63%{transform:translateY(14px) scale(1.18);opacity:0}100%{opacity:0}}
+@media(max-width:600px){.season-firework{left:-5%;top:12%;width:clamp(100px,34vw,175px)}.season-firework:nth-child(2){right:-6%;top:36%}.season-firework:nth-child(3){left:63%;top:2%}.season-firework:nth-child(4),.season-flake:nth-child(n+24){display:none;animation:none}}
+@media(prefers-reduced-motion:reduce){.season-motion{display:none}.season-motion *{animation:none!important}}
+/* Stronger holiday red and evergreen while retaining the brand's plum. */
+body[data-season-theme="christmas"]{--accent:#ffe0a3;--booking:#ad2144;--booking-hover:#bd3652;--booking-border:#f4c28f}
+body[data-season-theme="christmas"]:not(.reels-page){background:radial-gradient(ellipse at 8% 6%,#18664c9c,transparent 43%),radial-gradient(ellipse at 85% 27%,#a22c4d86,transparent 48%),linear-gradient(135deg,#30213c,#140b20 76%)}
+body[data-season-theme="christmas"] .season-banner{background:linear-gradient(90deg,#12563a,#922d47,#12563a)}
+body[data-season-theme="custom"]{isolation:isolate;--accent:var(--custom-accent,#efc4ff);--coral:var(--custom-accent,#efc4ff);--booking:var(--custom-button,#663780);--booking-hover:var(--custom-button,#663780);--booking-border:var(--custom-accent,#efc4ff);--footer-muted:#dfcde7;background:linear-gradient(135deg,var(--custom-background,#251738),var(--custom-background2,#110d24))}
+body[data-season-theme="custom"] .season-banner{background:var(--custom-background2);color:var(--custom-accent);border-color:var(--custom-accent)}
+body[data-season-theme="custom"] .season-banner-motif{display:none}
+body[data-season-theme="custom"] .mobile-nav{background:var(--custom-background2);border-top-color:var(--custom-accent)}

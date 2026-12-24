@@ -171,3 +171,23 @@ window.vwCopyDefaults = {
  playback_unavailable:{group:'System messages',label:'Playback unavailable',value:'Playback unavailable. Try another browser.',max:160},
  preview_unavailable:{group:'System messages',label:'Thumbnail unavailable',value:'Preview unavailable',max:80}
 };
+
+// The custom preset is stored as public JSON, not executable style content.
+// A single reusable slot stays well below the existing 1000-character limit.
+window.vwCustomTheme=(()=>{
+ const initial={name:'My theme',background:'#251738',background2:'#110d24',accent:'#efc4ff',button:'#663780',greeting:'',effect:'none'};
+ const hex=/^#[0-9a-f]{6}$/i;
+ function lum(c){const n=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return n[0]*.2126+n[1]*.7152+n[2]*.0722}
+ function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+ function validate(raw){
+  try{
+   const v=typeof raw==='string'?JSON.parse(raw):raw;
+   if(!v||typeof v!=='object')return null;
+   const o={name:typeof v.name==='string'?v.name.trim():'',background:v.background,background2:v.background2,accent:v.accent,button:v.button,greeting:typeof v.greeting==='string'?v.greeting.trim():'',effect:v.effect};
+   if(!o.name||o.name.length>40||o.greeting.length>100||!['none','snow','fireworks'].includes(o.effect)||!['background','background2','accent','button'].every(k=>typeof o[k]==='string'&&hex.test(o[k])))return null;
+   if([o.background,o.background2].some(c=>ratio(c,'#fff4fc')<5||ratio(c,o.accent)<4.5)||ratio(o.accent,'#281334')<4.5||ratio(o.button,'#ffffff')<4.5)return null;
+   return o;
+  }catch{return null}
+ }
+ return {initial,validate};
+})();

@@ -703,23 +703,28 @@ copyForm.onsubmit=e=>{
 };
 // Reusable public theme setting. This is a fixed enum separate from the
 // copy editor, stored with its existing editor-only Supabase policy.
-const seasonThemes=['default','christmas','new-year'];
+const seasonThemes=['default','christmas','new-year','custom'];
 const seasonButtons=[...document.querySelectorAll('.theme-apply')];
-let selectedTheme='default',seasonReady=false,seasonLoading=false;
-const themeName=value=>value==='christmas'?'Christmas':value==='new-year'?'New Year':'Default';
+let selectedTheme='default',seasonReady=false,seasonLoading=false,savedCustom=null;
+const themeName=value=>value==='christmas'?'Christmas':value==='new-year'?'New Year':value==='custom'?(savedCustom?.name||'Custom theme'):'Default';
 function syncSeasonControls(){
  for(const button of seasonButtons){
   const active=seasonReady&&button.dataset.theme===selectedTheme;
-  button.disabled=!seasonReady||seasonLoading||locked||active;
+  button.disabled=!seasonReady||seasonLoading||locked||active||(button.dataset.theme==='custom'&&!savedCustom);
   button.setAttribute('aria-pressed',String(active));
   button.textContent=active?'Active theme':'Apply theme';
   const card=button.closest('.theme-card');card.classList.toggle('theme-current',active);card.querySelector('.theme-active').hidden=!active;
  }
+ $('#editCustomTheme').disabled=!seasonReady||seasonLoading||locked;
+ $('#saveCustomTheme').disabled=!seasonReady||seasonLoading||locked||!window.vwCustomTheme.validate(customValues());
 }
 async function readSeasonTheme(){
- const rows=await checked(api.from('site_copy').select('key,value').eq('key','season_theme'));
+ const rows=await checked(api.from('site_copy').select('key,value'));
  const value=Array.isArray(rows)?rows.find(r=>r.key==='season_theme')?.value:null;
- return seasonThemes.includes(value)?value:'default';
+ savedCustom=window.vwCustomTheme.validate(rows?.find(r=>r.key==='season_custom')?.value);
+ if($('#customThemeForm').hidden)showCustomPreview(savedCustom||window.vwCustomTheme.initial);
+ $('#customThemeTitle').textContent=savedCustom?.name||'Custom theme';
+ return seasonThemes.includes(value)&&(value!=='custom'||savedCustom)?value:'default';
 }
 async function loadSeasonTheme(){
  if(seasonLoading||$('#studio').hidden)return;
@@ -732,6 +737,45 @@ async function loadSeasonTheme(){
   $('#websiteThemeStatus').textContent='Could not verify the current website theme. Try again.';$('#retrySeason').hidden=false;
  }finally{seasonLoading=false;syncSeasonControls()}
 }
+const customForm=$('#customThemeForm');
+function customValues(){return Object.fromEntries(new FormData(customForm))}
+function showCustomPreview(v){
+ for(const p of [$('#customThemePreview'),$('#customDraftPreview')]){p.style.setProperty('--preview-custom-bg',v.background);p.style.setProperty('--preview-custom-bg2',v.background2);p.style.setProperty('--preview-accent',v.accent);p.style.setProperty('--preview-button',v.button)}
+ for(const label of [$('#customThemeGreeting'),$('#customDraftGreeting')])label.textContent=(v.greeting||v.name||'Your custom theme')+(v.effect==='snow'?' ❄':v.effect==='fireworks'?' ✦':'');
+}
+function updateCustomDraft(){
+ const v=customValues();showCustomPreview(v);
+ const valid=window.vwCustomTheme.validate(v);
+ $('#customThemeValidation').textContent=valid?'Colors and details are ready.':'Choose a darker background / button and a lighter accent to keep the website readable. A theme name is required.';
+ $('#saveCustomTheme').disabled=!valid||!seasonReady||seasonLoading||locked;
+}
+$('#editCustomTheme').onclick=()=>{
+ if(!seasonReady||seasonLoading||locked)return;
+ const v=savedCustom||window.vwCustomTheme.initial;
+ for(const [key,value] of Object.entries(v))customForm.elements[key].value=value;
+ customForm.hidden=false;updateCustomDraft();customForm.scrollIntoView({block:'nearest'});customForm.elements.name.focus();
+};
+customForm.oninput=updateCustomDraft;
+$('#cancelCustomTheme').onclick=()=>{customForm.hidden=true;showCustomPreview(savedCustom||window.vwCustomTheme.initial)};
+customForm.onsubmit=async event=>{
+ event.preventDefault();const v=window.vwCustomTheme.validate(customValues());
+ if(!v||!seasonReady||seasonLoading||locked||$('#studio').hidden)return;
+ await run(async()=>{
+  seasonLoading=true;syncSeasonControls();$('#websiteThemeStatus').textContent='Saving custom website theme…';
+  try{
+   // A single editor-authorized request updates the preset and selection.
+   await checked(api.from('site_copy').upsert([{key:'season_custom',value:JSON.stringify(v)},{key:'season_theme',value:'custom'}],{onConflict:'key'}));
+   selectedTheme=await readSeasonTheme();
+   if(selectedTheme!=='custom'||JSON.stringify(savedCustom)!==JSON.stringify(v))throw Error('Could not verify the custom theme save.');
+   customForm.hidden=true;seasonReady=true;showCustomPreview(savedCustom);
+   $('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.';
+   try{localStorage.setItem('vw.season.changed',String(Date.now()))}catch{}
+   notify('Custom website theme saved and applied.');
+  }catch(error){seasonReady=false;$('#websiteThemeStatus').textContent='Could not verify the custom theme save. Refresh to check.';$('#retrySeason').hidden=false;throw error}
+  finally{seasonLoading=false}
+ });
+ syncSeasonControls();
+};
 $('#retrySeason').onclick=loadSeasonTheme;
 for(const button of seasonButtons)button.addEventListener('click',async()=>{
  const value=button.dataset.theme;
