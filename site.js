@@ -66,8 +66,6 @@ function showReel(index){
  if(announcement.textContent!==selected)announcement.textContent=selected;
  $('.deck').hidden=!count;
  $('.transport').hidden=!count;
- const [prev,next]=all('.transport button');
- prev.hidden=next.hidden=count<2;
  lastMove=Date.now();
 }
 if(cards.length){
@@ -86,9 +84,7 @@ if(cards.length){
  },250);
  document.addEventListener('visibilitychange',()=>{lastMove=Date.now()});
  reduced.addEventListener('change',()=>{lastMove=Date.now()});
- const [prev,next,pause]=all('.transport button');
- prev.onclick=()=>showReel(active-1);
- next.onclick=()=>showReel(active+1);
+ const pause=$('.transport .pause');
  pause.onclick=()=>{
   const stopped=document.body.classList.toggle('paused');lastMove=Date.now();
   siteCopy.attr(pause,'aria-label',stopped?'home_resume':'home_pause',stopped?'Resume motion':'Pause motion');

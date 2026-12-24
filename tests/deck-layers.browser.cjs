@@ -44,7 +44,7 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
    const waitCount=n=>page.waitForFunction(expected=>window.stageItems.length===expected, n);
    await page.goto(base);await waitCount(9);
    assert.equal(await countSlots(),7);assert.equal(await page.locator('.dots').count(),0);assert.equal(await page.locator('.transport output').getAttribute('class'),'sr-only');
-   assert(await page.locator('.pause').isHidden());
+   assert(await page.locator('.pause').isHidden());assert.equal(await page.locator('.transport button:not(.pause)').count(),0);
    assert.equal(await page.locator('.deck [data-slot="hidden"]:not([hidden])').count(),2);
    assert.equal(await page.locator('.deck button[tabindex="0"]:not([hidden])').count(),1);
    if(webgl){
@@ -60,7 +60,7 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
      return {width:innerWidth,deck:rect(deck),nav:rect(nav),intro:rect(document.querySelector('.intro')),cards:[...deck.querySelectorAll('button:not([hidden]):not([data-slot=hidden])')].map(b=>({slot:b.dataset.slot,rect:rect(b)}))};
     });
     assert(geom.cards.every(c=>c.rect.left>=-2&&c.rect.right<=width+2),JSON.stringify(geom));
-    assert(geom.cards.every(c=>c.rect.bottom<=geom.nav.top+2),'Card overlaps navigation');
+    assert(geom.cards.every(c=>c.rect.bottom<=geom.nav.top+2),'Card overlaps compact control area');assert(geom.nav.height<=1,'Removed arrows must not reserve a row');
     if(width===1280)assert(geom.cards.every(c=>c.rect.right<=geom.intro.left+2),'Card overlaps adjacent hero text');
     if(!webgl){
      const bySlot=Object.fromEntries(geom.cards.map(c=>[c.slot,c.rect]));
@@ -76,7 +76,12 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
     if(webgl)await page.waitForFunction(v=>Number(document.querySelector('.deck').dataset.renderedCards)===v,Math.min(7,n));
    }
    await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'no-preference'});
-   await page.getByRole('button',{name:'Next package'}).tap();const tapped=await front();
+   const swipeBefore=await front();
+   await page.locator('.deck').evaluate(deck=>{
+    const r=deck.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    deck.dispatchEvent(new PointerEvent('pointerdown',{isPrimary:true,pointerType:'touch',clientX:x,clientY:y,bubbles:true}));
+    deck.dispatchEvent(new PointerEvent('pointerup',{isPrimary:true,pointerType:'touch',clientX:x-75,clientY:y,bubbles:true}));
+   });const tapped=await front();assert.notEqual(tapped,swipeBefore);
    if(webgl){
     await page.waitForTimeout(70);
     if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'deck-gl-transition.png')});

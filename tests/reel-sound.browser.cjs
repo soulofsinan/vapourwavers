@@ -94,7 +94,7 @@ const films=[
   const home=await homeCtx.newPage();await home.goto(base.replace('reels.html','index.html'));
   await home.waitForFunction(()=>document.querySelector('.css-stage-preview')?.currentTime>.1);
   const preview=home.locator('.css-stage-preview');assert.equal(await preview.count(),1);assert(await preview.evaluate(v=>v.muted&&v.loop&&v.playsInline));
-  await home.getByRole('button',{name:'Next package'}).click();
+  await home.locator('.deck [data-slot=front]').press('ArrowRight');await home.locator('.deck [data-slot=front]').evaluate(b=>b.blur());
   await home.waitForFunction(()=>document.querySelector('[data-film="1"] .css-stage-preview')?.currentTime>.1);
   assert.equal(await preview.count(),1);
   await home.emulateMedia({reducedMotion:'reduce'});await home.waitForFunction(()=>!document.querySelector('.css-stage-preview'));

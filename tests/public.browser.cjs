@@ -52,8 +52,8 @@ const rows=[
  assert.equal(await page.locator('[data-film="0"] img').getAttribute('src'),'https://hcxxcqytnkdvdztnonjw.supabase.co/storage/v1/object/public/films/test.webp');
  assert.match(await page.locator('[data-film="1"] img').getAttribute('src'),/test.webp$/,'Automatic selection should feature latest assigned upload');assert(await page.locator('[data-film="2"]').isHidden(),'Package with no uploads must not appear');
  assert.equal(await page.locator('.showcase output').textContent(),'Alpha Film');
- await page.getByRole('button',{name:'Next package'}).click();assert.equal(await page.locator('.showcase output').textContent(),'Zebra Story');
- await page.getByRole('button',{name:'Next package'}).click();assert.equal(await page.locator('.showcase output').textContent(),'Alpha Film');
+ await page.locator('.deck [data-slot=front]').press('ArrowRight');assert.equal(await page.locator('.showcase output').textContent(),'Zebra Story');
+ await page.locator('.deck [data-slot=front]').press('ArrowRight');assert.equal(await page.locator('.showcase output').textContent(),'Alpha Film');
  if(webgl){await page.waitForFunction(()=>document.querySelector('.deck').classList.contains('lit'),{},{timeout:18000});}
  else assert.equal(await page.locator('[data-film="4"]').evaluate(e=>getComputedStyle(e).visibility),'hidden');
 
@@ -107,7 +107,7 @@ const rows=[
  data={...data,reels:[rows[0]]};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await page.waitForFunction(()=>document.querySelector('.showcase output').textContent==='Zebra Story');
  assert.equal(await page.locator('.deck button:not([hidden])').count(),1);
- assert(await page.locator('.transport button').nth(1).isHidden());
+ assert.equal(await page.locator('.transport button:not(.pause)').count(),0);
  await page.locator('[data-film="0"]').press('Enter');await page.locator('dialog[open]').waitFor();assert.equal(await page.locator('#film').textContent(),'Zebra Story');await page.getByRole('button',{name:'Close',exact:true}).click();
  data={...data,reels:[]};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await page.waitForFunction(()=>document.querySelector('.deck').hidden);

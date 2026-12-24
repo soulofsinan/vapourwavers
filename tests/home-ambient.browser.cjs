@@ -79,7 +79,7 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
    await page.evaluate(()=>{document.body.dataset.videoBackdrop='on';window.dispatchEvent(new Event('sitecopychange'))});
    await page.waitForFunction(n=>window.ambientFrames.length>n,count);
    const beforeSwitch=await page.evaluate(()=>window.ambientFrames.at(-1));
-   await page.getByRole('button',{name:'Next package'}).tap();await page.keyboard.press('Tab');await front.focus();
+   await page.locator('.deck [data-slot=front]').press('ArrowRight');await page.keyboard.press('Tab');await front.focus();
    await page.waitForFunction(old=>window.ambientFrames.at(-1)?.src!==old&&window.ambientFrames.at(-1)?.same,beforeSwitch.src,{timeout:10000});
    const after=await page.evaluate(()=>window.ambientFrames.at(-1));assert.notEqual(after.id,beforeSwitch.id);assert(after.muted&&!after.paused);
    assert.equal(await page.evaluate(()=>window.previewMax),1);
