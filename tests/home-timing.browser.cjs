@@ -12,7 +12,7 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
  try{
   for(const webgl of process.env.TIMING_WEBGL_ONLY==='1'?[true]:process.env.TIMING_CSS_ONLY==='1'?[false]:[false,true]){
    browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox',...(webgl?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--disable-webgl'])]});
-   ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+   ctx=await browser.newContext({viewport:{width:webgl?320:390,height:webgl?568:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
    await ctx.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
    await ctx.addInitScript(()=>{
     const playing=new Set(),play=HTMLMediaElement.prototype.play,pause=HTMLMediaElement.prototype.pause,draw=CanvasRenderingContext2D.prototype.drawImage;
@@ -41,7 +41,7 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
    await page.waitForFunction(()=>window.stageItems?.length===2);
    if(webgl)await page.waitForFunction(()=>document.querySelector('.deck').classList.contains('lit'));
    await page.keyboard.press('Tab');await page.locator('.deck [data-slot=front]').focus();
-   await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>window.previewNow===1,undefined,{timeout:20000});
+   await page.waitForFunction(()=>window.previewNow===1,undefined,{timeout:20000});
    const initial=await page.locator('.deck [data-slot=front]').getAttribute('data-film');
    const initialFilm=await page.evaluate(i=>window.stageItems[Number(i)].movie,initial);
    await page.evaluate(()=>{document.body.dataset.videoBackdrop='on';window.dispatchEvent(new Event('sitecopychange'))});

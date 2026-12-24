@@ -37,7 +37,7 @@
    standby.classList.remove('is-playing');standby.remove();
   }
  }
- function eligible(){return !deck.classList.contains('lit')&&!deck.hidden&&!document.hidden&&!reduced.matches&&!body.classList.contains('paused')&&!modal?.open&&visible}
+ function eligible(){return !deck.classList.contains('lit')&&!deck.dataset.stageResizing&&!deck.hidden&&!document.hidden&&!reduced.matches&&!body.classList.contains('paused')&&!modal?.open&&visible}
  function sync(){
   clearTimeout(timer);timer=0;
   if(!eligible()){clear(null,true);return}
@@ -61,7 +61,7 @@
   if(video||standby)handoff();else timer=setTimeout(handoff,450);
  }
  const observer=new MutationObserver(sync);
- observer.observe(deck,{attributes:true,subtree:true,attributeFilter:['class','data-slot','data-pre-roll','hidden']});
+ observer.observe(deck,{attributes:true,subtree:true,attributeFilter:['class','data-slot','data-pre-roll','data-stage-resizing','hidden']});
  observer.observe(body,{attributes:true,attributeFilter:['class']});
  if(modal)observer.observe(modal,{attributes:true,attributeFilter:['open']});
  const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting===true;sync()},{threshold:0.05});

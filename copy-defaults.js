@@ -242,4 +242,15 @@ window.vwCustomTheme=(()=>{
 })();
 
 // One public design setting, independent of seasonal themes and copy text.
-window.vwHomeDeckSize=Object.freeze({key:"home_deck_size",min:70,max:110,default:100,normalize(raw){if(!/^\d{2,3}$/.test(String(raw??"")))return 100;const n=Number(raw);return Math.min(110,Math.max(70,Math.round(n/5)*5));}});
+window.vwHomeDeckSize=Object.freeze({
+ key:"home_deck_size",min:70,max:300,default:100,
+ normalize(raw){if(!/^\d{2,3}$/.test(String(raw??"")))return 100;return Math.min(300,Math.max(70,Math.round(Number(raw)/5)*5));},
+ layout(raw){
+  const value=this.normalize(raw),expanded=value>110,progress=expanded?(value-110)/190:0;
+  // At high zoom, expand the stage instead of multiplying screen pixels
+  // blindly. Keep the requested value, and fit actual card dimensions.
+  const scale=expanded?1.10+.30*progress:value/100;
+  return {value,expanded,scale,spread:expanded?.78-.32*progress:Math.max(.78,1-Math.max(0,scale-1)*1.5),width:.76+.40*progress,height:.90+.40*progress,fill:.79+.13*progress,maxWidth:.56+.14*progress,outerExtra:Math.max(0,(progress-.7)/.3)*.045};
+ },
+ cardHeight(layout,width,height){return Math.min(height*layout.fill,width*layout.maxWidth/(2.18/3.36));}
+});

@@ -13,9 +13,10 @@
  const current=pageFor(location.href);
  if(!current||!nav)return;
  const marker=document.createElement('span');marker.className='nav-motion-indicator';marker.setAttribute('aria-hidden','true');marker.hidden=true;nav.prepend(marker);
+ const sheen=document.createElement('span');sheen.className='nav-liquid-sheen';sheen.setAttribute('aria-hidden','true');nav.append(sheen);
  const links=[...nav.querySelectorAll('a')],active=()=>nav.querySelector('a[aria-current=page]');
  const linkFor=id=>links.find(a=>pageFor(a.href)===id);
- let fallbackTimer=0,markerMotion=null,revealHandled=false,resizeFrame=0;
+ let fallbackTimer=0,markerMotion=null,sheenMotion=null,revealHandled=false,resizeFrame=0;
  const read=key=>{try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}};
  const write=(key,value)=>{try{sessionStorage.setItem(key,JSON.stringify(value))}catch{}};
  const remove=key=>{try{sessionStorage.removeItem(key)}catch{}};
@@ -44,8 +45,24 @@
  function setDirection(from,to){
   const d=direction(from,to);if(d)root.dataset.vwMotionDirection=d;else delete root.dataset.vwMotionDirection;return d;
  }
+ function stopSheen(){sheenMotion?.cancel();sheenMotion=null}
+ function pulseNav(){
+  if(reduce.matches||!nav.getClientRects().length||typeof sheen.animate!=='function')return;
+  stopSheen();
+  const vertical=document.body.classList.contains('rail-layout');
+  const move=(n,s)=>vertical?'translateY('+n+'px) scale('+s+',1)':'translateX('+n+'px) scale(1,'+s+')';
+  // A single small reflection/ripple, not a moving navigation hit target.
+  const animation=sheen.animate([
+   {opacity:0,transform:move(-4,.98),offset:0},
+   {opacity:.72,transform:move(2,1.025),offset:.38},
+   {opacity:.28,transform:move(-1,.995),offset:.69},
+   {opacity:0,transform:move(0,1),offset:1}
+  ],{duration:280,easing:'ease-out'});
+  sheenMotion=animation;
+  animation.onfinish=()=>{if(sheenMotion===animation)sheenMotion=null};
+ }
  function clearFallback(){
-  clearTimeout(fallbackTimer);root.classList.remove('vw-motion-fallback');markerMotion?.cancel();markerMotion=null;
+  clearTimeout(fallbackTimer);root.classList.remove('vw-motion-fallback');markerMotion?.cancel();markerMotion=null;stopSheen();
  }
  function rememberCurrent(){write(lastKey,{page:current,at:Date.now()})}
  function originFor({traverse=false}={}){
@@ -67,13 +84,24 @@
   root.classList.add('vw-motion-fallback');
   const start=rectFor(linkFor(from));
   if(start&&end&&typeof marker.animate==='function'){
+   const dx=start.x-end.x,dy=start.y-end.y,distance=Math.hypot(dx,dy)||1;
+   const ox=-2.6*dx/distance,oy=-2.6*dy/distance,vertical=Math.abs(dy)>Math.abs(dx);
+   // Elastic settle is just a few pixels and a slight liquid stretch. No
+   // animated layout sizes, filters, shadows, or repeated animation loop.
    markerMotion=marker.animate([
-    {transform:'translate('+ (start.x-end.x)+'px,'+(start.y-end.y)+'px) scale('+start.w/end.w+','+start.h/end.h+')',borderRadius:start.radius},
-    {transform:'translate(0,0) scale(1)',borderRadius:end.radius}
-   ],{duration:300,easing:'cubic-bezier(.22,.8,.26,1)'});
+    {transform:'translate('+dx+'px,'+dy+'px) scale('+start.w/end.w+','+start.h/end.h+')',offset:0,easing:'cubic-bezier(.22,.8,.26,1)'},
+    {transform:'translate('+ox+'px,'+oy+'px) scale('+(vertical ? .982 : 1.032)+','+(vertical ? 1.032 : .982)+')',offset:.68,easing:'ease-out'},
+    {transform:'translate('+(-ox*.26)+'px,'+(-oy*.26)+'px) scale('+(vertical ? 1.005 : .995)+','+(vertical ? .995 : 1.005)+')',offset:.86,easing:'ease-out'},
+    {transform:'translate(0,0) scale(1)',offset:1}
+   ],{duration:310,easing:'linear'});
   }
+  pulseNav();
   fallbackTimer=setTimeout(()=>{root.classList.remove('vw-motion-fallback');markerMotion=null},340);
  }
+ // Pointer press starts the reflection without delaying the link. A keyboard
+ // click has no pointerdown, so it gets the same visual treatment.
+ nav.addEventListener('pointerdown',event=>{if(event.isPrimary&&event.button===0&&event.target.closest?.('a[href]'))pulseNav()},{passive:true});
+ nav.addEventListener('click',event=>{if(event.detail===0&&event.target.closest?.('a[href]'))pulseNav()},{passive:true});
  // Store direction as a local fallback only. Never take over navigation.
  document.addEventListener('click',event=>{
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;

@@ -123,10 +123,10 @@ const mock=String.raw`
    for(const width of [320,390,820,1100]){
     await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert(await slider.isVisible());
    }
-   await slider.fill('110');assert.equal(await page.locator('#homeDeckSizeValue').textContent(),'110%');assert(await save.isEnabled());
+   await slider.fill('300');assert.equal(await page.locator('#homeDeckSizeValue').textContent(),'300%');assert(await save.isEnabled());
    assert.equal(await page.evaluate(()=>window.__mock.db.site_copy.find(r=>r.key==='home_deck_size')),undefined);
-   await save.click();await page.waitForFunction(()=>window.__mock.db.site_copy.some(r=>r.key==='home_deck_size'&&r.value==='110'));
-   await page.waitForFunction(()=>document.querySelector('#homeDeckSave').disabled&&document.querySelector('#homeDeckStatus').textContent==='Saved size: 110%.');await page.locator('#home [data-settings-back]').click();await page.locator('[data-settings-view=home]').click();await page.waitForFunction(()=>!document.querySelector('#homeDeckSize').disabled);assert.equal(await slider.inputValue(),'110');
+   await save.click();await page.waitForFunction(()=>window.__mock.db.site_copy.some(r=>r.key==='home_deck_size'&&r.value==='300'));
+   await page.waitForFunction(()=>document.querySelector('#homeDeckSave').disabled&&document.querySelector('#homeDeckStatus').textContent==='Saved size: 300%.');await page.locator('#home [data-settings-back]').click();await page.locator('[data-settings-view=home]').click();await page.waitForFunction(()=>!document.querySelector('#homeDeckSize').disabled);assert.equal(await slider.inputValue(),'300');
    await page.locator('#homeDeckReset').click();assert.equal(await slider.inputValue(),'100');await save.click();await page.waitForFunction(()=>window.__mock.db.site_copy.some(r=>r.key==='home_deck_size'&&r.value==='100'));
    assert.equal(await page.evaluate(()=>window.__mock.db.site_copy.find(r=>r.key==='footer_tagline').value),'Stored footer tagline');assert.deepEqual(errors,[]);
    console.log('PASS Home carousel size admin: safe slider, draft preview, save, reopen, reset, responsive and no text overwrite.');return;

@@ -670,8 +670,8 @@ let deckSizeSaved=100,deckSizeLoading=false,deckSizeReady=false;
 function drawHomeDeckSize(){
  const n=deckSizeAPI.normalize(deckSizeField.value);
  $('#homeDeckSizeValue').textContent=n+'%';
- deckForm.style.setProperty('--sample-card-size',String(n/100));
- deckForm.style.setProperty('--sample-card-spread',String(Math.max(.78,1-Math.max(0,n/100-1)*1.5)));
+ const layout=deckSizeAPI.layout(n);deckForm.style.setProperty('--sample-card-size',String(layout.scale));
+ deckForm.style.setProperty('--sample-card-spread',String(layout.spread));
  $('#homeDeckSave').disabled=!deckSizeReady||n===deckSizeSaved;
  $('#homeDeckReset').disabled=!deckSizeReady||n===100;
 }

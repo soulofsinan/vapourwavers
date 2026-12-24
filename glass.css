@@ -271,8 +271,7 @@ body:not(.touch-layout)>footer{padding-bottom:max(18px,env(safe-area-inset-botto
 body>footer>a:last-of-type{display:flex;align-items:center;justify-content:flex-end;gap:5px}
 body>footer>a:last-of-type svg{width:14px;height:14px;flex:none}
 body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
-/* Analytics may append a privacy disclosure after the WhatsApp link. Keep
-   that disclosure in its own full-width row and the SVG inside the link. */
+/* Analytics privacy disclosure occupies its own row. */
 body>footer>.vw-analytics-note{grid-column:1/-1;justify-self:stretch;min-width:0}
 /* Anonymous public Reel engagement and compact comments sheet. */
 .gallery .gallery-engagement{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--accent);font-weight:600;margin:0 6px 6px;min-width:0;overflow-wrap:anywhere}
@@ -636,4 +635,21 @@ body>footer>.vw-analytics-note{grid-column:1/-1;justify-self:stretch;min-width:0
  .index .deck[data-home-deck-size] .card-caption b{font-size:max(11px,calc(clamp(16px,4.3vw,24px) * var(--home-deck-size,1)))}
  .index .deck[data-home-deck-size] .card-caption .card-package{font-size:max(10px,calc(clamp(12px,3.5vw,17px) * var(--home-deck-size,1)))}
  .index .deck[data-home-deck-size] .card-caption .card-price{font-size:max(11px,calc(clamp(15px,4vw,21px) * var(--home-deck-size,1)))}
+}
+
+/* High zoom expands the stage into its own row, then fits the portrait
+   card and compresses the fan spacing to the available screen rather
+   than cropping a literal 3× transform. */
+.index[data-home-deck-expanded=true] .hero{grid-template-columns:minmax(0,1fr);min-height:0;gap:clamp(16px,3vw,32px)}
+.index[data-home-deck-expanded=true] .showcase{width:min(100%,calc(100dvh * var(--home-stage-width,.9)));margin-inline:auto;justify-self:center}
+.index[data-home-deck-expanded=true] .deck[data-home-deck-size]{width:100%;height:min(calc(100dvh - 142px),calc(100vw * var(--home-stage-height,1.1)));height:max(215px,min(calc(100dvh - 142px),calc(100vw * var(--home-stage-height,1.1))));aspect-ratio:auto;margin-block:0}
+.index[data-home-deck-expanded=true] .deck[data-home-deck-size] button{inset:auto;top:50%;left:50%;translate:-50% -50%;height:var(--home-expanded-card-height,80%);width:auto;max-width:var(--home-expanded-max-width,56%);aspect-ratio:2.18/3.36}
+.index[data-home-deck-expanded=true] .intro{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.index[data-home-deck-expanded=true] .intro h1{font-size:clamp(36px,6.5vw,92px)}
+.index[data-home-deck-expanded=true] .intro p{padding-top:14px;margin:0 0 18px}
+@media(max-width:760px){.index[data-home-deck-expanded=true] .intro h1{font-size:10.9vw}}
+
+@media(min-width:761px){
+ .index[data-home-deck-expanded=true] .deck[data-layers] [data-slot=left-3]{transform:perspective(1000px) translate3d(calc(-84% * (var(--home-deck-spread,1) + var(--home-deck-outer-extra,0))),6%,-188px) rotateY(38deg) rotateZ(17deg) scale(.61)}
+ .index[data-home-deck-expanded=true] .deck[data-layers] [data-slot=right-3]{transform:perspective(1000px) translate3d(calc(84% * (var(--home-deck-spread,1) + var(--home-deck-outer-extra,0))),6%,-188px) rotateY(-38deg) rotateZ(17deg) scale(.61)}
 }

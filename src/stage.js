@@ -191,6 +191,7 @@ async function mount(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.1,40);
  camera.position.z=7.25;
  const rig=new T.Group();scene.add(rig);
+ let fittedScale=1,fitWidth=0,fitHeight=0,fitRatio=0,gpuQuality=1,slowFrames=0;
  // A warm champagne key and cool violet rim rake a deeper raised frame.
  // Film surfaces remain legible and true to the uploaded footage.
  const sun=new T.DirectionalLight(0xffd6a5,3.6);
@@ -332,7 +333,7 @@ async function mount(){
    warmNext(i);
   }
   const {video}=playing;
-  if(!video.paused&&video.readyState>=2&&video.videoWidth&&now-playing.last>=40){
+  if(!video.paused&&video.readyState>=2&&video.videoWidth&&now-playing.last>=(gpuQuality>.85?33:50)){
    paint(i,video);playing.ready=true;playing.last=now;
   }
  }
@@ -370,8 +371,11 @@ async function mount(){
   // misses frames. Cap decorative bobbing independently from interpolation.
   const dt=previous?Math.max(0,(now-previous)/1000):.016;previous=now;
   const still=paused();
-  const deckScale=(window.vwHomeDeckSize?.normalize(deck.dataset.homeDeckSize)??100)/100;
-  const fanSpread=Math.max(.78,1-Math.max(0,deckScale-1)*1.5);
+  const layout=window.vwHomeDeckSize?.layout(deck.dataset.homeDeckSize)||{expanded:false,scale:1,spread:1};
+  const deckScale=layout.expanded?fittedScale:layout.scale;
+  const fanSpread=layout.spread;
+  const targetWidth=layout.expanded?window.vwHomeDeckSize.cardHeight(layout,deck.clientWidth,deck.clientHeight)*(2.18/3.36):0;
+  const basePxPerWorld=canvas.clientHeight/(2*camera.position.z*Math.tan(T.MathUtils.degToRad(camera.fov)/2));
   if(!still)elapsed+=Math.min(dt,.10);
   const k=still?1:1-Math.exp(-dt*7.5);
   current+=(goal-current)*k;
@@ -393,9 +397,19 @@ async function mount(){
    const edge=T.MathUtils.smoothstep(distance,3,3.65);
    const scale=sample([1,.86,.72,.59])*(1-.28*edge);
    item.scale.setScalar(scale*deckScale);
-   item.position.set(side*sample([0,1.34,2.13,2.68])*(1-.22*edge)*Math.min(1,deckScale)*fanSpread,
+   item.position.set(side*sample([0,1.34,2.13,2.68])*(1-.22*edge)*Math.min(1,deckScale)*(fanSpread+(layout.expanded&&innerWidth>=761 ? (layout.outerExtra||0)*(v/3) : 0)),
     sample([.10,-.08,-.24,-.37])+.035*Math.sin(elapsed*1.05+i),sample([.23,-.81,-1.55,-2.20])-.8*edge);
    item.rotation.set(-.072,side*sample([0,.50,.65,.78])-.18,-.045-side*sample([0,.14,.20,.26]));
+   if(layout.expanded&&side){
+    // Allocate the actual remaining screen space to the neighboring
+    // bevels rather than hiding them behind an enlarged front card.
+    const breathing=Math.max(0,(deck.clientWidth-targetWidth)/2-10);
+    const desired=targetWidth/2+breathing*sample([0,.42,.72,.95]);
+    const depthPx=basePxPerWorld*camera.position.z/(camera.position.z-item.position.z);
+    const half=(2.18*Math.abs(Math.cos(item.rotation.y)*Math.cos(item.rotation.z))+3.36*Math.abs(Math.sin(item.rotation.z)))*scale*deckScale*.5;
+    const x=Math.max(0,desired/depthPx-half);
+    item.position.x=side*x;
+   }
    const spark=highlights[i];
    spark.position.set(-1.106,1.26+.22*Math.sin(elapsed*.8+rig.rotation.y*5),.09);
    spark.material.opacity=Math.max(0,1-distance*.42)*(.62+.34*Math.sin(elapsed*1.4+rig.rotation.y*9));
@@ -403,8 +417,8 @@ async function mount(){
   });
   const rendered=String(reels.reduce((total,item)=>total+Number(item.visible),0));
   if(deck.dataset.renderedCards!==rendered)deck.dataset.renderedCards=rendered;
-  preview(still||!deck.classList.contains('lit')?-1:((goal%count)+count)%count,now);
-  if(!still&&deck.classList.contains('lit'))syncPreroll(now);
+  preview(still||(!deck.classList.contains('lit')&&!deck.dataset.stageResizing)?-1:((goal%count)+count)%count,now);
+  if(!still&&(deck.classList.contains('lit')||deck.dataset.stageResizing))syncPreroll(now);
   // Sort by slot distance, including during a transition. A neighboring
   // frame must never cut through the surface of the foreground film.
   // Each opaque card has its own depth buffer pass so its bevel, art and
@@ -423,19 +437,28 @@ async function mount(){
   });
   lastDepthCard=null;
   renderer.clear();renderer.render(scene,camera);
+  deck.dataset.renderedHomeDeckSize=deck.dataset.homeDeckSize||'100';
   // Reveal the GPU surface only once a complete frame exists. The DOM
   // fallback remains the sole visible stage during startup or restoration.
-  if(!deck.classList.contains('lit'))deck.classList.add('lit');
+  if(!deck.classList.contains('lit'))deck.classList.add('lit');delete deck.dataset.stageResizing;
   if(!still){
    // Let the browser present the finished frame and service input/timers
    // before submitting another expensive draw, especially on a slow GPU.
-   const delay=Math.max(24,Math.min(120,performance.now()-drawStart));
-   frameTimer=setTimeout(()=>{frameTimer=0;wake()},delay);
+   const cost=performance.now()-drawStart;
+   // On a capable GPU let the compositor use a faster native cadence.
+   // If several frames miss their budget, reduce buffer resolution
+   // instead of piling up video-texture work and dropping input frames.
+   slowFrames=dt>.16?slowFrames+1:Math.max(0,slowFrames-1);
+   const adjust=slowFrames>=5&&gpuQuality>.72;
+   if(adjust){gpuQuality=Math.max(.72,gpuQuality*.86);slowFrames=0;}
+   const fast=!adjust&&cost<8&&dt<.046&&gpuQuality>.85;
+   const delay=fast?8:Math.max(18,Math.min(120,cost*1.2));
+   frameTimer=setTimeout(()=>{frameTimer=0;if(adjust)fit();wake()},delay);
   }
  }
  function safeDraw(now){
   try{draw(now)}catch(error){
-   renderFailed=true;stopMovie();clearStandby();deck.classList.remove('lit');delete deck.dataset.renderedCards;
+   renderFailed=true;stopMovie();clearStandby();delete deck.dataset.stageResizing;deck.classList.remove('lit');delete deck.dataset.renderedCards;
    console.warn('Stage renderer unavailable; using the 3D CSS stage.',error);
   }
  }
@@ -444,15 +467,27 @@ async function mount(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||contextLost||renderFailed)return;
   // Bound work on high-DPI screens; the beveled design stays the same.
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.25,1050/w,Math.sqrt(750000/(w*h))));
-  renderer.setSize(w,h,false);camera.aspect=w/h;
+  const ratio=Math.min(devicePixelRatio,1.25,1050/w,Math.sqrt(750000/(w*h)))*gpuQuality;
+  if(w!==fitWidth||h!==fitHeight||ratio!==fitRatio){
+   // Changing the drawing buffer clears its contents. Keep the working
+   // CSS cards visible until a new GPU frame has actually been painted.
+   if(deck.classList.contains('lit'))deck.dataset.stageResizing='true';
+   deck.classList.remove('lit');delete deck.dataset.renderedHomeDeckSize;
+   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
+   fitWidth=w;fitHeight=h;fitRatio=ratio;
+  }
+  camera.aspect=w/h;
   const span=count>=5?6.03:5.58;
-  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(4.54,span/camera.aspect)/14.5));
+  const worldHeight=Math.max(4.54,span/camera.aspect);
+  const layout=window.vwHomeDeckSize?.layout(deck.dataset.homeDeckSize);
+  if(layout?.expanded){const target=window.vwHomeDeckSize.cardHeight(layout,deck.clientWidth,deck.clientHeight);fittedScale=target/h*worldHeight/3.45;}else fittedScale=1;
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(worldHeight/14.5));
   camera.updateProjectionMatrix();wake();
  }
  const size=new ResizeObserver(fit);size.observe(deck);
  const watch=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(!visible)stopMovie();wake()});watch.observe(deck);
- const changes=new MutationObserver(()=>{
+ const changes=new MutationObserver(records=>{
+  if(records.some(r=>r.attributeName==="data-home-deck-size"))fit();
   const i=buttons.findIndex(b=>b.dataset.slot==='front');
   if(i!==-1&&count)goal+=wrap(i-goal);
   wake();
@@ -460,7 +495,8 @@ async function mount(){
  changes.observe(deck,{attributes:true,subtree:true,attributeFilter:['data-slot','data-pre-roll','data-home-deck-size']});
  changes.observe(document.body,{attributes:true,attributeFilter:['class']});
  changes.observe(document.querySelector('dialog'),{attributes:true,attributeFilter:['open']});
- reduce.addEventListener('change',wake);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMovie();wake()});
+ function restartDraw(){cancelAnimationFrame(raf);clearTimeout(frameTimer);raf=frameTimer=0;previous=0;wake()}
+ reduce.addEventListener('change',restartDraw);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMovie();restartDraw()});
  deck.addEventListener('pointermove',e=>{
   if(e.pointerType!=='mouse')return;
   const r=deck.getBoundingClientRect();
@@ -480,11 +516,11 @@ async function mount(){
   if(hit)buttons[reels.indexOf(hit.object)].click();
  },true);
  canvas.addEventListener('webglcontextlost',e=>{
-  e.preventDefault();contextLost=true;cancelAnimationFrame(raf);clearTimeout(frameTimer);raf=frameTimer=0;stopMovie();clearStandby();
+  e.preventDefault();contextLost=true;cancelAnimationFrame(raf);clearTimeout(frameTimer);raf=frameTimer=0;stopMovie();clearStandby();delete deck.dataset.stageResizing;
   deck.classList.remove('lit');delete deck.dataset.renderedCards;
  });
  canvas.addEventListener('webglcontextrestored',()=>{
-  contextLost=false;renderFailed=false;previous=0;
+  contextLost=false;renderFailed=false;previous=0;fitWidth=fitHeight=fitRatio=0;
   goal=current=Math.max(0,buttons.findIndex(b=>b.dataset.slot==='front'));fit();
  });
  fit();

@@ -86,8 +86,7 @@
   }else year?.remove();
   const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=customTheme?colors.background:seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':'#180d22';
   let banner=document.querySelector('.season-banner');
-  // A greeting belongs to the Home page only; the selected palette, image
-  // backdrop, year, and festive motion have already been applied everywhere.
+  // Home-only greeting; theme, year, backdrop and effects remain public.
   if(!document.body.classList.contains('index')||(customTheme?!customTheme.greeting:seasonTheme==='default')){banner?.remove();return}
   if(!banner){
    banner=document.createElement('div');banner.className='season-banner';
@@ -100,13 +99,25 @@
   const key=seasonTheme==='christmas'?'season_christmas_greeting':'season_new_year_greeting';
   bind(banner.querySelector('.season-banner-label'),key,seasonTheme==='christmas'?'Merry Christmas':'Happy New Year');
  }
+ let deckSizeObserver=null;
  function applyDeckSize(){
   const deck=document.querySelector('.index .deck');if(!deck)return;
-  const size=window.vwHomeDeckSize?.normalize(deckSize)??100,scale=size/100;
-  deck.dataset.homeDeckSize=String(size);
-  deck.style.setProperty('--home-deck-size',String(scale));
-  // Larger cards fan inward instead of flat-zooming outside the layout.
-  deck.style.setProperty('--home-deck-spread',String(Math.max(.78,1-Math.max(0,scale-1)*1.5)));
+  const api=window.vwHomeDeckSize,layout=api.layout(deckSize);
+  deck.dataset.homeDeckSize=String(layout.value);
+  document.body.dataset.homeDeckExpanded=String(layout.expanded);
+  deck.style.setProperty('--home-deck-size',String(layout.scale));
+  deck.style.setProperty('--home-deck-spread',String(layout.spread));
+  deck.style.setProperty('--home-expanded-max-width',String(layout.maxWidth*100)+'%');
+  deck.style.setProperty('--home-deck-outer-extra',String(layout.outerExtra));
+  document.body.style.setProperty('--home-stage-width',String(layout.width));
+  document.body.style.setProperty('--home-stage-height',String(layout.height));
+  const sizeCard=()=>{
+   const current=api.layout(deck.dataset.homeDeckSize);
+   if(current.expanded){const h=api.cardHeight(current,deck.clientWidth,deck.clientHeight);deck.style.setProperty('--home-expanded-card-height',h+'px')}
+   else deck.style.removeProperty('--home-expanded-card-height');
+  };
+  if(!deckSizeObserver){deckSizeObserver=new ResizeObserver(sizeCard);deckSizeObserver.observe(deck)}
+  sizeCard();
  }
  function apply(notify){
   for(const el of document.querySelectorAll('[data-copy]'))el.textContent=get(el.dataset.copy,el.textContent);

@@ -89,18 +89,18 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
    }
    // Tap-induced focus does not stall automatic rotation.
    assert.equal(await page.evaluate(()=>!!document.querySelector('.showcase :focus-visible')),false);
-   const start=Date.now();await page.waitForFunction(old=>document.querySelector('.deck [data-slot=front]').dataset.film!==old,tapped,{timeout:14000});
-   assert(Date.now()-start<13500,'Autoplay should advance after roughly nine seconds');
+   const start=Date.now();await page.waitForFunction(old=>document.querySelector('.deck [data-slot=front]').dataset.film!==old,tapped,{timeout:10500});
+   assert(Date.now()-start<10000,'Autoplay should advance after roughly six seconds');
    await page.waitForFunction(()=>window.previewMax>=1,{},{timeout:8000});
    assert((await page.evaluate(()=>window.previewMax))<=2,'Only current and two-second lead-in may play');
    // Pause/resume and keyboard focus suppress autoplay while navigating.
-   await page.keyboard.press('Tab');await page.getByRole('button',{name:'Pause motion'}).focus();await page.waitForFunction(()=>{const e=document.querySelector('.pause');return e.matches(':focus-visible')&&e.getBoundingClientRect().width>=43.9});await page.getByRole('button',{name:'Pause motion'}).press('Enter');const stopped=await front();await page.waitForTimeout(9350);assert.equal(await front(),stopped);
+   await page.keyboard.press('Tab');await page.getByRole('button',{name:'Pause motion'}).focus();await page.waitForFunction(()=>{const e=document.querySelector('.pause');return e.matches(':focus-visible')&&e.getBoundingClientRect().width>=43.9});await page.getByRole('button',{name:'Pause motion'}).press('Enter');const stopped=await front();await page.waitForTimeout(6350);assert.equal(await front(),stopped);
    await page.getByRole('button',{name:'Resume motion'}).press('Enter');
    await page.keyboard.press('Tab');await page.locator('.deck [data-slot="front"]').focus();await page.keyboard.press('ArrowRight');
    assert(await page.evaluate(()=>!!document.querySelector('.showcase :focus-visible')));
-   const keyboardFront=await front();await page.waitForTimeout(9350);assert.equal(await front(),keyboardFront);
+   const keyboardFront=await front();await page.waitForTimeout(6350);assert.equal(await front(),keyboardFront);
    await page.locator('.deck [data-slot="front"]').evaluate(b=>b.blur());
-   await page.emulateMedia({reducedMotion:'reduce'});const staticFront=await front();await page.waitForTimeout(9350);assert.equal(await front(),staticFront);
+   await page.emulateMedia({reducedMotion:'reduce'});const staticFront=await front();await page.waitForTimeout(6350);assert.equal(await front(),staticFront);
    if(webgl){
     const stableFront=await front();
     const available=await page.evaluate(()=>{
@@ -122,7 +122,7 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
     }
    }
    assert.deepEqual(errors,[]);await ctx.unrouteAll({behavior:'ignoreErrors'});await browser.close();browser=null;rows=films;
-   console.log('PASS layered deck '+(webgl?'WebGL':'CSS')+': actual card counts 2–9, seven visible layers, phone/tablet/desktop geometry, 9s touch autoplay, pause, keyboard and reduced motion; bounded preview decoders.');
+   console.log('PASS layered deck '+(webgl?'WebGL':'CSS')+': actual card counts 2–9, seven visible layers, phone/tablet/desktop geometry, 6s touch autoplay, pause, keyboard and reduced motion; bounded preview decoders.');
   }
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

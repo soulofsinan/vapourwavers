@@ -6,7 +6,7 @@
  if(!deck)return;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),dialog=document.querySelector('dialog');
  let video=null,canvas=null,context=null,timer=0,lastTime=-1,failed=null,pageAway=false,visible=true;
- const delay=66; // Up to 15 fps, on a tiny canvas using the active decoder.
+ const delay=50; // Up to 20 fps, on a tiny canvas using the active decoder.
  const mediaEvents=['playing','loadeddata','canplay','timeupdate','pause','ended','emptied','error','waiting','stalled'];
  function remove(){
   clearTimeout(timer);timer=0;lastTime=-1;

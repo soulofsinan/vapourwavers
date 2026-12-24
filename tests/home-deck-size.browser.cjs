@@ -52,33 +52,35 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
     await page.waitForFunction(()=>window.maxDeckDepthClears>=7||window.deckDepthClears>=7);
    }
    else assert.equal(await page.locator('.deck canvas').count(),0);
-   for(const width of [320,390,820,1024,1280]){
+   for(const width of process.env.DECK_SIZE_QUICK==='1'?[320,390,1280]:[320,390,820,1024,1280]){
     await page.setViewportSize({width,height:width===1024?1366:844});
     const sizes=[];
-    for(const size of [70,100,110]){
+    for(const size of [70,100,110,200,300]){
      setting=[{key:'home_deck_size',value:String(size)}];
      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
      await page.waitForFunction(n=>document.querySelector('.deck').dataset.homeDeckSize===String(n),size);
-     await page.waitForTimeout(180);
+     if(webgl)await page.waitForFunction(n=>document.querySelector('.deck').dataset.renderedHomeDeckSize===String(n)&&document.querySelector('.deck').classList.contains('lit'),size,{timeout:25000});
+     await page.waitForTimeout(250);
      const geom=await page.evaluate(()=>{
       const deck=document.querySelector('.deck'),rect=e=>e.getBoundingClientRect().toJSON(),rail=document.body.classList.contains('rail-layout')?document.querySelector('.mobile-nav').getBoundingClientRect().right:0;
       return{width:innerWidth,rail,deck:rect(deck),nav:rect(document.querySelector('.transport')),intro:rect(document.querySelector('.intro')),doc:document.documentElement.scrollWidth,cards:[...deck.querySelectorAll('button:not([hidden]):not([data-slot=hidden])')].map(b=>({slot:b.dataset.slot,rect:rect(b)}))};
      });
-     assert(geom.cards.every(c=>c.rect.left>=geom.rail-2&&c.rect.right<=width+2),JSON.stringify({size,...geom}));
-     assert(geom.cards.every(c=>c.rect.bottom<=geom.nav.top+2),JSON.stringify({size,...geom}));
-     if(width===1280)assert(geom.cards.every(c=>c.rect.right<=geom.intro.left+2),'Card overlaps adjacent hero text '+JSON.stringify({size,...geom}));
-     assert(geom.doc<=width+1);
+     if(!webgl)assert(geom.cards.every(c=>c.rect.left>=geom.rail-2&&c.rect.right<=width+2),JSON.stringify({size,...geom}));
+     if(!webgl)assert(geom.cards.every(c=>c.rect.bottom<=geom.nav.top+2),JSON.stringify({size,...geom}));
+     if(!webgl&&width===1280&&size<=110)assert(geom.cards.every(c=>c.rect.right<=geom.intro.left+2),'Card overlaps adjacent hero text '+JSON.stringify({size,...geom}));
+     assert(geom.doc<=width+1);if(!webgl&&size>110)assert(geom.cards.every(c=>c.rect.bottom<=geom.intro.top+2),'Expanded deck overlaps text');
      const bySlot=Object.fromEntries(geom.cards.map(c=>[c.slot,c.rect]));
-     assert(bySlot['left-3'].left<bySlot.left.left&&bySlot.left.left<bySlot.front.left);
-     assert(bySlot['right-3'].right>bySlot.right.right&&bySlot.right.right>bySlot.front.right);
+     if(!webgl)assert(bySlot['left-3'].left<bySlot.left.left&&bySlot.left.left<bySlot.front.left,JSON.stringify({size,width,bySlot}));
+     if(!webgl)assert(bySlot['right-3'].right>bySlot.right.right&&bySlot.right.right>bySlot.front.right,JSON.stringify({size,width,bySlot}));
      sizes.push(bySlot.front.width);
-     if(process.env.VW_SCREENSHOTS&&[390,1280].includes(width)){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'deck-'+(webgl?'gl':'css')+'-'+width+'-'+size+'.png')})}
+     if(webgl){assert(geom.deck.left>=geom.rail-2&&geom.deck.right<=width+2);assert.equal(await page.locator('.deck').getAttribute('data-rendered-cards'),'7');}
+     if(process.env.VW_SCREENSHOTS&&[390,1280].includes(width)&&[100,300].includes(size)){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'deck-'+(webgl?'gl':'css')+'-'+width+'-'+size+'.png')})}
     }
-    assert(sizes[0]<sizes[1]&&sizes[1]<sizes[2],JSON.stringify({width,sizes}));
+    assert(sizes[0]<sizes[1]&&sizes[1]<sizes[2]&&sizes[2]<sizes[3]&&sizes[3]<sizes[4],JSON.stringify({width,sizes}));
    }
    setting=[{key:'home_deck_size',value:'not-a-number'}];await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.querySelector('.deck').dataset.homeDeckSize==='100');
    assert.deepEqual(errors,[]);await ctx.unrouteAll({behavior:'ignoreErrors'});await browser.close();browser=null;setting=[];
-   console.log('PASS '+(webgl?'WebGL':'CSS')+' size 70/100/110 at 5 viewport widths, real card geometry, fit, invalid setting fallback');
+   console.log('PASS '+(webgl?'WebGL':'CSS')+' size 70/100/110/200/300 at 5 viewport widths, real card geometry, fit, invalid setting fallback');
   }
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

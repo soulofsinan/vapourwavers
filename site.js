@@ -47,7 +47,7 @@ if(dialog){$('.close').onclick=()=>dialog.close();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const cards=all('.deck button');
 let active=0,lastMove=Date.now();
-const HOME_DWELL_MS=9000,HOME_LEAD_MS=2000;
+const HOME_DWELL_MS=6000,HOME_LEAD_MS=2000;
 const cardCount=()=>window.stageItems?.length||0;
 function showReel(index){
  const count=cardCount(),deck=$('.deck');
