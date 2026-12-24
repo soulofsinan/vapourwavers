@@ -47,10 +47,11 @@ if(dialog){$('.close').onclick=()=>dialog.close();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const cards=all('.deck button');
 let active=0,lastMove=Date.now();
+const HOME_DWELL_MS=9000,HOME_LEAD_MS=2000;
 const cardCount=()=>window.stageItems?.length||0;
 function showReel(index){
  const count=cardCount(),deck=$('.deck');
- if(deck)deck.dataset.layers=String(Math.min(7,count));
+ if(deck){deck.dataset.layers=String(Math.min(7,count));delete deck.dataset.preRoll;delete deck.dataset.preRollReady}
  active=count?((index%count)+count)%count:0;
  cards.forEach((card,i)=>{
   const available=i<count;
@@ -80,14 +81,19 @@ if(cards.length){
   // restart the dwell instead of unexpectedly jumping as soon as they end.
   const blocked=cardCount()<2||reduced.matches||document.hidden||document.body.classList.contains('paused')||dialog?.open||
    !!$('.showcase').querySelector(':focus-visible')||rect.bottom<80||rect.top>innerHeight||deck.matches(':active');
-  if(blocked){lastMove=Date.now();return}
-  if(Date.now()-lastMove>=4000)showReel(active+1);
+  if(blocked){lastMove=Date.now();delete deck.dataset.preRoll;delete deck.dataset.preRollReady;return}
+  const elapsed=Date.now()-lastMove;
+  const next=String((active+1)%cardCount());
+  if(elapsed>=HOME_DWELL_MS-HOME_LEAD_MS&&deck.dataset.preRoll!==next){deck.dataset.preRoll=next;delete deck.dataset.preRollReady}
+  // On a slow connection, give the incoming film one extra second to
+  // acquire its lead-in. Never block the carousel on unavailable media.
+  if(elapsed>=HOME_DWELL_MS&&(!window.stageItems?.[Number(next)]?.movie||deck.dataset.preRollReady===next||elapsed>=HOME_DWELL_MS+1000))showReel(active+1);
  },250);
- document.addEventListener('visibilitychange',()=>{lastMove=Date.now()});
- reduced.addEventListener('change',()=>{lastMove=Date.now()});
+ document.addEventListener('visibilitychange',()=>{lastMove=Date.now();delete deck.dataset.preRoll;delete deck.dataset.preRollReady});
+ reduced.addEventListener('change',()=>{lastMove=Date.now();delete deck.dataset.preRoll;delete deck.dataset.preRollReady});
  const pause=$('.transport .pause');
  pause.onclick=()=>{
-  const stopped=document.body.classList.toggle('paused');lastMove=Date.now();
+  const stopped=document.body.classList.toggle('paused');lastMove=Date.now();delete deck.dataset.preRoll;delete deck.dataset.preRollReady;
   siteCopy.attr(pause,'aria-label',stopped?'home_resume':'home_pause',stopped?'Resume motion':'Pause motion');
   pause.textContent=stopped?'▶':'Ⅱ';
  };

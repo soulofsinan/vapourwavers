@@ -266,7 +266,7 @@ async function mount(){
   img.onload=()=>{
    if(sheets.get(i)!==sheet)return;
    sheet.image=img;
-   if(playing?.index!==i||!playing.ready){paint(i,img);wake()}
+   if((playing?.index!==i||!playing.ready)&&(standby?.index!==i||!standby.ready)){paint(i,img);wake()}
   };
   img.onerror=()=>{if(sheets.get(i)===sheet){paint(i);wake()}};
   img.src=items[i].cover;
@@ -289,7 +289,22 @@ async function mount(){
  function release(entry){
   if(!entry)return;entry.video.pause();entry.video.removeAttribute('src');entry.video.load();
  }
- function clearStandby(){if(standby){release(standby);standby=null}}
+ function clearStandby(){if(standby){const {index,ready}=standby;release(standby);standby=null;if(ready)paint(index,sheets.get(index)?.image)}}
+ function syncPreroll(now){
+  if(!standby)return;
+  const wanted=deck.dataset.preRoll===String(standby.index);
+  if(wanted){
+   if(!standby.preroll){standby.preroll=true;standby.video.play().catch(()=>{})}
+   if(!standby.video.paused&&standby.video.currentTime>=1.8)deck.dataset.preRollReady=String(standby.index);
+   if(!standby.video.paused&&standby.video.readyState>=2&&standby.video.videoWidth&&now-standby.last>=83){
+    paint(standby.index,standby.video);standby.ready=true;standby.last=now;
+   }
+  }else if(standby.preroll){
+   standby.preroll=false;standby.video.pause();try{standby.video.currentTime=0}catch{}
+   if(standby.ready)paint(standby.index,sheets.get(standby.index)?.image);
+   standby.ready=false;
+  }
+ }
  function warmNext(index){
   const next=count>1?(index+1)%count:-1;
   if(next<0||!items[next]?.movie){clearStandby();return}
@@ -313,7 +328,7 @@ async function mount(){
    if(prepared===standby)standby=null;else clearStandby();
    stopMovie({keepFrame:true,nextVideo:prepared.video});
    playing=prepared;window.vwHomeAmbient?.setSource(prepared.video);
-   prepared.video.play().catch(()=>{});
+   if(prepared.video.paused)prepared.video.play().catch(()=>{});
    warmNext(i);
   }
   const {video}=playing;
@@ -387,6 +402,7 @@ async function mount(){
   const rendered=String(reels.reduce((total,item)=>total+Number(item.visible),0));
   if(deck.dataset.renderedCards!==rendered)deck.dataset.renderedCards=rendered;
   preview(still||!deck.classList.contains('lit')?-1:((goal%count)+count)%count,now);
+  if(!still&&deck.classList.contains('lit'))syncPreroll(now);
   // Sort by slot distance, including during a transition. A neighboring
   // frame must never cut through the surface of the foreground film.
   // Each opaque card has its own depth buffer pass so its bevel, art and
@@ -439,7 +455,7 @@ async function mount(){
   if(i!==-1&&count)goal+=wrap(i-goal);
   wake();
  });
- changes.observe(deck,{attributes:true,subtree:true,attributeFilter:['data-slot']});
+ changes.observe(deck,{attributes:true,subtree:true,attributeFilter:['data-slot','data-pre-roll']});
  changes.observe(document.body,{attributes:true,attributeFilter:['class']});
  changes.observe(document.querySelector('dialog'),{attributes:true,attributeFilter:['open']});
  reduce.addEventListener('change',wake);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMovie();wake()});
