@@ -565,7 +565,7 @@ function matching(request,row){
  for(const key of ['package_id','place','description']){q=row[key]==null?q.is(key,null):q.eq(key,row[key]);}
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
-let campaigns=[],campaignsReady=false;
+let campaigns=[],campaignsReady=false,serviceTypes=[],serviceTypesReady=false;
 let packages=[],reels=[],places=[],selectedPackage=null,selectedPackageRow=null,homeLoaded=false;
 const visiblePackage=p=>p.special_merged_into==null;
 const activePackage=p=>p.active!==false&&visiblePackage(p);
@@ -1036,13 +1036,46 @@ function updateFeaturedPreview(){
  else block.querySelector('img').removeAttribute('src');
 }
 packageForm.elements.featured.onchange=updateFeaturedPreview;
+const DEFAULT_SERVICE='00000000-0000-4000-8000-000000000101',NEW_SERVICE='__new_service__';
+function drawServiceTypeChoices(form,prefix){
+ const field=form.elements.serviceType,previous=field.value,prior=prefix==='campaign'?campaigns.find(c=>c.id===form.elements.campaign.value):selectedPackageRow;
+ options(field,[[prefix==='campaign'?'All service types':'Not specified',''],...serviceTypes.map(t=>[t.name,t.id]),['＋ Create service type…',NEW_SERVICE]]);
+ if(prior?.service_type_id&&!serviceTypes.some(t=>t.id===prior.service_type_id)){field.add(new Option('Saved service type unavailable',prior.service_type_id));field.value=prior.service_type_id;}
+ else if(previous===NEW_SERVICE)field.value=NEW_SERVICE;
+ field.disabled=!serviceTypesReady;field.title=serviceTypesReady?'':'Service types unavailable. Refresh to retry.';
+}
+function serviceTypeValue(form){
+ if(form.elements.serviceType.value===NEW_SERVICE)throw Error('Add the new service type or choose an existing option.');
+ return form.elements.serviceType.value||null;
+}
+function setupServicePicker(form,prefix,changed=()=>{}){
+ const field=form.elements.serviceType,box=$('#'+prefix+'ServiceCreate'),input=form.elements.customService;
+ let previous='';
+ field.addEventListener('change',()=>{
+  if(field.value===NEW_SERVICE){box.hidden=false;input.focus();}
+  else{previous=field.value;box.hidden=true;input.value='';changed();}
+ });
+ $('#'+prefix+'CancelService').onclick=()=>{field.value=previous;box.hidden=true;input.value='';changed()};
+ $('#'+prefix+'CreateService').onclick=()=>run(async()=>{
+  const name=input.value.trim();if(!name||name.length>60)throw Error('Enter a service type of 1–60 characters.');
+  const data=await checked(api.rpc('create_service_type',{p_name:name}));
+  const row=Array.isArray(data)?data[0]:data;
+  serviceTypes=await checked(api.from('service_types').select('*').order('name'));
+  drawServiceTypeChoices(packageForm,'package');drawServiceTypeChoices(campaignForm,'campaign');
+  field.value=row.id;previous=row.id;box.hidden=true;input.value='';changed();notify('Service type added.');
+ });
+ // Clear the inline create form when selecting a different package/campaign.
+ return value=>{field.value=value||'';previous=field.value;box.hidden=true;input.value=''};
+}
 const campaignForm=$('#campaignForm');
+const setCampaignService=setupServicePicker(campaignForm,'campaign');
+const setPackageService=setupServicePicker(packageForm,'package',()=>{updateOfferCampaignChoices();updateSeasonEdit()});
 const campaignLive=c=>Date.parse(c.ends_at)>Date.now();
 function campaignLabel(c){return c.name+(campaignLive(c)?'':' · Ended')+' · '+new Date(c.ends_at).toLocaleDateString()}
 function campaignCount(c){return packages.filter(p=>p.special_campaign_id===c.id).length}
 function chooseCampaign(){
  const f=campaignForm.elements,c=campaigns.find(c=>c.id===f.campaign.value);
- f.name.value=c?.name||'';f.days.value='';f.days.required=!c;
+ f.name.value=c?.name||'';f.days.value='';f.days.required=!c;setCampaignService(c?.service_type_id);
  $('#saveCampaign').textContent=c?'Save campaign':'Create campaign';
  $('#endCampaign').hidden=!c||!campaignLive(c);
  $('#campaignStatus').textContent=!campaignsReady?'Campaigns unavailable. Refresh to retry.':c?campaignCount(c)+' linked packages · '+(campaignLive(c)?'Ends ':'Ended ')+new Date(c.ends_at).toLocaleString():'Choose a duration of 1–365 days.';
@@ -1060,7 +1093,9 @@ campaignForm.onsubmit=e=>{e.preventDefault();run(async()=>{
  const days=f.days.value?seasonDuration(f.days):null;
  if(!c&&!days)throw Error('Enter campaign duration.');
  if(c&&campaignCount(c)>0&&!confirm('Update this campaign for all '+campaignCount(c)+' linked packages?'))return;
- const result=await checked(api.rpc('save_offer_campaign',{p_id:c?.id??null,p_name:name,p_days:days,p_expected_updated_at:c?.updated_at??null}));
+ const type=serviceTypeValue(campaignForm);
+ if(serviceTypesReady&&type&&c&&packages.some(p=>p.special_campaign_id===c.id&&p.service_type_id!==type))throw Error('Linked packages use a different service type. End their linked offers before changing this campaign.');
+ const result=await checked(api.rpc(serviceTypesReady?'save_offer_campaign_typed':'save_offer_campaign',{p_id:c?.id??null,p_name:name,p_days:days,p_expected_updated_at:c?.updated_at??null,...(serviceTypesReady?{p_service_type:type}:{})}));
  const row=Array.isArray(result)?result[0]:result;
  await refresh();f.campaign.value=row.id;chooseCampaign();notify('Campaign saved.');
 })};
@@ -1072,7 +1107,7 @@ $('#endCampaign').onclick=()=>run(async()=>{
 });
 function updateOfferCampaignChoices(){
  const f=packageForm.elements,p=selectedPackageRow;
- options(f.offerCampaign,[['Individual offer',''],...campaigns.filter(c=>campaignLive(c)||c.id===p?.special_campaign_id).map(c=>[campaignLabel(c),c.id])]);
+ options(f.offerCampaign,[['Individual offer',''],...campaigns.filter(c=>(campaignLive(c)&&(!c.service_type_id||c.service_type_id===(f.serviceType.value||null)))||c.id===p?.special_campaign_id).map(c=>[campaignLabel(c),c.id])]);
  if(p?.special_campaign_id&&!campaigns.some(c=>c.id===p.special_campaign_id))f.offerCampaign.add(new Option('Linked campaign unavailable',p.special_campaign_id));
 }
 packageForm.elements.offerCampaign.onchange=updateSeasonEdit;
@@ -1090,7 +1125,7 @@ function updateSeasonEdit(){
  $('#offerDuration').hidden=linked;f.renewDays.disabled=linked||!p;
  $('#offerCampaignInfo').hidden=!linked;
  $('#offerCampaignInfo').textContent=campaign?campaignLabel(campaign)+' · Campaign controls the deadline.':'Campaign unavailable.';
- if(linked&&(!campaign||!campaignLive(campaign)))$('#applySeason').disabled=true;
+ if(linked&&(!campaign||!campaignLive(campaign)||(campaign.service_type_id&&campaign.service_type_id!==(f.serviceType.value||null))))$('#applySeason').disabled=true;
  f.specialEvent.disabled=linked||!p||!activePackage(p);
  const eventFields=$('#specialEventFields');eventFields.hidden=!p||linked;
  if(p&&eventFields.nextElementSibling!==f.offerPrice.closest('label'))f.offerPrice.closest('label').before(eventFields);
@@ -1111,7 +1146,7 @@ function packageFormMode(){
 function clearPackage(focus=false){
  selectedPackage=null;selectedPackageRow=null;
  const f=packageForm.elements;
- f.offerCampaign.value='';f.packageName.value='';f.price.value='';f.offerPrice.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.renewDays.value='7';
+ setPackageService(serviceTypesReady?DEFAULT_SERVICE:'');f.offerCampaign.value='';f.packageName.value='';f.price.value='';f.offerPrice.value='';f.description.value='';f.specialEvent.value='';f.featured.value='';f.renewDays.value='7';
  packageFormMode();updateFeaturedPreview();
  for(const item of document.querySelectorAll('#packageList article,#expiredPackageList article,#archivedPackageList article'))item.classList.remove('active');
  if(focus){packageForm.scrollIntoView({block:'center'});f.packageName.focus({preventScroll:true})}
@@ -1139,7 +1174,7 @@ function choosePackage(p){
  if(!p){clearPackage();return}
  selectedPackage=p.id;selectedPackageRow=p;
  const f=packageForm.elements;
- updateOfferCampaignChoices();f.offerCampaign.value=p.special_campaign_id||'';
+ setPackageService(p.service_type_id);updateOfferCampaignChoices();f.offerCampaign.value=p.special_campaign_id||'';
  f.packageName.value=p.name;
  f.price.value=p.price;f.offerPrice.value=(offerLive(p)||p.special_campaign_id)?p.special_price??p.price:'';
  f.description.value=p.description||'';f.specialEvent.value=offerLive(p)?p.special_event||'':'';
@@ -1167,11 +1202,11 @@ packageForm.onsubmit=e=>{
  run(async()=>{
   const f=packageForm.elements;
   const name=f.packageName.value.trim(),description=f.description.value.trim(),reel_id=f.featured.value||null;
-  const price=wholePrice(f.price);
+  const price=wholePrice(f.price),type=serviceTypeValue(packageForm);
   if(!name||name.length>40)throw Error('Enter a package name of 1–40 characters.');
   if(description.length>500)throw Error('Description must be 500 characters or fewer.');
   if(!selectedPackageRow){
-   const result=await checked(api.rpc('create_package',{p_name:name,p_price:price,p_description:description}));
+   const result=await checked(api.rpc(serviceTypesReady?'create_package_typed':'create_package',{p_name:name,p_price:price,p_description:description,...(serviceTypesReady?{p_service_type:type}:{})}));
    const row=Array.isArray(result)?result[0]:result;
    await refresh();
    if(packageEditorFromUpload){
@@ -1185,8 +1220,11 @@ packageForm.onsubmit=e=>{
    notify('Package created. Edit this package to start a special offer.');return;
   }
   const prior=selectedPackageRow;
+  const linkedCampaign=campaigns.find(c=>c.id===prior.special_campaign_id);
+  if(serviceTypesReady&&linkedCampaign?.service_type_id&&linkedCampaign.service_type_id!==type)throw Error('This campaign requires a different service type. End the linked offer before changing the package service type.');
   if(prior.special_price!=null&&price<=prior.special_price)throw Error('End the offer first, or set a normal price higher than the special price.');
-  let update=api.from('packages').update({name,price,description,reel_id}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price).eq('description',prior.description||'').eq('active',activePackage(prior));
+  let update=api.from('packages').update({name,price,description,reel_id,...(serviceTypesReady?{service_type_id:type}:{})}).eq('id',prior.id).eq('name',prior.name).eq('price',prior.price).eq('description',prior.description||'').eq('active',activePackage(prior));
+  if(serviceTypesReady)update=prior.service_type_id?update.eq('service_type_id',prior.service_type_id):update.is('service_type_id',null);
   update=prior.reel_id?update.eq('reel_id',prior.reel_id):update.is('reel_id',null);
   update=prior.special_until?update.eq('special_until',prior.special_until):update.is('special_until',null);
   update=prior.special_price==null?update.is('special_price',null):update.eq('special_price',prior.special_price);
@@ -1199,7 +1237,7 @@ packageForm.onsubmit=e=>{
 };
 async function setSpecial(days){
  const p=selectedPackageRow,f=packageForm.elements;if(!p)return;
- if(days!=null&&(f.packageName.value.trim()!==p.name||Number(f.price.value)!==Number(p.price)||f.description.value.trim()!==(p.description||'')||(f.featured.value||null)!==(p.reel_id==null?null:String(p.reel_id))))throw Error('Save your regular package edits before updating the special offer.');
+ if(days!=null&&((serviceTypesReady&&serviceTypeValue(packageForm)!==(p.service_type_id||null))||f.packageName.value.trim()!==p.name||Number(f.price.value)!==Number(p.price)||f.description.value.trim()!==(p.description||'')||(f.featured.value||null)!==(p.reel_id==null?null:String(p.reel_id))))throw Error('Save your regular package edits before updating the special offer.');
  const campaign=f.offerCampaign.value||null;
  const shared={p_id:p.id,p_expected_until:p.special_until??null,p_expected_price:p.price,p_expected_offer:p.special_price??null};
  let result;
@@ -1402,16 +1440,17 @@ function updateUploadPackageChoices(){
 }
 async function refresh(){
  const initial=!homeLoaded;
- const [rows,offers,home,locationRows,campaignRows]=await Promise.all([
+ const [rows,offers,home,locationRows,campaignRows,serviceRows]=await Promise.all([
   checked(api.from('reels').select('*').order('sort_order').order('created_at',{ascending:false})),
   checked(api.from('packages').select('*').order('position').order('id')),
   initial?checked(api.from('homepage').select('*').eq('id',1).single()):null,
   checked(api.from('places').select('name').order('name')),
- Promise.resolve().then(()=>checked(api.from('offer_campaigns').select('*').order('ends_at',{ascending:false}))).catch(()=>null)
+ Promise.resolve().then(()=>checked(api.from('offer_campaigns').select('*').order('ends_at',{ascending:false}))).catch(()=>null),
+ Promise.resolve().then(()=>checked(api.from('service_types').select('*').order('name'))).catch(()=>null)
  ]);
- const isPackageClean=selectedPackageRow&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.offerCampaign.value||null)===(selectedPackageRow.special_campaign_id||null)&&(packageForm.elements.featured.value||null)===(selectedPackageRow.reel_id||null)&&packageForm.elements.offerPrice.value===((offerLive(selectedPackageRow)||selectedPackageRow.special_campaign_id)?String(selectedPackageRow.special_price??selectedPackageRow.price):'')&&packageForm.elements.specialEvent.value===(offerLive(selectedPackageRow)?selectedPackageRow.special_event||'':'');
+ const isPackageClean=selectedPackageRow&&(packageForm.elements.serviceType.value||null)===(selectedPackageRow.service_type_id||null)&&packageForm.elements.packageName.value===selectedPackageRow.name&&Number(packageForm.elements.price.value)===selectedPackageRow.price&&packageForm.elements.description.value===(selectedPackageRow.description||'')&&(packageForm.elements.offerCampaign.value||null)===(selectedPackageRow.special_campaign_id||null)&&(packageForm.elements.featured.value||null)===(selectedPackageRow.reel_id||null)&&packageForm.elements.offerPrice.value===((offerLive(selectedPackageRow)||selectedPackageRow.special_campaign_id)?String(selectedPackageRow.special_price??selectedPackageRow.price):'')&&packageForm.elements.specialEvent.value===(offerLive(selectedPackageRow)?selectedPackageRow.special_event||'':'');
 
- reels=rows;packages=offers;places=locationRows;campaignsReady=Array.isArray(campaignRows);campaigns=campaignRows||[];drawCampaigns();updateOfferCampaignChoices();
+ reels=rows;packages=offers;places=locationRows;campaignsReady=Array.isArray(campaignRows);campaigns=campaignRows||[];serviceTypesReady=Array.isArray(serviceRows);serviceTypes=serviceRows||[];drawServiceTypeChoices(packageForm,'package');drawServiceTypeChoices(campaignForm,'campaign');drawCampaigns();updateOfferCampaignChoices();
 
  updatePlaceChoices();drawPlaces();
  if(initial){

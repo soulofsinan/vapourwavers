@@ -595,3 +595,6 @@ nav{max-width:440px}
 .campaign-manager summary{font-weight:700;cursor:pointer}
 .campaign-manager form{display:grid;gap:12px;margin-top:12px}
 .campaign-manager p{color:var(--muted);line-height:1.4}
+.service-create{padding:12px;border:1px solid var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--bg)}
+.service-create label{flex:1 0 100%;min-width:0;margin:0}
+.service-create button{flex:1 1 auto}
