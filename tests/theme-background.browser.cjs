@@ -36,7 +36,7 @@ const mock=original.replace("if(this.action==='upsert'){for(const entry of this.
   admin=await ctx.newPage();admin.on('pageerror',e=>errors.push(e.message));
   await admin.goto(origin+'/admin/index.html');await admin.locator('#login').waitFor({state:'visible'});await admin.locator('#access [name=email]').fill('test@example.invalid');await admin.locator('#access [name=password]').fill('synthetic-password');await admin.locator('#access button.cta').click();await admin.locator('#studio').waitFor({state:'visible'});
   const pub=await ctx.newPage();pub.on('pageerror',e=>errors.push(e.message));await pub.goto(origin+'/index.html');await pub.waitForFunction(()=>document.body.dataset.seasonTheme==='default');
-  await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
+  await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
   const edit=()=>admin.locator('#editCustomTheme').click(),save=()=>admin.locator('#saveCustomTheme').click(),status=admin.locator('#themeBackgroundStatus'),file=admin.locator('#themeBackgroundFile');
   const preset=()=>admin.evaluate(()=>JSON.parse(window.__mock.db.site_copy.find(row=>row.key==='season_preset_custom')?.value||'null'));
   const uploads=()=>admin.evaluate(()=>window.__mock.log.filter(row=>row[0]==='upload'));

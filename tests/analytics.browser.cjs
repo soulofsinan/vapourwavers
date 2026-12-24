@@ -12,12 +12,12 @@ window.showFilm=id=>window.vwAnalytics.watchReel(id,video);
 </script><script src="/analytics.js" type="module"></script>`;
 const adminSource=fs.readFileSync('admin/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
 const studioSource=fs.readFileSync('admin/studio.js','utf8');
-const navHandler=studioSource.slice(studioSource.indexOf("let currentView='reels',priorView='reels';"),studioSource.indexOf("$('#accountToggle').onclick=()=>"));
+const navHandler=studioSource.slice(studioSource.indexOf("let currentView='reels',priorView='reels';"),studioSource.indexOf("function previewHome()"));
 const admin=adminSource.replace('</body>',`<script type="module">
 import {mountAnalyticsDashboard} from './analytics-dashboard.js';
-const $=s=>document.querySelector(s), refreshEngagement=()=>{};
+const $=s=>document.querySelector(s), refreshEngagement=()=>{},loadSeasonTheme=()=>{},refreshStorage=()=>{},refreshR2Storage=()=>{},refreshVideoInventory=()=>{},loadCopy=()=>{};
 ${navHandler}
-$('#studio').hidden=false;$('#sessionCheck').hidden=true;showView('reels');
+$('#studio').hidden=false;$('#sessionCheck').hidden=true;$('#accountToggle').disabled=false;showView('reels');
 window.periods=[];
 const rpc=(name,args)=>{window.periods.push([name,args.period_code]);const count={day:1,month:10,year:100,all:1000}[args.period_code];return {data:{since:'2026-12-24',visits:count,pageViews:2*count,reelViews:count,pages:[{page:'reels',total:2*count}],reels:[{name:'Portfolio reel',total:count}],devices:[{device:'phone',total:2*count}]}};};
 mountAnalyticsDashboard(document.querySelector('#analytics'),{rpc});
@@ -70,7 +70,7 @@ const server=http.createServer((req,res)=>{
   await page.getByRole('button',{name:'Disable anonymous counts'}).click();
   await page.evaluate(first=>{showFilm(first);for(let i=0;i<11;i++)step(350);},first);
   assert.equal(events.length,3);
-  await page.goto(base+'/admin/index.html');await page.getByRole('button',{name:'Analytics',exact:true}).click();
+  await page.goto(base+'/admin/index.html');await page.locator('#accountToggle').click();await page.locator('[data-settings-view=analytics]').click();
   await page.getByText('Approximate visits').waitFor();
   assert.equal(await page.locator('#reels').isVisible(),false);
   assert.equal(await page.locator('.analytics-log,.analytics-pagination').count(),0);

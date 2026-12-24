@@ -2,6 +2,14 @@
 const $=s=>document.querySelector(s);
 const api=window.studioClient(vapour.url,vapour.key);
 void import('./analytics-dashboard.js?v=44').then(m=>m.mountAnalyticsDashboard($('#analytics'),api)).catch(()=>{$('#analyticsStatus').textContent='Analytics couldn’t start. Reload Studio to try again.'});
+let bookingModule;
+function showBookingInbox(){
+ bookingModule??=import('./booking-inbox.js?v=45').then(m=>{
+  return window.vwBookingInbox=m.mountBookingInbox($('#bookings'),api);
+ }).catch(()=>{bookingModule=null;$('#bookings [role=status]').textContent='Could not open Booking Requests. Reload Studio to try again.';});
+ bookingModule.then(inbox=>{if(inbox&&currentView==='bookings'&&!$('#studio').hidden)inbox.open();});
+}
+window.vwShowBookingInbox=showBookingInbox;
 const storage=api.storage.from('films');
 const form=$('#upload'), access=$('#access'), fields=form.elements;
 const NEW_PLACE='__vapourwavers_create_new_place_in_catalog__'+String('x').repeat(121);
@@ -47,6 +55,7 @@ $('#activate').onclick=()=>{
  });
 };
 function showLogin(message,canRetry=false){
+ window.vwBookingInbox?.close();
  $('#sessionCheck').hidden=true;
  $('#studio').hidden=true;$('#out').hidden=true;$('#accountToggle').disabled=true;
  $('#login').hidden=false;
@@ -65,6 +74,7 @@ async function showStudio(){
  $('#sessionCheck').hidden=true;$('#login').hidden=true;
  $('#studio').hidden=false;$('#out').hidden=false;$('#accountToggle').disabled=false;
  $('#notice').hidden=true;
+ if(currentView==='bookings')showView('reels');
 }
 access.onsubmit=e=>{
  e.preventDefault();
@@ -578,11 +588,13 @@ function seasonDuration(field){
 const labelPrice=n=>'₹'+Number(n).toLocaleString('en-IN');
 const packageForm=$('#packageForm'),homeForm=$('#homeForm');
 let currentView='reels',priorView='reels';
+const settingsViews=new Set(['settings','home','content','seasons','analytics','places']);
 function showView(id){
- if(id==='settings'&&!['settings','home','content'].includes(currentView))priorView=currentView;
+ if(id==='settings'&&!settingsViews.has(currentView))priorView=currentView;
+ if(id!=='bookings')window.vwBookingInbox?.close();
  if($('#packageEditor').open&&id!==currentView)$('#packageEditor').close();
  currentView=id;
- $('#accountToggle').setAttribute('aria-pressed',String(id==='settings'));
+ $('#accountToggle').setAttribute('aria-pressed',String(settingsViews.has(id)));
  for(const view of document.querySelectorAll('.view'))view.hidden=view.id!==id;
  for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item.dataset.view===id));
  window.scrollTo(0,0);
@@ -590,6 +602,7 @@ function showView(id){
  if(id==='seasons')void loadSeasonTheme();
  if(id==='settings'){void refreshStorage();void refreshR2Storage();void refreshVideoInventory('supabase');void refreshVideoInventory('r2');}
  if(id==='reels')void refreshEngagement();
+ if(id==='bookings')window.vwShowBookingInbox?.();
 }
 for(const btn of document.querySelectorAll('nav button'))btn.onclick=()=>showView(btn.dataset.view);
 $('#accountToggle').onclick=()=>{if(!$('#studio').hidden)showView('settings')};

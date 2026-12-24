@@ -80,17 +80,14 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   packages=packages.map(p=>p.id===4?{...p,special_until:new Date(Date.now()+2500).toISOString()}:p);
   await page.goto(base+'gallery.html?package=4');await page.waitForFunction(()=>document.querySelectorAll('.gallery button').length===1);
   await page.waitForFunction(()=>document.querySelector('#empty').textContent.includes('no longer available'),{},{timeout:8000});assert.equal(await page.locator('.gallery button').count(),0);
-  // Date/time in actual encoded WhatsApp URL, with midnight/noon precision.
+  // Native booking fields stay on-site and never become WhatsApp URL text.
   await page.goto(base+'contact.html?package=0');
   await page.waitForFunction(()=>document.querySelector('.form select').value==='0');
-  const message=async()=>new URL(await page.locator('.form .chat').getAttribute('href')).searchParams.get('text');
-  await page.locator('input[type=date]').fill('2027-01-08');assert.match(await message(),/08\/01\/2027/);
-  await page.locator('input[type=time]').fill('00:05');assert.match(await message(),/08\/01\/2027 at 12:05 AM/);
-  await page.locator('input[type=time]').fill('12:00');assert.match(await message(),/at 12:00 PM/);
-  await page.locator('input[type=time]').fill('19:30');await page.locator('input[type=text]').fill('Calicut & venue');assert.match(await message(),/08\/01\/2027 at 7:30 PM at Calicut & venue/);
-  assert.match(await message(),/Birthday Reel · ₹2,000/);
-  await page.locator('input[type=date]').fill('');assert.match(await message(),/at 7:30 PM/);
-  await page.locator('input[type=time]').fill('');assert(!/7:30 PM/.test(await message()));
+  await page.locator('input[type=date]').fill('2027-01-08');
+  await page.locator('input[type=time]').fill('19:30');
+  await page.locator('textarea[name=notes]').fill('Calicut & venue');
+  assert.equal(await page.locator('input[type=time]').inputValue(),'19:30');
+  assert.equal(new URL(await page.locator('.numbers a.chat').getAttribute('href')).search,'');
   for(const width of [320,390,1024,1280]){
    await page.setViewportSize({width,height:844});
    const date=await page.locator('input[type=date]').boundingBox(),time=await page.locator('input[type=time]').boundingBox();
@@ -100,14 +97,14 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.goto(base+'contact.html?package=2');await page.waitForFunction(()=>document.querySelector('.form select').value==='2');
   assert(await page.locator('.booking-offer').isVisible());assert.equal(await page.locator('.booking-offer-price').textContent(),'Special price · ₹1,200');
   assert.match(await page.locator('.booking-offer-advance').textContent(),/₹120/);assert.match(await page.locator('.booking-offer-validity').textContent(),/1 year from booking/);
-  assert.match(await message(),/claim the offer at ₹1,200 with a 10% advance of ₹120/);
-  await page.locator('.form select').selectOption('0');assert(await page.locator('.booking-offer').isHidden());assert(!/10% advance/.test(await message()));
+  assert.match(await page.locator('.booking-offer-validity').textContent(),/does not reserve the offer/);
+  await page.locator('.form select').selectOption('0');assert(await page.locator('.booking-offer').isHidden());
   await page.setViewportSize({width:390,height:844});
   packages=packages.map(p=>p.id===2?{...p,price:999,special_until:new Date(Date.now()+4000).toISOString()}:p);
   await page.goto(base+'contact.html?package=2');await page.waitForFunction(()=>document.querySelector('.form select').value==='2');
   assert.match(await page.locator('.booking-offer-advance').textContent(),/₹99.90/);
   if(process.env.VW_SCREENSHOTS)await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'contact-offer-mobile.png')});
-  await page.waitForFunction(()=>document.querySelector('.booking-offer').hidden,{},{timeout:8000});assert(!/10% advance/.test(await message()));
+  await page.waitForFunction(()=>document.querySelector('.booking-offer').hidden,{},{timeout:8000});
   // A single in-place offer retains its package and exact gallery filter after expiry.
   packages=[{...p(0,'Birthday Reel',1599),reel_id:'featured-base',special_price:999,special_until:new Date(Date.now()+4500).toISOString(),special_event:'Christmas Special'},p(1,'School Reel',1199),{...p(2,'Birthday Reel',999),active:false,special_merged_into:0}];
   await page.goto(base+'packages.html');await page.waitForFunction(()=>document.querySelectorAll('.package-row').length===2);

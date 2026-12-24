@@ -70,7 +70,7 @@ window.vwCopyDefaults = {
  packages_heading:{group:'Packages',label:'Packages page title',value:'Packages',max:45},
  packages_gallery_button:{group:'Packages',label:'Package Gallery button',value:'Gallery',max:30},
  packages_gallery_aria:{group:'Packages',label:'Package Gallery accessibility label',value:'View gallery for',max:45},
- packages_intro:{group:'Packages',label:'Packages description',value:'Choose a reel to ask about availability on WhatsApp.',max:300,multiline:true},
+ packages_intro:{group:'Packages',label:'Packages description',value:'Choose a package to request a booking.',max:300,multiline:true},
  packages_chat:{group:'Packages',label:'Chat button',value:'Chat on WhatsApp',max:35},
  packages_share_button:{group:"Packages & sharing",label:"Share packages button",value:"Share packages",max:180},
  packages_share_title:{group:"Packages & sharing",label:"Share dialog heading",value:"Share packages",max:180},
@@ -108,7 +108,7 @@ window.vwCopyDefaults = {
  contact_location_label:{group:'Contact',label:'Location field',value:'Location',max:35},
  contact_location_placeholder:{group:'Contact',label:'Location placeholder',value:'Town or venue',max:60},
  contact_phone:{group:'Contact',label:'Call and WhatsApp number (include country code)',value:'+91 97469 68953',max:24,phone:true},
- contact_no_packages:{group:'Contact',label:'No packages available',value:'No listed packages right now. You can still send a general enquiry.',max:180},
+ contact_no_packages:{group:'Contact',label:'No packages available',value:'No packages are listed right now. Use the separate contact links for general enquiries.',max:180},
  reels_description:{group:'Reels viewer',label:'Description control',value:'Description',max:35},
  reels_intro:{group:'Reels viewer',label:'Reels introduction',value:'Watch every published film.',max:180},
  reels_loading:{group:'Reels viewer',label:'Reels loading',value:'Loading reels…',max:100},
@@ -168,7 +168,7 @@ window.vwCopyDefaults = {
  films_unavailable:{group:'System messages',label:'Films unavailable',value:'Films are temporarily unavailable.',max:160},
  prices_unavailable:{group:'System messages',label:'Prices unavailable',value:'Prices unavailable. Contact us for a quote.',max:180},
  gallery_unavailable:{group:'System messages',label:'Gallery unavailable',value:'Unable to load videos. Refresh to try again.',max:180},
- booking_unavailable:{group:'System messages',label:'Booking packages unavailable',value:'Packages unavailable. You can still send a general enquiry.',max:180},
+ booking_unavailable:{group:'System messages',label:'Booking packages unavailable',value:'Packages unavailable. Use the separate contact links for general enquiries.',max:180},
  playback_unavailable:{group:'System messages',label:'Playback unavailable',value:'Playback unavailable. Try another browser.',max:160},
  preview_unavailable:{group:'System messages',label:'Thumbnail unavailable',value:'Preview unavailable',max:80}
 };

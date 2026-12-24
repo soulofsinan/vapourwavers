@@ -145,7 +145,7 @@ const rows=[
  await page.getByRole('button',{name:'Events',exact:true}).click();assert.equal(await page.locator('.gallery button').count(),1);assert.equal(await page.locator('#gallery-active-filters').textContent(),'2');await page.locator('#gallery-toggle-filters').click();assert(await page.locator('#gallery-filter-panel').isHidden());assert.equal(await page.locator('.gallery button').count(),1);
  await page.locator('#search').fill('invalid');assert.equal(await page.locator('.gallery button').count(),0);assert.match(await page.locator('#empty').textContent(),/No videos match/);
  await page.goto(base+'packages.html');await page.locator('.rows a').first().waitFor();assert.equal(await page.locator('.rows a').count(),9);assert.match(await page.locator('.rows a').last().textContent(),/Updated Package.*₹1,001/);
- await page.goto(base+'contact.html?package=0');await page.waitForFunction(()=>document.querySelector('.form select').options.length===10);assert.equal(await page.locator('.form select').inputValue(),'0');assert.match(decodeURIComponent(await page.locator('.chat').last().getAttribute('href')),/Updated Package · ₹1,001/);
+ await page.goto(base+'contact.html?package=0');await page.waitForFunction(()=>document.querySelector('.form select').options.length===10);assert.equal(await page.locator('.form select').inputValue(),'0');assert.match(await page.locator('.form select option:checked').textContent(),/Updated Package · ₹1,001/);
 
  // The active catalog may be any size. Archived rows must not appear, but
  // their published films stay in the gallery and remain playable.
@@ -279,9 +279,9 @@ const rows=[
  await page.goto(base+'contact.html?package=42');await page.waitForFunction(()=>document.querySelector('a[href^="tel:"]').href==='tel:+447700900123');
  assert.equal(await page.locator('.logo .copy-inline').textContent(),'<img src=x onerror=alert(1)>');assert.equal(await page.locator('.logo img').count(),0);
  await page.waitForFunction(()=>document.querySelector('.form select').value==='42');
- assert.equal(await page.locator('.form select option').first().textContent(),'Ask anything');
- assert.match(await page.locator('.chat').last().getAttribute('href'),/^https:\/\/wa\.me\/447700900123\?/);
- assert.match(await page.locator('header .cta').getAttribute('href'),/^https:\/\/wa\.me\/447700900123\?/);
+ assert.equal(await page.locator('.form select option').first().textContent(),'Choose a package');
+ assert.equal(await page.locator('.chat').last().getAttribute('href'),'https://wa.me/447700900123');
+ assert.equal(await page.locator('header .cta').getAttribute('href'),'contact.html#booking');
  assert.equal(await page.locator('nav a[href="reels.html"]').textContent(),'Film Feed');
  await page.goto(base);await wait();await page.getByRole('button',{name:'About the studio'}).click();assert.equal(await page.locator('#home-about').innerText(),'Updated description');
  await page.goto(base+'gallery.html');await page.waitForFunction(()=>document.querySelector('h1').textContent==='Our edited gallery');

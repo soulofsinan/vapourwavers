@@ -77,3 +77,9 @@ total. No daily history of older visitors is retained and no paid cron is
 needed. Older period buckets may remain until new traffic arrives, but reports
 read only current requested period or lifetime counters. All-time aggregate
 totals do not include old v42 opt-in tracking records.
+
+### Booking requests (free-plan deployment)
+
+Apply `src/booking-requests.sql` once to the existing Supabase project before publishing the booking UI. It assumes the current in-place package offers schema. Leave `booking_private` out of Data API exposed schemas. The site uses only a publishable key to submit; viewing and changing request status require an existing verified Studio editor. Do not add service keys to the site.
+
+A submitted request is not a confirmed booking, takes no payment and sends no automatic message. Studio shows the price at the time of request and leaves client contact to its Call button. General WhatsApp contact remains separate. The anonymous endpoint has a site-wide per-minute/day cap, a per-number cap and a bounded inbox. The migration prunes closed requests whose shoot date has passed after 90 days, and other unconfirmed past-shoot requests after 365 days, during subsequent submissions. Confirmed and upcoming requests are never automatically deleted; it does not install a paid job.

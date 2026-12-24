@@ -38,7 +38,7 @@ const mock=original.replace(' db.reel_comments='," const presetRows=JSON.parse(l
   admin=await ctx.newPage();admin.on('pageerror',e=>errors.push(e.message));
   await admin.goto(origin+'/admin/index.html');await admin.locator('#login').waitFor({state:'visible'});await admin.locator('#access [name=email]').fill('test@example.invalid');await admin.locator('#access [name=password]').fill('synthetic-password');await admin.locator('#access button.cta').click();await admin.locator('#studio').waitFor({state:'visible'});
   const pub=await ctx.newPage();pub.on('pageerror',e=>errors.push(e.message));await pub.goto(origin+'/index.html');await pub.waitForFunction(()=>document.body.dataset.seasonTheme==='christmas');
-  const seasons=async()=>{await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('is active'))};
+  const seasons=async()=>{await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('is active'))};
   await seasons();
   assert.equal(await admin.locator('#customThemeTitle').innerText(),'My theme');
   assert.equal(await admin.locator('[data-theme=christmas]').innerText(),'Active theme');

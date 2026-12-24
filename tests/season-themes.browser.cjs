@@ -45,7 +45,7 @@ const mock=original.replace(' db.reel_comments='," for(const [key,value] of Obje
   publicPage=await ctx.newPage();publicPage.on('pageerror',e=>errors.push(e.message));
   await publicPage.goto(origin+'/index.html');await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='default');
   assert.equal(await publicPage.locator('.season-banner').count(),0);
-  await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
+  await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
   assert.equal(await admin.locator('.theme-card').count(),4);
   assert.equal(await admin.locator('[data-theme-card=default] .theme-apply').getAttribute('aria-pressed'),'true');
   for(const width of [320,390,1024,1280]){
@@ -84,7 +84,7 @@ const mock=original.replace(' db.reel_comments='," for(const [key,value] of Obje
   assert.match(await admin.locator('#seasonStatus').textContent(),/Regular package/);
   assert.match(await admin.locator('#websiteThemeStatus').textContent(),/Christmas is active/);
   await admin.locator('#closePackageEditor').click();
-  await admin.getByRole('button',{name:'Seasons',exact:true}).click();
+  await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();
   await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Christmas is active'));
   await admin.locator('[data-theme=new-year]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('New Year is active'));
   await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='new-year',{},{timeout:6000});
@@ -108,7 +108,7 @@ const mock=original.replace(' db.reel_comments='," for(const [key,value] of Obje
   if(process.env.VW_SCREENSHOTS)await publicPage.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'fireworks-phone.png')});
   await publicPage.emulateMedia({reducedMotion:'reduce'});
   await admin.reload();await admin.locator('#studio').waitFor({state:'visible'});
-  await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('New Year is active'));
+  await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('New Year is active'));
   await admin.evaluate(()=>{window.__mock.failSeason=true});await admin.locator('[data-theme=default]').click();
   await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Could not verify'));
   assert.equal(await admin.evaluate(()=>window.__mock.db.site_copy.find(r=>r.key==='season_theme').value),'new-year');
@@ -133,7 +133,7 @@ const mock=original.replace(' db.reel_comments='," for(const [key,value] of Obje
   await admin.locator('[data-theme=default]').click();await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='default');
   assert.equal(await publicPage.locator('.season-motion').count(),0);assert.equal(await publicPage.locator('.season-year').count(),0);
   assert.equal(await publicPage.locator('body').evaluate(e=>e.style.getPropertyValue('--custom-background')),'');
-  await admin.reload();await admin.locator('#studio').waitFor({state:'visible'});await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
+  await admin.reload();await admin.locator('#studio').waitFor({state:'visible'});await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
   assert.equal(await admin.locator('#customThemeTitle').textContent(),'Onam celebration');
   await admin.locator('[data-theme=custom]').click();await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='custom');
   assert.equal(await publicPage.locator('.season-banner-label').textContent(),'Happy Onam <script>');

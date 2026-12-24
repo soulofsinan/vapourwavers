@@ -1,0 +1,10 @@
+#studio>nav{grid-template-columns:repeat(4,minmax(0,1fr));max-width:500px}
+#studio>nav button{white-space:normal}
+@media(max-width:850px){#studio>nav{max-width:none}}
+.booking-inbox-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.75rem;margin:1rem 0}
+.booking-inbox-list article{border:1px solid var(--line,#765384);border-radius:1rem;padding:1rem;min-width:0;overflow-wrap:anywhere;background:#ffffff08}
+.booking-inbox-list article header{position:static;display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem;background:none;min-height:0;padding:0;border:0}
+.booking-inbox-list h2{font-size:1.15rem;margin:0}
+.booking-inbox-list article p{margin:.55rem 0;white-space:pre-wrap}
+.booking-state{border:1px solid currentColor;border-radius:999px;padding:.15rem .55rem;font-size:.8rem}
+.booking-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}

@@ -45,7 +45,7 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   publicPage=await ctx.newPage();publicPage.on('pageerror',e=>errors.push(e.message));
   await publicPage.goto(origin+'/index.html');await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='default');
   assert.equal(await publicPage.locator('.season-banner').count(),0);
-  await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
+  await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
   const stylePairs=[['none','None'],['snow','Falling Snow'],['fireworks','Fireworks'],['rose-petals','Rose Petals'],['marigold','Marigold Flowers'],['diyas','Diwali Diyas'],['rangoli','Rangoli Bloom'],['confetti','Celebration Confetti'],['sparkles','Golden Sparkles'],['crescent-stars','Crescent & Stars']];
   assert.deepEqual(await admin.locator('#customThemeForm [name=effect] option').evaluateAll(a=>a.map(e=>[e.value,e.textContent])),stylePairs);
   if(process.env.VW_SCREENSHOTS)fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});
@@ -88,7 +88,7 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   }
   assert.equal(await admin.evaluate(()=>JSON.stringify(window.__mock.db.packages)),beforePackages);
   assert.equal(await admin.evaluate(()=>window.__mock.db.site_copy.filter(r=>r.key==='season_custom').length),1);
-  await admin.reload();await admin.locator('#studio').waitFor({state:'visible'});await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Crescent'));
+  await admin.reload();await admin.locator('#studio').waitFor({state:'visible'});await admin.locator('#accountToggle').click();await admin.locator('[data-settings-view=seasons]').click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Crescent'));
   await admin.locator('#editCustomTheme').click();assert.equal(await admin.locator('#customThemeForm [name=effect]').inputValue(),'crescent-stars');await admin.locator('#cancelCustomTheme').click();
   await admin.locator('[data-theme=default]').click();await publicPage.waitForFunction(()=>document.body.dataset.seasonTheme==='default');assert.equal(await publicPage.locator('body > .season-motion').count(),0);
   await admin.evaluate(()=>{window.__mock.db.site_copy.find(r=>r.key==='season_theme').value='custom';const row=window.__mock.db.site_copy.find(r=>r.key==='season_custom');row.value=JSON.stringify({...JSON.parse(row.value),effect:'<script>'});localStorage.setItem('vw.season.changed',Date.now().toString())});

@@ -93,7 +93,7 @@ const mock=String.raw`
   });
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   const getDB=()=>page.evaluate(()=>window.__mock.db);
-  await page.locator('[data-view=places]').click();
+  await page.locator('#accountToggle').click();await page.locator('[data-settings-view=places]').click();
   await page.locator('#placeForm [name=placeName]').fill('Remove unused');await page.locator('#placeForm button[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('#placeList').textContent.includes('Remove unused'));
   page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Delete Remove unused',exact:true}).click();assert(await page.getByRole('button',{name:'Delete Remove unused',exact:true}).isVisible());
@@ -102,7 +102,7 @@ const mock=String.raw`
   await page.locator('#placeForm [name=placeName]').fill('Used place');await page.locator('#placeForm button[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('#placeList').textContent.includes('Used place'));
   await page.evaluate(()=>{window.__mock.db.reels[0].place='Used place'});
-  await page.reload();await page.locator('#studio').waitFor({state:'visible'});await page.locator('[data-view=places]').click();
+  await page.reload();await page.locator('#studio').waitFor({state:'visible'});await page.locator('#accountToggle').click();await page.locator('[data-settings-view=places]').click();
   // Mock database is page-local, so create a persistent test via normal Studio inputs instead.
   await page.locator('#placeForm [name=placeName]').fill('Used place');await page.locator('#placeForm button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#placeList').textContent.includes('Used place'));
   await page.evaluate(()=>{window.__mock.db.reels[0].place='Used place';window.__mock.db.places.push({name:'Refresh trigger'})});

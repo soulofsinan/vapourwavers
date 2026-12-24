@@ -164,7 +164,7 @@
  function packageList(items){
   if(!packagesReady)return;
   window.updateChoices?.(items);
-  if(booking){if(items.length)siteCopy.clear($('.booking-status'));else siteCopy.bind($('.booking-status'),'contact_no_packages','No listed packages right now. You can still send a general enquiry.')}
+  if(booking){if(items.length)siteCopy.clear($('.booking-status'));else siteCopy.bind($('.booking-status'),'contact_no_packages','No packages are listed right now. Use the separate contact links for general enquiries.')}
   if(!rows)return;
   rows.setAttribute('aria-busy','false');rows.replaceChildren();
   if(!items.length){
@@ -323,7 +323,7 @@
      list=publicPackages(packResult.value);packagesReady=true;
     }else if(!packagesReady){
      if(rows){rows.replaceChildren();const error=document.createElement('p');error.setAttribute('role','status');siteCopy.bind(error,'prices_unavailable','Prices unavailable. Contact us for a quote.');rows.append(error);rows.setAttribute('aria-busy','false')}
-     if(booking)siteCopy.bind($('.booking-status'),'booking_unavailable','Packages unavailable. You can still send a general enquiry.');
+     if(booking)siteCopy.bind($('.booking-status'),'booking_unavailable','Packages unavailable. Use the separate contact links for general enquiries.');
     }
    }
    if(needFilms){
