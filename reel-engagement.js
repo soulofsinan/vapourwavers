@@ -80,15 +80,22 @@
   panel.style.setProperty('--engagement-viewport-height',(vv?.height||window.innerHeight)+'px');
   panel.style.setProperty('--engagement-keyboard-offset',Math.max(0,window.innerHeight-(vv?.height||window.innerHeight)-(vv?.offsetTop||0))+'px');
  }
- like.addEventListener('click',async()=>{
-  if(like.disabled||!current)return;
-  const target=id,desired=!current.liked;pendingLikes.add(target);controls();setText(notice,'');
+ async function setLiked(desired,target=id){
+  if(target!==id||!vwEngagement.validId(target)||!writeable||pendingLikes.has(target))return false;
+  // Double tap is an idempotent LIKE, while the explicit button still toggles.
+  if(current?.liked===desired)return desired;
+  // An intentional double tap may arrive during an initial count refresh.
+  // Invalidate that read before the idempotent write, then re-read if needed.
+  if(loading){sequence++;loading=false}
+  pendingLikes.add(target);controls();setText(notice,'');
   try{
    const result=await vwEngagement.like(target,desired);
    if(id===target&&current){current={...current,...result};controls()}
-  }catch(error){if(id===target)inform(error.rateLimited?'engagement_rate':'engagement_like_error')}
+   return result.liked===desired;
+  }catch(error){if(id===target)inform(error.rateLimited?'engagement_rate':'engagement_like_error');return false}
   finally{pendingLikes.delete(target);if(id===target){controls();if(!current)read()}}
- });
+ }
+ like.addEventListener('click',()=>{if(!like.disabled&&current)void setLiked(!current.liked)});
  comments.addEventListener('click',open);close.addEventListener('click',()=>panel.close());
  panel.addEventListener('click',event=>{if(event.target===panel){const r=panel.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)panel.close()}});
  panel.addEventListener('close',()=>{if(id)comments.focus({preventScroll:true})});
@@ -109,6 +116,6 @@
  });
  window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);window.addEventListener('resize',viewport);viewport();
  window.addEventListener('sitecopychange',controls);
- window.reelEngagement={select,refresh:()=>{if(id&&!loading&&!panel.open)read({showError:false})},isOpen:()=>panel.open};
+ window.reelEngagement={select,refresh:()=>{if(id&&!loading&&!panel.open)read({showError:false})},isOpen:()=>panel.open,likeOnly:target=>setLiked(true,target)};
  controls();
 })();

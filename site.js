@@ -1,8 +1,9 @@
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
 
-// Touch-first public navigation; the desktop header remains unchanged.
+// One icon navigation, rendered as a desktop/tablet rail or a phone dock.
 const touchLayout=matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1366px)');
+const railLayout=matchMedia('(min-width: 761px) and (pointer: fine), (min-width: 740px) and (min-height: 600px)');
 const navIcons={
  nav_home:'<path d="m3 10 9-7 9 7v10H15v-6H9v6H3z"/>',
  nav_gallery:'<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
@@ -20,9 +21,9 @@ for(const source of all('header #nav a[data-copy]')){
  link.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+navIcons[key]+'</svg>';
  const label=document.createElement('span');siteCopy.bind(label,key,source.textContent);link.append(label);mobileNav.append(link);
 }
-document.body.append(mobileNav);
-function markTouchLayout(){document.body.classList.toggle('touch-layout',touchLayout.matches)}
-touchLayout.addEventListener('change',markTouchLayout);markTouchLayout();
+$('header').after(mobileNav);
+function markTouchLayout(){document.body.classList.toggle('touch-layout',touchLayout.matches);document.body.classList.toggle('rail-layout',railLayout.matches)}
+touchLayout.addEventListener('change',markTouchLayout);railLayout.addEventListener('change',markTouchLayout);markTouchLayout();
 
 const aboutToggle=$('.about-toggle');
 if(aboutToggle){

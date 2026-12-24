@@ -55,7 +55,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   for(const [width,height] of [[390,844],[1024,1366],[1366,1024]]){
    const {page,ctx}=await open({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
    const g=await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect().toJSON();return{v:r('.reel-surface'),bar:r('.mobile-nav'),feed:r('.reel-feed'),body:document.body.className}});
-   assert(g.body.includes('touch-layout'));assert.equal(Math.round(g.v.width),width);assert.equal(g.feed.bottom,g.bar.top);assert.equal(g.bar.bottom,height);assert(await page.locator('.reel-nav').isHidden());
+   assert(g.body.includes('touch-layout'));const tablet=width>=740;assert.equal(g.body.includes('rail-layout'),tablet);assert.equal(Math.round(g.v.width),width-(tablet?78:0));assert.equal(Math.round(g.v.left),tablet?78:0);assert.equal(g.feed.bottom,tablet?height:g.bar.top);assert.equal(g.bar.bottom,height);assert(await page.locator('.reel-nav').isHidden());
    await page.locator('.reel-feed').evaluate(e=>e.scrollTop=e.scrollTop>e.clientHeight/2?0:e.clientHeight);
    await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Wedding Film');
    await ctx.close();

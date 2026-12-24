@@ -5,6 +5,9 @@
  const title=$('.reel-title'),category=$('.reel-category'),price=$('.reel-price'),count=$('.reel-count');
  const previous=$('.reel-previous'),next=$('.reel-next'),retry=$('.reel-retry'),state=$('#reel-state');
  const play=$('.reel-play'),mute=$('.reel-mute'),share=$('.reel-share'),toast=$('.reel-toast'),progress=$('.reel-progress'),seek=$('#reel-seek'),time=$('.reel-clock');
+ const heart=document.createElement('div');heart.className='reel-double-heart';heart.hidden=true;heart.setAttribute('aria-hidden','true');
+ heart.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/></svg>';
+ surface.append(heart);
  const feed=document.createElement('div');feed.className='reel-feed';feed.setAttribute('role','region');feed.setAttribute('aria-label','Scrolling reels');
  let slides=[],slideSignature='',scrollFrame=0,resizeFrame=0,offerTimer=0,offerSignature='';
  const initialId=new URLSearchParams(location.search).get('reel');
@@ -123,13 +126,14 @@
  }
  function render(index,updateURL=true,fromScroll=false){
   if(!films.length){
-   currentId=null;currentIndex=0;clearMedia();watchAnalytics();theater.hidden=true;window.reelEngagement?.select(null);
+   cancelTap();hideHeart();currentId=null;currentIndex=0;clearMedia();watchAnalytics();theater.hidden=true;window.reelEngagement?.select(null);
    setState('reels_empty');return;
   }
   const normalized=((index%films.length)+films.length)%films.length;
   const oldIndex=currentIndex,oldId=currentId;
   currentIndex=normalized;const reel=films[normalized];currentId=reel.id;window.reelEngagement?.select(currentId);
   if(oldId&&oldId!==currentId){
+   cancelTap();hideHeart();
    surface.classList.remove('reel-enter-next','reel-enter-prev');
    if(!reduced.matches){void surface.offsetWidth;surface.classList.add(normalized>=oldIndex?'reel-enter-next':'reel-enter-prev')}
   }
@@ -192,8 +196,9 @@
   }catch(error){if(!ready)setState('reels_error',true);console.warn('Reels unavailable',error)}
   finally{busy=false;retry.disabled=false}
  }
- play.addEventListener('click',togglePlay);
+ play.addEventListener('click',()=>{cancelTap();togglePlay()});
  mute.addEventListener('click',()=>{
+  cancelTap();
   if(player instanceof HTMLVideoElement){soundMuted=!player.muted;player.muted=soundMuted;updateControls();if(player.paused&&!userPaused)requestPlay(player)}
  });
  share.addEventListener('click',async()=>{
@@ -207,34 +212,80 @@
   }catch(error){if(error.name!=='AbortError')window.prompt(siteCopy.get('reels_share','Share reel'),url)}
  });
  seek.addEventListener('input',()=>{
+  cancelTap();
   if(player instanceof HTMLVideoElement&&Number.isFinite(player.duration)&&player.duration>0){
    player.currentTime=Number(seek.value)*player.duration/100;updateControls()
   }
  });
  previous.addEventListener('click',()=>step(-1));next.addEventListener('click',()=>step(1));retry.addEventListener('click',sync);
- let pointer=null,swiped=false;
+ const tapDelay=300,tapDistance=56;
+ let pointer=null,swiped=false,pendingTap=null,heartTimer=0,heartEpoch=0;
+ const interactive=target=>target.closest?.('button,a,input,iframe,summary,.reel-description');
+ function hideHeart(){heartEpoch++;clearTimeout(heartTimer);heart.hidden=true;heart.classList.remove('show')}
+ function showHeart(){
+  clearTimeout(heartTimer);heart.hidden=false;heart.classList.remove('show');
+  void heart.offsetWidth;heart.classList.add('show');
+  heartTimer=setTimeout(()=>{heart.hidden=true;heart.classList.remove('show')},700);
+ }
+ function cancelTap(){if(pendingTap){clearTimeout(pendingTap.timer);pendingTap=null}}
+ function pauseVideo(video){
+  if(player!==video)return;
+  userPaused=true;playAttempt++;video.autoplay=false;video.pause();
+ }
+ function finishTap(tap){
+  if(!tap||tap.id!==currentId||tap.video!==player)return;
+  // Playing video waits briefly for a possible second tap. Starting a paused
+  // video happens in the original gesture so Safari can authorize playback.
+  if(!tap.wasPaused&&!player.paused)pauseVideo(player);
+ }
+ function beginTap(e){
+  const video=player,tap={id:currentId,video,x:e.clientX,y:e.clientY,at:performance.now(),wasPaused:video.paused,priorPaused:userPaused};
+  pendingTap=tap;
+  if(tap.wasPaused)togglePlay();
+  tap.timer=setTimeout(()=>{if(pendingTap===tap){pendingTap=null;finishTap(tap)}},tapDelay);
+ }
+ async function likeGesture(tap){
+  if(tap.wasPaused&&player===tap.video){
+   // The first click was an authorized Play gesture. Once a double tap is
+   // recognized, restore the pre-gesture paused state without another toggle.
+   playAttempt++;userPaused=tap.priorPaused;player.autoplay=false;player.pause();
+  }
+  const epoch=++heartEpoch,target=tap.id;
+  if(await window.reelEngagement?.likeOnly(target)&&currentId===target&&heartEpoch===epoch)showHeart();
+ }
  surface.addEventListener('pointerdown',e=>{
-  if(touchLayout.matches||!e.isPrimary||e.target.closest('button,a,input,iframe,summary,.reel-description'))return;
+  if(!e.isPrimary||e.button!==0){pointer=null;swiped=true;cancelTap();return}
+  if(interactive(e.target)){pointer=null;swiped=false;cancelTap();return}
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY};swiped=false;
  });
+ surface.addEventListener('pointermove',e=>{
+  if(pointer?.id!==e.pointerId)return;
+  if(Math.max(Math.abs(e.clientX-pointer.x),Math.abs(e.clientY-pointer.y))>12){swiped=true;cancelTap()}
+ },{passive:true});
  surface.addEventListener('pointerup',e=>{
   if(pointer?.id!==e.pointerId)return;
   const x=e.clientX-pointer.x,y=e.clientY-pointer.y;pointer=null;
-  if(Math.max(Math.abs(x),Math.abs(y))>45){
-   swiped=true;step((Math.abs(y)>=Math.abs(x)?y:x)<0?1:-1);
-  }
+  if(Math.max(Math.abs(x),Math.abs(y))>12){swiped=true;cancelTap()}
+  if(!touchLayout.matches&&Math.max(Math.abs(x),Math.abs(y))>45)step((Math.abs(y)>=Math.abs(x)?y:x)<0?1:-1);
  });
- surface.addEventListener('pointercancel',()=>{pointer=null;swiped=false});
+ surface.addEventListener('pointercancel',()=>{pointer=null;swiped=true;cancelTap()});
  surface.addEventListener('click',e=>{
   if(swiped){swiped=false;return}
-  if(!e.target.closest('button,a,input,iframe,summary,.reel-description'))togglePlay();
+  if(interactive(e.target)||!(player instanceof HTMLVideoElement)||!currentId||window.reelEngagement?.isOpen())return;
+  if(!e.target.closest?.('.reel-media')){cancelTap();togglePlay();return}
+  const tap=pendingTap;
+  if(tap&&tap.id===currentId&&tap.video===player&&performance.now()-tap.at<=tapDelay&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=tapDistance){
+   cancelTap();void likeGesture(tap);return;
+  }
+  if(tap){cancelTap();finishTap(tap)}
+  beginTap(e);
  });
  document.addEventListener('keydown',e=>{
   if(theater.hidden||window.reelEngagement?.isOpen()||e.target.closest?.('input,select,textarea,[contenteditable]'))return;
   if(['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].includes(e.key)){
    e.preventDefault();step(['ArrowDown','ArrowRight'].includes(e.key)?1:-1);
   }else if(e.key===' '&&!e.target.closest?.('button,a')){
-   e.preventDefault();togglePlay();
+   e.preventDefault();cancelTap();togglePlay();
   }
  });
  let lastWheel=0;
@@ -258,7 +309,7 @@
  touchLayout.addEventListener('change',()=>{if(ready&&films.length)layoutFeed(currentIndex)});
  window.addEventListener('resize',resizeFeed);
  function pauseInBackground(){
-  playAttempt++;
+  cancelTap();hideHeart();playAttempt++;
   if(player instanceof HTMLVideoElement){player.autoplay=false;player.pause()}
   // Browser/YouTube handles its own media state; don't send pause commands
   // that we cannot distinguish from explicit user pauses in the iframe.
