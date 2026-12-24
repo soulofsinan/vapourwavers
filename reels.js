@@ -19,6 +19,48 @@
  document.addEventListener('vw-analytics-ready',watchAnalytics);
  let soundMuted=false,userPaused=false,videoElement=null,playAttempt=0;
  const fmt=s=>Number.isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+ // A landscape upload has a fitted phone viewport of its own. Measure the
+ // actual caption and action rail, so a long title, active offer, keyboard,
+ // or viewport rotation cannot cause the upright controls to cover the film.
+ const overlay=$('.reel-overlay'),topBar=$('.reel-top'),actions=$('.reel-action-stack');
+ let landscapeFrame=0;
+ function fitLandscape(){
+  landscapeFrame=0;
+  if(!surface.classList.contains('landscape-video')||!touchLayout.matches||railLayout.matches||!(player instanceof HTMLVideoElement))return;
+  const ratio=player.videoWidth/player.videoHeight,w=surface.clientWidth,h=surface.clientHeight;
+  if(!(ratio>1&&w&&h))return;
+  const bounds=surface.getBoundingClientRect(),top=topBar.getBoundingClientRect(),caption=title.getBoundingClientRect(),stack=actions.getBoundingClientRect();
+  const inset=getComputedStyle(topBar);
+  const margin=Math.max(10,parseFloat(inset.paddingLeft)||0,parseFloat(inset.paddingRight)||0);
+  const first=Math.max(8,top.bottom-bounds.top+8);
+  const last=Math.min(h,caption.top-bounds.top-14);
+  const availableWidth=Math.max(0,w-2*margin);
+  const railVisible=stack.width>0&&stack.height>0;
+  // Prefer a large, centered picture above the rail. On shorter or
+  // horizontal screens, a narrower centered picture beside it can use more
+  // of the available height. Both options keep a clear 10px action gutter.
+  const wideEnd=railVisible?Math.min(last,stack.top-bounds.top-10):last;
+  const wide=Math.min(availableWidth,Math.max(0,wideEnd-first)*ratio);
+  const besideLimit=railVisible?Math.max(0,2*(stack.left-bounds.left-w/2-10)):availableWidth;
+  const beside=Math.min(availableWidth,besideLimit,Math.max(0,last-first)*ratio);
+  const useWide=wide>=beside,end=useWide?wideEnd:last,width=Math.max(1,useWide?wide:beside),height=width/ratio;
+  const y=Math.max(first,Math.min(h*.47-height/2,end-height));
+  surface.style.setProperty('--landscape-film-width',width+'px');
+  surface.style.setProperty('--landscape-film-height',height+'px');
+  surface.style.setProperty('--landscape-film-top',y+'px');
+ }
+ function queueLandscapeFit(){if(!landscapeFrame)landscapeFrame=requestAnimationFrame(fitLandscape)}
+ function markVideoShape(video){
+  if(player!==video||!video.videoWidth||!video.videoHeight)return;
+  surface.classList.toggle('portrait-video',video.videoHeight>video.videoWidth);
+  surface.classList.toggle('landscape-video',video.videoWidth>video.videoHeight);
+  queueLandscapeFit();
+ }
+ const landscapeResize=new ResizeObserver(queueLandscapeFit);
+ [surface,overlay,topBar,actions,title].forEach(el=>landscapeResize.observe(el));
+ touchLayout.addEventListener('change',queueLandscapeFit);
+ railLayout.addEventListener('change',queueLandscapeFit);
+
  function setState(key,retryable=false){
   if(key)siteCopy.bind(state,key,key);else siteCopy.clear(state);state.hidden=!key;retry.hidden=!retryable;
  }
@@ -38,7 +80,7 @@
  }
  function clearMedia(){
   playAttempt++;
-  surface.classList.remove('reel-needs-play','portrait-video');
+  surface.classList.remove('reel-needs-play','portrait-video','landscape-video');
   if(player instanceof HTMLVideoElement){
    player.autoplay=false;player.pause();player.removeAttribute('src');player.load();player.removeAttribute('poster');
   }
@@ -69,7 +111,8 @@
   for(const name of ['play','pause','volumechange','loadedmetadata','durationchange','timeupdate','ended']){
    video.addEventListener(name,()=>{if(player===video)updateControls()});
   }
-  video.addEventListener('loadedmetadata',()=>{if(player===video)surface.classList.toggle('portrait-video',video.videoHeight>video.videoWidth)});
+  video.addEventListener('loadedmetadata',()=>markVideoShape(video));
+  video.addEventListener('resize',()=>markVideoShape(video));
   video.addEventListener('error',()=>{
    if(player!==video||!video.error||!video.hasAttribute('src'))return;
    media.querySelector('.reel-playback-error')?.remove();
@@ -91,7 +134,7 @@
    media.append(player);surface.classList.add('youtube-reel');return;
   }
   if(!(player instanceof HTMLVideoElement))clearMedia();
-  mediaKey=key;surface.classList.remove('youtube-reel','portrait-video','reel-needs-play');
+  mediaKey=key;surface.classList.remove('youtube-reel','portrait-video','landscape-video','reel-needs-play');
   media.querySelector('.reel-playback-error')?.remove();
   const video=getVideo();player=video;
   // Do not detach/recreate the video between ordinary Reels.
@@ -157,6 +200,7 @@
   bindEnquiry($('.reel-enquire'),()=>reelEnquiry(reel,packageForReel(reel,publicPackages(packages))||pkg,packages));
   if(updateURL){const url=new URL(location.href);url.searchParams.set('reel',reel.id);history.replaceState(null,'',url)}
   buildPlayer(reel);
+  queueLandscapeFit();
   watchAnalytics();
   if(player instanceof HTMLVideoElement)player.setAttribute('aria-label','Video: '+reel.title);else if(player instanceof HTMLIFrameElement)player.title=reel.title;
  }

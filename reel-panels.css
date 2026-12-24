@@ -116,3 +116,34 @@ body.reels-page .reel-surface.reel-needs-play .reel-action-stack .reel-play svg{
  body.reels-page:not(.touch-layout) .reel-surface .reel-action-stack{--reel-action-size:36px;gap:3px}
  body.reels-page.touch-layout:not(.rail-layout) .reel-surface .reel-action-stack{--reel-action-size:38px;gap:5px}
 }
+
+/* Native landscape uploads only: the phone viewer fits the complete image
+   into its measured free area, centered above the caption and clear of
+   the right action rail. Portrait, square, iPad and desktop stay unchanged. */
+body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-media{
+ inset:var(--landscape-film-top,18%) auto auto 50%;
+ width:var(--landscape-film-width,calc(100% - 30px));
+ height:var(--landscape-film-height,auto);
+ aspect-ratio:16/9;transform:translateX(-50%);
+ background:transparent;
+}
+body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-media video{
+ width:100%;height:100%;object-fit:contain;object-position:center;
+}
+
+/* A short horizontal phone has room to put the details on compact wrapped
+   rows under the landscape film. This preserves every caption/price/CTA
+   while preventing a tall portrait-style metadata column from consuming
+   the entire playback region. */
+@media(orientation:landscape) and (max-height:500px){
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-overlay{
+  display:flex;flex-wrap:wrap;align-items:center;align-content:flex-end;
+  gap:4px 10px;padding-top:24px;padding-right:max(65px,env(safe-area-inset-right));
+ }
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-title{
+  flex:0 0 100%;max-width:100%;
+ }
+}
+@media(orientation:landscape) and (max-height:350px){
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface.landscape-video .reel-action-stack{gap:2px}
+}
