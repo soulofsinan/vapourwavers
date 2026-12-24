@@ -197,19 +197,21 @@ body.rail-layout.reels-page.touch-layout{
  margin-inline-start:0;padding-inline-start:var(--rail-width);
 }
 
-/* On phones only, Reels gets a floating icon-only glass dock directly over
-   the film. The other pages keep their labelled tab bar. Make the video fill
-   the viewport, while moving every interactive caption and player control
-   above the floating dock and safe area. */
-body.touch-layout.reels-page:not(.rail-layout){
+/* Every phone page shares the same floating icon-only glass dock. Normal
+   pages reserve a safe scrolling clearance; Reels fills the entire film
+   viewport and moves interactive captions and controls above the dock. */
+body.touch-layout:not(.rail-layout){
  --phone-reel-dock-height:58px;
  --phone-reel-dock-bottom:max(8px,env(safe-area-inset-bottom,0px));
  --phone-reel-dock-clearance:calc(var(--phone-reel-dock-height) + var(--phone-reel-dock-bottom) + 6px);
 }
+body.touch-layout:not(.rail-layout,.reels-page){
+ padding-bottom:var(--phone-reel-dock-clearance);
+}
 body.touch-layout.reels-page:not(.rail-layout) .reel-viewer{
  height:100vh;height:100dvh;
 }
-body.touch-layout.reels-page:not(.rail-layout) .mobile-nav{
+body.touch-layout:not(.rail-layout) .mobile-nav{
  inset:auto auto var(--phone-reel-dock-bottom) 50%;transform:translateX(-50%);
  width:min(450px,calc(100% - 2 * max(8px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))));
  height:var(--phone-reel-dock-height);padding:5px;gap:0;
@@ -217,15 +219,15 @@ body.touch-layout.reels-page:not(.rail-layout) .mobile-nav{
  background:linear-gradient(145deg,#ffffff1c,#ffffff03 48%,#00000016),rgba(12,10,15,.65);
  box-shadow:0 6px 26px #0007,inset 0 1px #ffffff38,inset 0 -1px #ffffff10;
 }
-body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a{
+body.touch-layout:not(.rail-layout) .mobile-nav a{
  border-radius:999px;gap:0;min-height:44px;color:#fff;
 }
-body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a span{
+body.touch-layout:not(.rail-layout) .mobile-nav a span{
  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
  clip-path:inset(50%);white-space:nowrap;border:0;
 }
-body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a svg{width:26px;height:26px}
-body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a[aria-current=page]{
+body.touch-layout:not(.rail-layout) .mobile-nav a svg{width:26px;height:26px}
+body.touch-layout:not(.rail-layout) .mobile-nav a[aria-current=page]{
  color:#ffe8fa;background:linear-gradient(145deg,#ffffff30,#ffffff14);
 }
 body.touch-layout.reels-page:not(.rail-layout) .reel-overlay{
@@ -247,7 +249,7 @@ body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-comments{b
  body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-comments{bottom:calc(162px + var(--phone-reel-dock-clearance))}
 }
 @media(prefers-reduced-transparency:reduce), (forced-colors:active){
- body.touch-layout.reels-page:not(.rail-layout) .mobile-nav{background:#18151b}
+ body.touch-layout:not(.rail-layout) .mobile-nav{background:#18151b}
 }
 
 /* Reference-style centered icon rail. The nav's accessible text stays in
@@ -325,3 +327,15 @@ body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-mute{bottom:204p
 body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-like{bottom:144px}
 body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-comments{bottom:84px}
 body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-share{bottom:24px}
+
+/* Reels are intentionally free of the playback timeline. The player still
+   runs, loops, and responds to its play/mute controls and swipe navigation. */
+body.reels-page .reel-progress{display:none!important}
+/* Continue the soft vignette to the actual lower edge of the film instead
+   of ending in a rectangular band just above the floating dock. Padding
+   keeps the caption and Enquire action clear of glass and the safe area. */
+body.touch-layout.reels-page:not(.rail-layout) .reel-overlay{
+ bottom:0;
+ padding-bottom:calc(var(--phone-reel-dock-clearance) + 8px);
+ background:linear-gradient(to bottom,transparent 0%,rgba(5,3,8,.12) 26%,rgba(5,3,8,.42) 72%,rgba(5,3,8,.56) 100%);
+}
