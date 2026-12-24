@@ -8,21 +8,21 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/admin-app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=72"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=58"><link rel="stylesheet" href="../festival-effects.css?v=41"><link rel="stylesheet" href="desktop-studio.css?v=77">
+<link rel="stylesheet" href="studio.css?v=72"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=58"><link rel="stylesheet" href="../festival-effects.css?v=41"><link rel="stylesheet" href="desktop-studio.css?v=77"><link rel="stylesheet" href="mobile-studio.css?v=78">
 <script defer src="../data.js?v=54"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=72"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=72"></script>
 </head>
 <body>
-<header class="studio-header"><button type="button" id="accountToggle" class="logo" title="Settings" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
+<header class="studio-header"><button type="button" id="accountToggle" class="logo" title="Settings" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><span class="studio-settings-caption" aria-hidden="true">Settings</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
 <main>
 <section id="sessionCheck" role="status" aria-live="polite"><h1>Studio</h1><p>Checking sign-in…</p></section>
 <section id="login" hidden><small>Private studio</small><h1>Sign in</h1>
 <form id="access"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button class="cta">Sign in →</button><button type="button" id="activate">First sign-in</button><button type="button" id="restoreRetry" hidden>Retry saved session</button><p>You will stay signed in on this device. Sign out when using a shared device. New here? Enter your approved email and a new password, choose First sign-in and confirm your email.</p></form></section>
 <section id="studio" hidden>
 <nav aria-label="Studio">
-<button data-view="new" title="New Reel" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7v10M7 12h10"/></svg><span class="studio-nav-label">New Reel</span></button>
-<button data-view="reels" title="Gallery" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="4"/><path d="M2 10h20M7 5l3 5m3-5 3 5"/></svg><span class="studio-nav-label">Gallery</span></button>
-<button data-view="packages" title="Packages" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h10l9 9-9 9-10-10Z"/><circle cx="8" cy="9" r="1"/></svg><span class="studio-nav-label">Packages</span></button>
-<button type="button" data-view="bookings" title="Booking Requests" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4m-8 8 2 2 5-5"/></svg><span class="studio-nav-label">Booking Requests</span></button>
+<button data-view="new" title="New Reel" aria-label="New Reel" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7v10M7 12h10"/></svg><span class="studio-nav-label">New Reel</span></button>
+<button data-view="reels" title="Gallery" aria-label="Gallery" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="4"/><path d="M2 10h20M7 5l3 5m3-5 3 5"/></svg><span class="studio-nav-label">Gallery</span></button>
+<button data-view="packages" title="Packages" aria-label="Packages" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h10l9 9-9 9-10-10Z"/><circle cx="8" cy="9" r="1"/></svg><span class="studio-nav-label">Packages</span></button>
+<button type="button" data-view="bookings" title="Booking Requests" aria-label="Booking Requests" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4m-8 8 2 2 5-5"/></svg><span class="studio-nav-label">Booking Requests</span></button>
 </nav>
 <div id="bookings" class="view" hidden>
  <header class="analytics-head booking-inbox-head"><div><small>CLIENT INBOX</small><h1>Booking Requests</h1><p>Bookings, enquiries and callbacks. Call or open WhatsApp manually. Status changes send no messages.</p></div><button type="button" data-booking-refresh>Refresh</button></header>

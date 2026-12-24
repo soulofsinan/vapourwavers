@@ -79,7 +79,7 @@ const mock=String.raw`
  try{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
-  const page=await browser.newPage({viewport:process.env.DESKTOP_UPLOAD==='1'?{width:1440,height:900}:{width:390,height:844},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await browser.newPage({viewport:process.env.DESKTOP_UPLOAD==='1'?{width:1440,height:900}:{width:390,height:844},reducedMotion:process.env.MOBILE_LAYOUT_ONLY==='1'?'no-preference':'reduce',...(process.env.MOBILE_LAYOUT_ONLY==='1'?{hasTouch:true,isMobile:true}:{})});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(new URL(u).origin===origin&&new URL(u).pathname==='/data.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'data.js'),'utf8').replace(/window\.VW_R2_ENDPOINT = '[^']*';/, "window.VW_R2_ENDPOINT = '';")});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
   let r2Requests=0,r2Response={usedBytes:2250000000,limitBytes:8000000000},r2HttpStatus=200;const r2Objects=new Map(),r2Operations=[];
   await page.route('https://r2.example.invalid/**',async route=>{
@@ -114,8 +114,8 @@ const mock=String.raw`
    r2Requests++;
    return route.fulfill({status:r2HttpStatus,headers,contentType:'application/json',body:JSON.stringify(r2Response)});
   });
-  await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
-  if(process.env.DESKTOP_LAYOUT_ONLY==='1'){
+  await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});if(process.env.MOBILE_LAYOUT_ONLY==='1')assert(await page.locator('#studio>nav').isHidden());await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
+  if(process.env.DESKTOP_LAYOUT_ONLY==='1'||process.env.MOBILE_LAYOUT_ONLY==='1'){
    const nav=page.locator('#studio>nav'),gallery=page.locator('nav [data-view=reels]');
    const snapshot=()=>page.evaluate(()=>{const box=e=>e.getBoundingClientRect().toJSON(),n=document.querySelector('#studio>nav'),v=document.querySelector('.view:not([hidden])'),logo=document.querySelector('#accountToggle'),c=getComputedStyle(n);return {view:v.id,nav:box(n),logo:box(logo),content:box(v),radius:parseFloat(c.borderTopLeftRadius),background:c.backgroundImage,position:c.position,scroll:document.documentElement.scrollWidth,buttons:[...n.querySelectorAll('button')].map(b=>({rect:box(b),selected:b.getAttribute('aria-pressed'),text:b.textContent.trim()})),activeSettings:logo.getAttribute('aria-pressed'),animations:n.getAnimations({subtree:true}).length}});
    const visit=async(name,rail,w,h)=>{
@@ -125,20 +125,28 @@ const mock=String.raw`
     assert.equal(g.buttons.filter(b=>b.selected==='true').length,['new','reels','packages','bookings'].includes(name)?1:0);
     assert.equal(g.activeSettings,String(!['new','reels','packages','bookings'].includes(name)));
     if(rail){assert(g.nav.left===6&&g.nav.right===72&&g.nav.top>=82&&g.nav.bottom<=h-8,JSON.stringify(g));assert(g.radius>=24&&g.background.includes('gradient'));assert(g.content.left>=95&&g.content.right>=w-65,JSON.stringify(g));assert(g.logo.left===10&&g.logo.right===68);assert.equal(g.animations,0);}
-    else{assert(g.nav.bottom>=h-1&&g.nav.top>h-100&&g.nav.width>=w-2,JSON.stringify(g));}
-    if(process.env.VW_SCREENSHOTS&&[1440,390].includes(w)){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,name+'-'+w+'.png')})}
+    else{
+     assert(g.nav.bottom<=h-4&&g.nav.bottom>=h-14&&g.nav.top>h-100&&g.nav.width<=380&&g.nav.width<w,JSON.stringify(g));
+     assert(Math.abs(g.nav.x+g.nav.width/2-w/2)<=1.1&&g.radius>=27&&g.background.includes('gradient'),JSON.stringify(g));
+     assert.equal(g.animations,0);assert(g.buttons.every((b,i)=>i===0||b.rect.left>=g.buttons[i-1].rect.right),JSON.stringify(g));
+     assert(await page.locator('.studio-settings-caption').isVisible());assert.equal(await page.locator('.studio-settings-caption').textContent(),'Settings');
+     assert(await page.locator('#studio>nav button .studio-nav-label').first().evaluate(e=>e.getBoundingClientRect().width<=1));
+     const styles=await nav.evaluate(e=>({blur:getComputedStyle(e).backdropFilter,padding:parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom)}));
+     assert(styles.blur.includes('blur(24px)'));assert(styles.padding>=g.nav.height+(h-g.nav.bottom)+12,JSON.stringify(styles));
+    }
+    if(process.env.VW_SCREENSHOTS&&[1440,390,820,320].includes(w)){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,name+'-'+w+'.png')})}
    };
-   for(const [w,h,rail] of [[1920,1080,true],[1440,900,true],[1280,720,true],[1024,768,true],[851,600,true],[768,1024,false],[390,844,false],[320,568,false]]){
+   for(const [w,h,rail] of (process.env.MOBILE_LAYOUT_ONLY==='1'?[[390,844,false],[320,568,false],[820,1180,false],[844,390,false],[1180,820,true]]:[[1920,1080,true],[1440,900,true],[1280,720,true],[1024,768,true],[851,600,true],[768,1024,false],[390,844,false],[320,568,false]])){
     await page.setViewportSize({width:w,height:h});await gallery.click();await page.waitForFunction(()=>document.querySelectorAll('#library article').length===2);await visit('reels',rail,w,h);
     if(rail){const columns=await page.locator('#library').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);assert(columns>=(w>=1024?2:1),String(columns));}
-    await page.locator('nav [data-view=new]').click();await visit('new',rail,w,h);
+    await page.locator('nav [data-view=new]').click();await visit('new',rail,w,h);assert(await page.locator('#wizardNext').isVisible());assert(await page.locator('#upload [name=movie]').isVisible());await page.locator('#wizardNext').scrollIntoViewIfNeeded();assert(await page.locator('#wizardNext').evaluate(e=>{const r=e.getBoundingClientRect(),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!target&&e.contains(target)}));
     await page.locator('nav [data-view=packages]').click();await visit('packages',rail,w,h);
     await page.locator('#newPackage').click();await page.locator('#packageEditor').waitFor({state:'visible'});await page.locator('#closePackageEditor').click();
     await page.locator('nav [data-view=bookings]').click();await visit('bookings',rail,w,h);
     await page.locator('#accountToggle').click();await visit('settings',rail,w,h);
     for(const name of ['home','content','seasons','analytics','places']){await page.locator('[data-settings-view='+name+']').click();await visit(name,rail,w,h);await page.locator('[data-settings-back]:visible').click();}
     await page.locator('#settingsBack').click();await visit('bookings',rail,w,h);
-    console.log('PASS desktop studio layout and all 10 routes '+w+'×'+h);
+    console.log('PASS '+(rail?'desktop rail':'mobile floating glass dock')+' and all 10 Studio routes '+w+'×'+h);
    }
    assert.deepEqual(errors,[]);return;
   }

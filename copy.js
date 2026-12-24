@@ -5,6 +5,26 @@
  const defaults=window.vwCopyDefaults||{};
  const seasonChoices=new Set(['default','christmas','new-year','custom']);
  let values={},busy=false,signature='',seasonTheme='default',activePresetID='default',customTheme=null,deckSizes={desktop:100,mobile:100},refreshQueued=false;
+ const boot=window.vwThemeBoot;
+ // The early head script sets only safe display properties. Revalidate the
+ // complete cached theme using the same whitelist as the live public data.
+ function restoreTheme(){
+  const c=boot?.cache,api=window.vwCustomTheme;if(!c||!api)return;
+  const custom=c.custom?api.validate(c.custom):null;
+  if(!seasonChoices.has(c.season)||!api.isID(c.preset)||api.marker(c.preset)!==c.season||(c.custom&&!custom)||(c.season==='custom'&&!custom))return;
+  seasonTheme=c.season;activePresetID=c.preset;customTheme=custom;
+  for(const key of ['season_new_year_year','season_new_year_greeting']){
+   const value=c.copy?.[key];if(typeof value==='string'&&value.trim()&&value.length<=(defaults[key]?.max||70))values[key]=value;
+  }
+ }
+ function rememberTheme(){
+  if(!boot)return;
+  const colors=customTheme?window.vwCustomTheme.readable(customTheme):null;
+  const color=colors?colors.background:seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':'#180d22';
+  const copy={};for(const key of ['season_new_year_year','season_new_year_greeting'])if(typeof values[key]==='string')copy[key]=values[key];
+  try{localStorage.setItem(boot.key,JSON.stringify({v:1,at:Date.now(),season:seasonTheme,preset:activePresetID,custom:customTheme,colors:colors?Object.fromEntries(['background','background2','accent','button'].map(k=>[k,colors[k]])):null,color,copy}))}catch{}
+ }
+ restoreTheme();
  const get=(key,fallback='')=>Object.prototype.hasOwnProperty.call(values,key)?values[key]:(defaults[key]?.value??fallback);
  const normalizedPhone=value=>{
   const compact=String(value).replace(/[\s()-]/g,'');
@@ -84,7 +104,8 @@
    const chosen=get('season_new_year_year','2027').trim();
    year.textContent=/^\d{4}$/.test(chosen)?chosen:'2027';
   }else year?.remove();
-  const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=customTheme?colors.background:seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':'#180d22';
+  const color=customTheme?colors.background:seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':'#180d22';
+  const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=color;document.documentElement.style.backgroundColor=color;
   let banner=document.querySelector('.season-banner');
   // Christmas is decoration-only; other seasonal greetings remain Home-only.
   if(seasonTheme==='christmas'||!document.body.classList.contains('index')||(customTheme?!customTheme.greeting:seasonTheme==='default')){banner?.remove();return}
@@ -163,8 +184,9 @@
    const nextDeckSizes=window.vwHomeDeckSize.preferences(nextDeckSize,nextMobileSize);
    const encoded=JSON.stringify([next,nextSeason,nextPreset,nextCustom,nextDeckSizes]);
    if(encoded!==signature){values=next;seasonTheme=nextSeason;activePresetID=nextPreset;customTheme=nextCustom;deckSizes=nextDeckSizes;signature=encoded;apply(true)}
+   rememberTheme();
   }catch(error){/* Built-in defaults and last successful copy remain usable. */}
-  finally{busy=false;if(refreshQueued){refreshQueued=false;void syncCopy()}}
+  finally{boot?.finish();busy=false;if(refreshQueued){refreshQueued=false;void syncCopy()}}
  }
  window.addEventListener('storage',event=>{if(event.key==='vw.season.changed'||event.key==='vw.home.deck.changed')void syncCopy()});
  deckWide.addEventListener('change',applyDeckSize);
