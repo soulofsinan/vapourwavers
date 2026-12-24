@@ -1,9 +1,9 @@
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.VW_PLAYWRIGHT||'playwright');
-const publicHtml=`<!doctype html><body class="reels-page"><main><h1>Portfolio fixture</h1><video id="film" style="width:200px;height:160px"></video></main>
-<script>window.vapour={url:location.origin,key:'public-test'};let clock=0,position=0,visible;
+const publicHtml=`<!doctype html><body class="reels-page"><main><div class="reel-top"></div><h1>Portfolio fixture</h1><video id="film" style="width:200px;height:160px"></video></main><footer>Vapourwavers</footer>
+<script>window.vapour={url:location.origin,key:'public-test'};let clock=0,position=0;
 Object.defineProperty(performance,'now',{value:()=>clock});
-window.IntersectionObserver=class {constructor(fn){this.fn=fn;} observe(){visible=this.fn;this.fn([{intersectionRatio:1}]);}disconnect(){}};
+window.IntersectionObserver=class {constructor(fn){this.fn=fn;} observe(){this.fn([{intersectionRatio:1}]);}disconnect(){}};
 const video=document.querySelector('video');
 for(const [prop,val] of Object.entries({readyState:4,paused:false,playbackRate:1,duration:20,seeking:false}))Object.defineProperty(video,prop,{value:val});
 Object.defineProperty(video,'currentTime',{get(){return position}});
@@ -15,18 +15,17 @@ const studioSource=fs.readFileSync('admin/studio.js','utf8');
 const navHandler=studioSource.slice(studioSource.indexOf("let currentView='reels',priorView='reels';"),studioSource.indexOf("$('#accountToggle').onclick=()=>"));
 const admin=adminSource.replace('</body>',`<script type="module">
 import {mountAnalyticsDashboard} from './analytics-dashboard.js';
-const $=s=>document.querySelector(s), refreshEngagement=()=>{}, loadSeasonTheme=()=>{};
+const $=s=>document.querySelector(s), refreshEngagement=()=>{};
 ${navHandler}
 $('#studio').hidden=false;$('#sessionCheck').hidden=true;showView('reels');
-const rows=Array.from({length:26},(_,i)=>({visit_code:'aaaa'+String(i+1).padStart(4,'0'),arrived_at:'2026-12-24T08:00:00Z',device:'phone',os:'iPhone',browser:'Safari',referral:'Instagram',events:[{at:'2026-12-24T08:01:00Z',page:'reels',reel:'Portfolio reel'}]}));
-const rpc=(_,args)=>({data:{offset:args.p_offset,snapshot:args.p_snapshot||'2026-12-24T09:00:00Z',sessions:window.noVisits?0:26,pageViews:2,reelViews:1,pages:[{page:'home',total:1},{page:'reels',total:1}],reels:[{name:'Portfolio reel',total:1}],devices:[{device:'phone',os:'iPhone',browser:'Safari',total:26}],sources:[{referral:'Instagram',total:26}],log:window.noVisits?[]:rows.slice(args.p_offset,args.p_offset+25)}});
-
+window.periods=[];
+const rpc=(name,args)=>{window.periods.push([name,args.period_code]);const count={day:1,month:10,year:100,all:1000}[args.period_code];return {data:{since:'2026-12-24',visits:count,pageViews:2*count,reelViews:count,pages:[{page:'reels',total:2*count}],reels:[{name:'Portfolio reel',total:count}],devices:[{device:'phone',total:2*count}]}};};
 mountAnalyticsDashboard(document.querySelector('#analytics'),{rpc});
 </script></body>`);
 const events=[];
 const server=http.createServer((req,res)=>{
  const {pathname}=new URL(req.url,'http://local');
- if(pathname==='/rest/v1/rpc/analytics_record'){let body='';req.on('data',part=>body+=part);req.on('end',()=>{events.push(JSON.parse(body));res.end('true')});return;}
+ if(pathname==='/rest/v1/rpc/analytics_count'){let body='';req.on('data',part=>body+=part);req.on('end',()=>{events.push(JSON.parse(body));res.end('true')});return;}
  if(pathname==='/reels.html'){res.setHeader('Content-Type','text/html');res.end(publicHtml);return;}
  if(pathname==='/admin/index.html'){res.setHeader('Content-Type','text/html');res.end(admin);return;}
  if(!/^\/(?:admin\/)?[\w.-]+\.(css|js)$/.test(pathname)||!fs.existsSync('.'+pathname)){res.writeHead(404);res.end();return;}
@@ -37,68 +36,56 @@ const server=http.createServer((req,res)=>{
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  try{
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/tmp/chromium'});
-  const page=await browser.newPage({viewport:{width:390,height:850}});
-  await page.route('https://**/*',route=>route.abort());
   const base='http://127.0.0.1:'+server.address().port,first='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',second='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-  await page.goto(base+'/reels.html');
-  await page.getByRole('button',{name:'Decline'}).click();
-  assert.equal(events.length,0);
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('vw-analytics-tab-v1')),null);
-  await page.reload();
-  assert.equal(await page.getByRole('button',{name:'Allow analytics'}).count(),0);
-  await page.getByRole('button',{name:'Analytics settings'}).click();
-  const called=page.waitForResponse('**/rpc/analytics_record');
-  await page.getByRole('button',{name:'Allow analytics'}).click();
-  await called;
-  await page.evaluate(first=>{showFilm(first);step(350);step(350);step(350,13000);step(350);},first);
-  assert.equal(events.filter(e=>e.reel_id).length,0);
-  const watched=page.waitForResponse('**/rpc/analytics_record');
-  await page.evaluate(second=>{showFilm(second);for(let i=0;i<11;i++)step(350);},second);
-  await watched;
-  await page.waitForFunction(()=>sessionStorage.getItem('vw-analytics-tab-v1'));
-  assert.deepEqual(events.map(e=>e.reel_id),[null,second]);
-  assert.ok(events.every(e=>Object.keys(e).length===7&&e.referral_code==='Direct'&&!e.user_agent));
-  await page.getByRole('button',{name:'Analytics settings'}).click();
-  await page.getByRole('button',{name:'Decline'}).click();
-  await page.evaluate(first=>{showFilm(first);for(let i=0;i<11;i++)step(350);},first);
-  assert.equal(events.length,2);
-  await page.goto(base+'/admin/index.html');
-  await page.getByRole('button',{name:'Analytics',exact:true}).click();
-  await page.getByText('Opted-in sessions').waitFor();
-  assert.equal(await page.locator('#reels').isVisible(),false);
-  assert.deepEqual(await page.locator('nav button[aria-pressed="true"]').allTextContents(),['Analytics']);
-  await page.getByText(/Visit aaaa0001/).click();
-  await page.getByText('Watched · Portfolio reel').first().waitFor();
-  for(const width of [320,390,1100]){
-    await page.setViewportSize({width,height:850});
-    assert.ok(await page.locator('#analytics').evaluate(el=>el.scrollWidth<=el.clientWidth));
-    if(process.env.ARTIFACT_DIR)await page.screenshot({path:process.env.ARTIFACT_DIR+'/analytics-'+width+'.png'});
+  for(const mode of ['decline','dnt','gpc']){
+   const ctx=await browser.newContext(),page=await ctx.newPage();await page.addInitScript(mode=>{
+    if(mode==='decline')sessionStorage.setItem('vw-analytics-choice-v1','deny');
+    sessionStorage.setItem('vw-analytics-tab-v1','old-private-id');
+    if(mode==='dnt')Object.defineProperty(navigator,'doNotTrack',{value:'1'});
+    if(mode==='gpc')Object.defineProperty(navigator,'globalPrivacyControl',{value:true});
+   },mode);
+   await page.goto(base+'/reels.html');await page.locator('.vw-analytics-note').waitFor();
+   assert.equal(await page.locator('.vw-analytics-banner').count(),0);
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('vw-analytics-tab-v1')),null);
+   await page.evaluate(()=>document.body.classList.add('touch-layout'));
+   await page.locator('.vw-analytics-inline').waitFor();
+   assert.equal(await page.locator('.vw-analytics-inline').textContent(),'Stats off');
+   await page.evaluate(first=>{showFilm(first);for(let i=0;i<11;i++)step(350);},first);
+   assert.equal(events.length,0);
+   await ctx.close();
   }
-  await page.getByText('1–25 of 26 visits').waitFor();
-  assert.equal(await page.getByRole('button',{name:'Previous',exact:true}).isDisabled(),true);
-  await page.getByRole('button',{name:'Next',exact:true}).click();
-  await page.getByText('26–26 of 26 visits').waitFor();
-  await page.getByText(/Visit aaaa0026/).waitFor();
-  assert.equal(await page.getByRole('button',{name:'Next',exact:true}).isDisabled(),true);
-  await page.getByRole('button',{name:'Previous',exact:true}).click();
-  await page.getByText('1–25 of 26 visits').waitFor();
-  await page.evaluate(()=>window.noVisits=true);
-  await page.getByRole('button',{name:'Refresh',exact:true}).click();
-  await page.getByText('0 visits',{exact:true}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'Next',exact:true}).isDisabled(),true);
-  await page.getByRole('button',{name:'Gallery',exact:true}).click();
-  assert.equal(await page.locator('#analytics').isVisible(),false);
-  assert.equal(await page.locator('#reels').isVisible(),true);
-  assert.deepEqual(await page.locator('nav button[aria-pressed="true"]').allTextContents(),['Gallery']);
-  await page.getByRole('button',{name:'Seasons',exact:true}).click();
-  assert.equal(await page.locator('#seasons').isVisible(),true);
-  assert.equal(await page.locator('#analytics').isVisible(),false);
-  assert.equal(await page.locator('#themeBackgroundFile').count(),1);
-  assert.equal(await page.locator('#saveCustomTheme').count(),1);
-  await page.getByRole('button',{name:'Analytics',exact:true}).click();
-  await page.getByText('0 visits',{exact:true}).waitFor();
-  await page.evaluate(()=>document.querySelector('#studio').hidden=true);
+  const page=await browser.newPage({viewport:{width:390,height:850}});await page.route('https://**/*',route=>route.abort());
+  await page.goto(base+'/reels.html');
+  await page.getByRole('button',{name:'Disable anonymous counts'}).waitFor();
+  for(let i=0;i<50&&events.length<2;i++)await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(events.length,2);
+  assert.equal(await page.locator('.vw-analytics-banner').count(),0);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('vw-analytics-tab-v1')),null);
+  await page.evaluate(first=>{showFilm(first);step(350);step(350);step(350,13000);step(350);},first);
+  assert.equal(events.filter(e=>e.event_code==='reel').length,0);
+  const watched=page.waitForResponse('**/rpc/analytics_count');
+  await page.evaluate(second=>{showFilm(second);for(let i=0;i<11;i++)step(350);},second);await watched;
+  assert.deepEqual(events.map(e=>e.event_code),['visit','page','reel']);
+  assert.ok(events.every(e=>Object.keys(e).sort().join(',')==='device_code,event_code,page_code,reel_id'));
+  await page.getByRole('button',{name:'Disable anonymous counts'}).click();
+  await page.evaluate(first=>{showFilm(first);for(let i=0;i<11;i++)step(350);},first);
+  assert.equal(events.length,3);
+  await page.goto(base+'/admin/index.html');await page.getByRole('button',{name:'Analytics',exact:true}).click();
+  await page.getByText('Approximate visits').waitFor();
+  assert.equal(await page.locator('#reels').isVisible(),false);
+  assert.equal(await page.locator('.analytics-log,.analytics-pagination').count(),0);
+  for(const [period,count] of [['month','10'],['year','100'],['all','1,000'],['day','1']]){
+   await page.selectOption('#analyticsPeriod',period);
+   await page.waitForFunction(count=>document.querySelector('.analytics-metrics strong')?.textContent===count,count);
+  }
+  assert.deepEqual(await page.evaluate(()=>window.periods.map(p=>p[1])),['day','month','year','all','day']);
+  for(const width of [320,390,1100]){
+   await page.setViewportSize({width,height:850});
+   assert.ok(await page.locator('#analytics').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   if(process.env.ARTIFACT_DIR)await page.screenshot({path:process.env.ARTIFACT_DIR+'/aggregate-'+width+'.png'});
+  }
+  await page.getByRole('button',{name:'Gallery',exact:true}).click();assert.equal(await page.locator('#analytics').isVisible(),false);
   await page.locator('#analyticsReport:empty').waitFor({state:'attached'});
-  console.log('Analytics browser: consent, declined persistence, seek/skip excluded, meaningful local playback, dashboard and data wipe at 320/390/1100.');
+  console.log('Aggregate browser PASS: privacy signals and old preference, no popup or ID, real watch threshold, four periods, no visitor log, responsive navigation.');
  }finally{await browser?.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

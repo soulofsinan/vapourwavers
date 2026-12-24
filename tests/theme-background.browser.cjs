@@ -11,6 +11,7 @@ const mock=original.replace("if(this.action==='upsert'){for(const entry of this.
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--disable-webgl']});
   ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+   await ctx.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
   let admin;const errors=[],requestedImages=[];
   await ctx.route('**/*',async route=>{
    const url=new URL(route.request().url());

@@ -21,3 +21,7 @@
 .analytics-pagination{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;margin-top:.8rem;padding-top:.6rem;border-top:1px solid #92769a50}
 .analytics-pagination span{font-size:.8rem}
 .analytics-pagination button{min-height:44px}
+.analytics-controls{display:flex;align-items:end;gap:.6rem;flex-wrap:wrap}
+.analytics-controls label{margin:0;display:grid;gap:.25rem;font-size:.8rem}
+.analytics-controls select{min-height:44px;font:inherit}
+.analytics-since{font-size:.8rem;margin:.8rem 0}

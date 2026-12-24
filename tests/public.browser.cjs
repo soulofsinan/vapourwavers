@@ -17,6 +17,7 @@ const rows=[
  for(const webgl of process.env.VW_SKIP_WEBGL==='1'?[false]:[false,true]){
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox',...(webgl?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--disable-webgl'])]});
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+   await context.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
    await context.addInitScript(()=>{let n=0;Math.random=()=>++n/1000000000});
  await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  const page=await context.newPage();let data={packages,homepage,reels:rows,site_copy:[]},failed=false;

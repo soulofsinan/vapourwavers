@@ -52,3 +52,28 @@ and not exists(select 1 from analytics_private.analytics_events e where e.sessio
 
 The setup intentionally makes no change to existing reel engagement, user
 accounts, or media permissions. A browser that declines can still use all pages.
+
+### Aggregate-only analytics (replaces the old opt-in visit log)
+
+Apply `src/aggregate-analytics.sql` after the v42 analytics migration. It
+revokes the old write and read RPCs; legacy visitor rows are isolated, preserved,
+and available only to the database owner, not the current Studio. Do not expose
+either private analytics schema through the Data API. The new counter accepts
+only an event, allowlisted page/reel, and broad device category. No visitor or
+session ID is generated, nor are IP address, full referrer URL, user agent,
+OS/browser model, or timestamps for individual visits stored in the counters.
+Network providers may independently handle routine HTTP connection data.
+
+The site has no consent popup. A nonblocking footer option turns anonymous
+counts off for the tab; previously declined consent and browser DNT/GPC signals
+remain honored. Approximate visits are counted only on external/no-referrer
+entry page loads, not unique people. Page loads and meaningfully played HTML5
+reels count once per open page (in-memory dedup); reloads may count again.
+
+Every accepted event updates four aggregate counters: current day, month, year
+(IST), and all time since rollout. On the first accepted event of each new day,
+obsolete period rows are removed and removed reel IDs collapsed into a shared
+total. No daily history of older visitors is retained and no paid cron is
+needed. Older period buckets may remain until new traffic arrives, but reports
+read only current requested period or lifetime counters. All-time aggregate
+totals do not include old v42 opt-in tracking records.

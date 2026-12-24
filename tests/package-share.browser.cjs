@@ -21,6 +21,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--disable-webgl']});
   async function context(native=false,viewport={width:390,height:844}){
    const ctx=await browser.newContext({viewport,reducedMotion:'reduce',acceptDownloads:true});
+   await ctx.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
    await ctx.addInitScript(native=>{
     window.posterText=[];window.shareReceipts=[];
     const draw=CanvasRenderingContext2D.prototype.fillText;

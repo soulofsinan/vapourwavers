@@ -1,12 +1,5 @@
-.vw-analytics-banner,.vw-analytics-settings{font:inherit;color:#f7f0fa;background:#241832;border:1px solid #6f577c}
-.vw-analytics-banner{position:fixed;z-index:950;right:max(1rem,env(safe-area-inset-right));bottom:max(4.7rem,calc(env(safe-area-inset-bottom) + 4.2rem));width:min(360px,calc(100% - 2rem));padding:.9rem;border-radius:15px;box-sizing:border-box;box-shadow:0 12px 36px #0005}
-.vw-analytics-banner[hidden]{display:none!important}
-.vw-analytics-banner p{margin:.45rem 0 .65rem;font-size:.86rem;line-height:1.4;color:#e7d9ed}
-.vw-analytics-banner div{display:flex;gap:.45rem;flex-wrap:wrap;justify-content:flex-end}
-.vw-analytics-banner button,.vw-analytics-settings{padding:.44rem .7rem;border-radius:10px;font-size:.82rem;min-height:40px;cursor:pointer}
-.vw-analytics-banner button{color:#f7f0fa;background:transparent;border:1px solid #8a7397}
-.vw-analytics-banner button:last-child{color:#22162c;background:#e9d3f2;border-color:#e9d3f2}
-.vw-analytics-settings{display:block;margin:1rem auto 5rem;position:relative;z-index:5}
-body.reels-page .vw-analytics-settings{position:fixed;z-index:920;margin:0;right:.7rem;bottom:max(4.3rem,calc(env(safe-area-inset-bottom) + 3.6rem));min-height:35px}
-body.reels-page .vw-analytics-banner{bottom:max(7rem,calc(env(safe-area-inset-bottom) + 6.6rem))}
-.vw-analytics-banner button:focus-visible,.vw-analytics-settings:focus-visible{outline:2px solid #f1c8ff;outline-offset:3px}
+.vw-analytics-note{display:flex;align-items:center;justify-content:center;gap:.4rem .7rem;flex-wrap:wrap;flex-basis:100%;font-size:.72rem;line-height:1.4;color:inherit;opacity:.8;max-width:100%;padding:.4rem .25rem}
+.vw-analytics-note button{padding:.3rem .4rem;min-height:32px;background:transparent;border:1px solid currentColor;border-radius:6px;color:inherit;font:inherit;cursor:pointer}
+.vw-analytics-note button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.vw-analytics-inline{display:none}
+.touch-layout .reel-top .vw-analytics-inline{display:inline-block;pointer-events:auto;min-height:30px;padding:3px 5px;flex:none;color:#fff;background:#141414b9;border:1px solid #fff8;border-radius:7px;font-size:.65rem;cursor:pointer;white-space:nowrap}

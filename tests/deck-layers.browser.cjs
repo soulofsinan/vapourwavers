@@ -10,6 +10,7 @@ const covers=['wedding.webp','haldi.webp','mehndi.webp'],films=Array.from({lengt
   for(const webgl of process.env.DECK_WEBGL_ONLY==='1'?[true]:[false,true]){
    browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox',...(webgl?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--disable-webgl'])]});
    const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+   await ctx.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
    await ctx.addInitScript(()=>{
     const playing=new Set(),play=HTMLMediaElement.prototype.play,pause=HTMLMediaElement.prototype.pause;
     window.previewMax=0;window.previewNow=0;

@@ -185,5 +185,5 @@ const reveal=new IntersectionObserver(entries=>{
 },{threshold:.12});
 all('.light,.service,.rows a').forEach(el=>reveal.observe(el));
 
-// Optional, first-party site analytics; independent of navigation and content.
-void import('./analytics.js?v=42').catch(()=>{});
+// Aggregate-only, first-party site analytics; independent of navigation and content.
+void import('./analytics.js?v=44').catch(()=>{});

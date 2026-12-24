@@ -13,6 +13,7 @@ const rows=['red','blue'].map((color,i)=>({id:'film-'+i,title:color+' sample',se
   for(const webgl of process.env.AMBIENT_WEBGL_ONLY==='1'?[true]:process.env.AMBIENT_CSS_ONLY==='1'?[false]:[false,true]){
    browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox',...(webgl?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--disable-webgl'])]});
    ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+   await ctx.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
    await ctx.addInitScript(()=>{
     const playing=new Set(),play=HTMLMediaElement.prototype.play,pause=HTMLMediaElement.prototype.pause,draw=CanvasRenderingContext2D.prototype.drawImage;
     const ids=new WeakMap();let counter=0;

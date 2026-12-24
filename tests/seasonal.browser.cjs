@@ -21,6 +21,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    const original=packages.map(p=>({...p}));
    async function pageFor(url,width=390,height=844){
     const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
+   await context.addInitScript(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1',configurable:true}));
    await context.addInitScript(()=>{
     let n=0;Math.random=()=>++n/1000000000;
     const fill=CanvasRenderingContext2D.prototype.fillText;
