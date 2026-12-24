@@ -153,3 +153,175 @@ body.rail-layout .mobile-nav::before{background:linear-gradient(90deg,#ffffff04,
 @media(prefers-reduced-transparency:reduce), (forced-colors:active){
  body.rail-layout .mobile-nav,body.rail-layout>header>.logo{background:#20152a}
 }
+
+/* Desktop and tablet navigation floats inside the reserved rail rather than
+   forming a wall along the viewport edge. Rounded, self-contained glass
+   capsules leave a little breathing room on all sides. */
+body.rail-layout{
+ --rail-inset:6px;
+ --rail-logo-size:58px;
+ --rail-pill-top:86px;
+}
+body.rail-layout>header>.logo{
+ inset:10px auto auto calc((var(--rail-width) - var(--rail-logo-size))/2);
+ width:var(--rail-logo-size);height:var(--rail-logo-size);
+ border:1px solid #ffffff38;border-radius:50%;
+ box-shadow:inset 0 1px #ffffff35,0 5px 18px #08041044;
+}
+body.rail-layout.reels-page>header>.logo{
+ position:relative;inset:auto;
+}
+body.rail-layout .mobile-nav,body.rail-layout.reels-page .mobile-nav{
+ inset:var(--rail-pill-top) auto auto var(--rail-inset);
+ width:calc(var(--rail-width) - 2 * var(--rail-inset));
+ height:auto;max-height:calc(100vh - var(--rail-pill-top) - 10px);
+ max-height:calc(100dvh - var(--rail-pill-top) - max(10px,env(safe-area-inset-bottom)));
+ padding:9px 5px;
+ gap:8px;
+ border:1px solid #ffffff3d;border-radius:33px;
+ box-shadow:inset 0 1px #ffffff33,inset -1px 0 #ffffff0c,0 6px 22px #08040e40;
+}
+body.rail-layout .mobile-nav a,body.rail-layout.reels-page .mobile-nav a{
+ flex-basis:56px;border-radius:22px;
+}
+@media(max-height:480px){
+ body.rail-layout .mobile-nav,body.rail-layout.reels-page .mobile-nav{gap:2px;padding-block:7px}
+ body.rail-layout .mobile-nav a,body.rail-layout.reels-page .mobile-nav a{flex-basis:44px;border-radius:20px;gap:2px}
+ body.rail-layout .mobile-nav a svg{width:22px;height:22px}
+}
+body.rail-layout.reels-page>header{justify-content:center}
+/* Keep the page background continuous underneath the floating glass.
+   Reserve the same 78px content gutter using padding rather than a margin. */
+body.rail-layout:not(.reels-page),
+body.rail-layout.reels-page.touch-layout{
+ margin-inline-start:0;padding-inline-start:var(--rail-width);
+}
+
+/* On phones only, Reels gets a floating icon-only glass dock directly over
+   the film. The other pages keep their labelled tab bar. Make the video fill
+   the viewport, while moving every interactive caption and player control
+   above the floating dock and safe area. */
+body.touch-layout.reels-page:not(.rail-layout){
+ --phone-reel-dock-height:58px;
+ --phone-reel-dock-bottom:max(8px,env(safe-area-inset-bottom,0px));
+ --phone-reel-dock-clearance:calc(var(--phone-reel-dock-height) + var(--phone-reel-dock-bottom) + 6px);
+}
+body.touch-layout.reels-page:not(.rail-layout) .reel-viewer{
+ height:100vh;height:100dvh;
+}
+body.touch-layout.reels-page:not(.rail-layout) .mobile-nav{
+ inset:auto auto var(--phone-reel-dock-bottom) 50%;transform:translateX(-50%);
+ width:min(450px,calc(100% - 2 * max(8px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))));
+ height:var(--phone-reel-dock-height);padding:5px;gap:0;
+ border:1px solid #ffffff45;border-radius:999px;
+ background:linear-gradient(145deg,#ffffff1c,#ffffff03 48%,#00000016),rgba(12,10,15,.65);
+ box-shadow:0 6px 26px #0007,inset 0 1px #ffffff38,inset 0 -1px #ffffff10;
+}
+body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a{
+ border-radius:999px;gap:0;min-height:44px;color:#fff;
+}
+body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a span{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip-path:inset(50%);white-space:nowrap;border:0;
+}
+body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a svg{width:26px;height:26px}
+body.touch-layout.reels-page:not(.rail-layout) .mobile-nav a[aria-current=page]{
+ color:#ffe8fa;background:linear-gradient(145deg,#ffffff30,#ffffff14);
+}
+body.touch-layout.reels-page:not(.rail-layout) .reel-overlay{
+ bottom:var(--phone-reel-dock-clearance);
+}
+body.touch-layout.reels-page:not(.rail-layout) .reel-action-stack{
+ bottom:calc(155px + var(--phone-reel-dock-clearance));
+}
+body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-action-stack{inset:0}
+body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-mute{bottom:calc(213px + var(--phone-reel-dock-clearance))}
+body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-share{bottom:calc(155px + var(--phone-reel-dock-clearance))}
+body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-like{bottom:calc(329px + var(--phone-reel-dock-clearance))}
+body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-comments{bottom:calc(271px + var(--phone-reel-dock-clearance))}
+@media(orientation:landscape) and (max-height:500px){
+ body.touch-layout.reels-page:not(.rail-layout) .reel-action-stack{bottom:calc(76px + var(--phone-reel-dock-clearance))}
+ body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-mute{bottom:calc(119px + var(--phone-reel-dock-clearance))}
+ body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-share{bottom:calc(76px + var(--phone-reel-dock-clearance))}
+ body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-like{bottom:calc(205px + var(--phone-reel-dock-clearance))}
+ body.touch-layout.reels-page:not(.rail-layout) .reel-needs-play .reel-comments{bottom:calc(162px + var(--phone-reel-dock-clearance))}
+}
+@media(prefers-reduced-transparency:reduce), (forced-colors:active){
+ body.touch-layout.reels-page:not(.rail-layout) .mobile-nav{background:#18151b}
+}
+
+/* Reference-style centered icon rail. The nav's accessible text stays in
+   each link, visually clipped instead of removed. Short screens keep the
+   logo clear and scroll the rail if there isn't room for all six targets. */
+body.rail-layout{--rail-pill-height:396px}
+body.rail-layout .mobile-nav,body.rail-layout.reels-page .mobile-nav{
+ top:max(var(--rail-pill-top),calc((100vh - var(--rail-pill-height))/2));
+ top:max(var(--rail-pill-top),calc((100dvh - var(--rail-pill-height))/2));
+ max-height:calc(100dvh - max(var(--rail-pill-top),calc((100dvh - var(--rail-pill-height))/2)) - max(10px,env(safe-area-inset-bottom)));
+}
+body.rail-layout .mobile-nav a span{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip-path:inset(50%);white-space:nowrap;border:0;
+}
+body.rail-layout .mobile-nav a svg{width:27px;height:27px}
+@media(max-height:480px){
+ body.rail-layout{--rail-pill-height:290px}
+ body.rail-layout .mobile-nav a svg{width:24px;height:24px}
+}
+
+/* The same immersive portrait theater on desktop and iPad. Desktop no
+   longer separates metadata into a left column: captions and seek remain
+   inside the lower part of the portrait film, like the supplied reference. */
+body.rail-layout.reels-page:not(.touch-layout) .reel-overlay{
+ inset:auto 0 0;width:auto;padding:58px 17px 12px;gap:6px;
+ background:linear-gradient(transparent,#060409d9 69%,#060409ee);
+ border-radius:0 0 10px 10px;
+}
+body.rail-layout.reels-page:not(.touch-layout) .reel-progress{
+ position:static;width:auto;padding:0;background:none;border-radius:0;z-index:auto;
+}
+body.rail-layout.reels-page.touch-layout{
+ --tablet-reel-width:min(calc((100dvh - 24px) * .5625),calc(100vw - var(--rail-width) - 144px));
+ --tablet-reel-height:calc(var(--tablet-reel-width) * 16 / 9);
+ --tablet-reel-gap:10px;
+ background:radial-gradient(ellipse at 55% 48%,#211329 0%,#120f19 53%,#0e0d14 100%);
+}
+body.rail-layout.reels-page.touch-layout .reel-slide{background:transparent}
+body.rail-layout.reels-page.touch-layout .reel-surface,
+body.rail-layout.reels-page.touch-layout .reel-slide-poster{
+ position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);
+ width:var(--tablet-reel-width);height:var(--tablet-reel-height);max-width:none;min-height:0;
+ border-radius:10px;object-fit:contain;
+}
+body.rail-layout.reels-page.touch-layout .reel-surface{overflow:visible;background:#08070a}
+body.rail-layout.reels-page.touch-layout .reel-slide-caption{
+ left:calc((100% - var(--tablet-reel-width))/2 + 16px);
+ bottom:calc((100% - var(--tablet-reel-height))/2 + 22px);
+}
+body.rail-layout.reels-page.touch-layout .reel-slide:has(.reel-surface)>.reel-slide-caption{visibility:hidden}
+body.rail-layout.reels-page.touch-layout .reel-media{
+ inset:0;overflow:hidden;border:1px solid #ffffff18;border-radius:10px;
+}
+body.rail-layout.reels-page.touch-layout .reel-top{border-radius:10px 10px 0 0;padding:14px 15px 18px}
+body.rail-layout.reels-page.touch-layout .reel-overlay{
+ inset:auto 0 0;padding:54px 16px 11px;border-radius:0 0 10px 10px;
+ background:linear-gradient(transparent,#060409d9 69%,#060409ee);
+}
+body.rail-layout.reels-page.touch-layout .reel-title{max-width:100%}
+body.rail-layout.reels-page.touch-layout .reel-description{max-width:100%}
+body.rail-layout.reels-page.touch-layout .reel-action-stack{
+ inset:auto auto 24px calc(100% + var(--tablet-reel-gap));gap:12px;align-items:center;
+}
+body.rail-layout.reels-page.touch-layout .reel-action-stack button{
+ width:48px;height:48px;background:transparent;border-color:transparent;backdrop-filter:none;
+}
+body.rail-layout.reels-page.touch-layout .reel-action-stack svg{width:26px;height:26px}
+body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-action-stack{inset:0;display:block;pointer-events:none}
+body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-play{width:70px;height:70px;background:#17111cdc;border:1px solid #ffffff70}
+body.rail-layout.reels-page.touch-layout .reel-needs-play :is(.reel-mute,.reel-like,.reel-comments,.reel-share){
+ left:calc(100% + var(--tablet-reel-gap));right:auto;
+}
+body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-mute{bottom:204px}
+body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-like{bottom:144px}
+body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-comments{bottom:84px}
+body.rail-layout.reels-page.touch-layout .reel-needs-play .reel-share{bottom:24px}

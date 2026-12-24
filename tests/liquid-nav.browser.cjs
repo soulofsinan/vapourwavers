@@ -29,12 +29,12 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
     await page.goto('http://127.0.0.1:'+server.address().port+'/reels.html');
     await page.waitForFunction(t=>document.body.dataset.seasonTheme===t,theme);
     await page.waitForFunction(()=>document.querySelectorAll('.mobile-nav a').length===6);
-    const g=await page.evaluate(()=>{const n=document.querySelector('.mobile-nav'),active=n.querySelector('[aria-current=page]'),s=getComputedStyle(n),a=getComputedStyle(active),rect=n.getBoundingClientRect();return {back:s.backdropFilter,background:s.backgroundImage,material:s.backgroundColor,color:s.color,activeColor:a.color,activeBG:a.backgroundImage,r:rect.toJSON(),links:[...n.querySelectorAll('a')].map(e=>e.getBoundingClientRect().toJSON()),scroll:document.documentElement.scrollWidth};});
+    const g=await page.evaluate(()=>{const n=document.querySelector('.mobile-nav'),active=n.querySelector('[aria-current=page]'),s=getComputedStyle(n),a=getComputedStyle(active),rect=n.getBoundingClientRect();return {back:s.backdropFilter,background:s.backgroundImage,material:s.backgroundColor,color:s.color,activeColor:a.color,activeBG:getComputedStyle(n.querySelector('.nav-motion-indicator')||active).backgroundImage,r:rect.toJSON(),links:[...n.querySelectorAll('a')].map(e=>e.getBoundingClientRect().toJSON()),scroll:document.documentElement.scrollWidth};});
     assert(g.back.includes('blur(24px)')&&g.back.includes('saturate(1.45)'),JSON.stringify(g));
     assert(g.background.includes('gradient')&&/rgba|color\(srgb/.test(g.material)&&g.material.includes('0.65'),JSON.stringify(g));
     assert(g.activeBG.includes('gradient'));assert.equal(g.activeColor,'rgb(255, 232, 250)');
     assert(g.links.every(r=>r.width>=44&&r.height>=44));assert(g.scroll<=width);
-    if(rail)assert(g.r.right===78&&g.r.top===78);else assert(g.r.bottom===height&&g.r.width===width);
+    if(rail)assert(g.r.left===6&&g.r.right===72&&g.r.top>=86&&g.r.bottom<height);else assert(g.r.bottom<=height-8&&g.r.left>=8&&g.r.right<=width-8&&g.r.height===58);
     if(process.env.VW_SCREENSHOTS&&width!==320){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,theme+'-'+width+'.png')});}
    }
    await ctx.close();console.log('PASS Liquid Glass all themes '+width+'×'+height);

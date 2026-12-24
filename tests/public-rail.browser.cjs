@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    });
    const page=await ctx.newPage();return {page,ctx};
   }
-  for(const [width,height,touch,rail] of [[1440,900,false,true],[800,600,false,true],[1280,800,false,true],[390,844,true,false],[844,390,true,false],[768,1024,true,true],[1024,768,true,true]]){
+  for(const [width,height,touch,rail] of [[1440,900,false,true],[800,600,false,true],[900,400,false,true],[1280,800,false,true],[390,844,true,false],[320,568,true,false],[844,390,true,false],[768,1024,true,true],[1024,768,true,true]]){
    const {page,ctx}=await open({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
    for(const [name,file] of [['Home','index'],['Gallery','gallery'],['Reels','reels'],['Packages','packages'],['Places','places'],['Contact','contact']]){
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+file+'.html',{waitUntil:'domcontentloaded'});
@@ -30,9 +30,9 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
     assert.equal(g.body.includes('rail-layout'),rail,JSON.stringify(g));
     assert.equal(g.navLinks.filter(x=>x.active==='page').length,1);assert.equal(g.navLinks.find(x=>x.active==='page').text,name);
     assert.equal(g.navLinks.length,6);assert(g.scroll<=width+1,JSON.stringify({width,name,g}));
-    if(rail){assert(g.nav.left===0&&g.nav.right===78&&g.nav.top===78&&g.nav.bottom===height,JSON.stringify(g));assert(g.logo.left===0&&g.logo.right===78);assert(g.main.left>=78);assert(g.navLinks.every(l=>l.rect.width>=44&&l.rect.height>=44));if(name!=='Reels')assert(g.cta.width>=44&&g.cta.right<=width);}
-    else{assert(g.nav.left===0&&g.nav.right===width&&g.nav.bottom===height&&g.nav.height<90,JSON.stringify(g));}
-    if(file==='reels'&&touch){await page.waitForFunction(()=>document.querySelector('.reel-feed'));const r=await page.locator('.reel-feed').boundingBox();assert(Math.abs(r.x-(rail?78:0))<=1);assert(Math.abs(r.width-(rail?width-78:width))<=1);assert(Math.abs(r.y+r.height-(rail?height:g.nav.top))<=1);}
+    if(rail){const radius=await page.locator('.mobile-nav').evaluate(e=>parseFloat(getComputedStyle(e).borderTopLeftRadius));assert(radius>=30);assert(g.nav.left===6&&g.nav.right===72&&g.nav.top>=86&&g.nav.bottom<=height-9,JSON.stringify(g));assert(g.logo.left===10&&g.logo.right===68,JSON.stringify({name,logo:g.logo}));assert(g.main.left>=78);if(height>=570)assert(Math.abs(g.nav.top+g.nav.height/2-height/2)<=2);assert(g.navLinks.every(l=>l.rect.width>=44&&l.rect.height>=44));if(name!=='Reels')assert(g.cta.width>=44&&g.cta.right<=width);}
+    else if(file==='reels'){assert(g.nav.left>=8&&g.nav.right<=width-8&&g.nav.bottom<=height-8&&g.nav.height===58,JSON.stringify(g));assert(g.navLinks.every(l=>l.rect.width>=44&&l.rect.height>=44));assert(await page.getByRole('link',{name:'Reels',exact:true}).isVisible());}else{assert(g.nav.left===0&&g.nav.right===width&&g.nav.bottom===height&&g.nav.height<90,JSON.stringify(g));}
+    if(file==='reels'&&touch){await page.waitForFunction(()=>document.querySelector('.reel-feed'));const r=await page.locator('.reel-feed').boundingBox();assert(Math.abs(r.x-(rail?78:0))<=1);assert(Math.abs(r.width-(rail?width-78:width))<=1);assert(Math.abs(r.y+r.height-height)<=1);}
     if(process.env.VW_SCREENSHOTS&&[[1440,900],[768,1024],[390,844]].some(([w,h])=>w===width&&h===height)){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,file+'-'+width+'.png')});}
    }
    await page.locator('.mobile-nav a').first().click();await page.waitForURL('**/index.html');assert.equal(await page.locator('.mobile-nav [aria-current=page]').textContent(),'Home');

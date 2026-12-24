@@ -31,7 +31,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
    assert(g.v.height>=height-27||g.v.width>=width-254,JSON.stringify(g));
    assert(Math.abs(g.v.width/g.v.height-9/16)<.02);
    assert(g.scroll<=width);assert(g.n.right<=width);assert(g.seek.left>=g.v.left-1&&g.seek.right<=g.v.right+1);
-   if(width>=1200&&height>=560)assert(g.info.right<g.v.left&&g.info.left>=g.nav.right,JSON.stringify(g));
+   assert(g.info.left>=g.v.left-1&&g.info.right<=g.v.right+1&&g.info.bottom<=g.v.bottom+1,JSON.stringify(g));
    assert(await page.locator('.reel-share').isVisible());assert(await page.locator('.reel-like').isVisible());assert(await page.locator('.reel-comments').isVisible());assert(await page.locator('.reel-nav').isVisible());
    if(process.env.VW_SCREENSHOTS&&height>=560){fs.mkdirSync(process.env.VW_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.VW_SCREENSHOTS,'reels-'+width+'.png')});}
   }
@@ -52,14 +52,14 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
   await page.setViewportSize({width:1440,height:900});await page.waitForFunction(()=>!document.body.classList.contains('touch-layout'));
   assert.equal(await page.locator('.reel-title').textContent(),'Wedding Film');assert(await v.evaluate(e=>e.muted));assert(await page.locator('.reel-nav').isVisible());
   assert.deepEqual(errors,[]);await ctx.close();
-  for(const [width,height] of [[390,844],[1024,1366],[1366,1024]]){
+  for(const [width,height] of [[390,844],[320,568],[844,390],[1024,1366],[1366,1024]]){
    const {page,ctx}=await open({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
    const g=await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect().toJSON();return{v:r('.reel-surface'),bar:r('.mobile-nav'),feed:r('.reel-feed'),body:document.body.className}});
-   assert(g.body.includes('touch-layout'));const tablet=width>=740;assert.equal(g.body.includes('rail-layout'),tablet);assert.equal(Math.round(g.v.width),width-(tablet?78:0));assert.equal(Math.round(g.v.left),tablet?78:0);assert.equal(g.feed.bottom,tablet?height:g.bar.top);assert.equal(g.bar.bottom,height);assert(await page.locator('.reel-nav').isHidden());
+   assert(g.body.includes('touch-layout'));const tablet=width>=740&&height>=600;assert.equal(g.body.includes('rail-layout'),tablet);assert.equal(g.feed.bottom,height);if(tablet){assert.equal(g.bar.left,6);assert.equal(g.bar.right,72);assert(g.bar.bottom<height);assert(Math.abs(g.v.width/g.v.height-9/16)<.01);assert(Math.abs((g.v.left+g.v.right)/2-(78+(width-78)/2))<2);assert(g.v.height>=height-115);const actions=await page.locator('.reel-action-stack').boundingBox();assert(actions.x>=g.v.right+5&&actions.x+actions.width<=width);}else{assert.equal(Math.round(g.v.width),width);assert.equal(Math.round(g.v.left),0);assert(g.bar.left>=8&&g.bar.right<=width-8);assert(g.bar.bottom<=height-8);assert.equal(g.bar.height,58);const info=await page.locator('.reel-overlay').boundingBox();assert(info.y+info.height<=g.bar.top-5);assert(await page.getByRole('link',{name:'Reels',exact:true}).isVisible());assert(await page.locator('.mobile-nav a').evaluateAll(links=>links.every(a=>a.getBoundingClientRect().width>=44&&a.getBoundingClientRect().height>=44)));}assert(await page.locator('.reel-nav').isHidden());
    await page.locator('.reel-feed').evaluate(e=>e.scrollTop=e.scrollTop>e.clientHeight/2?0:e.clientHeight);
    await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Wedding Film');
    await ctx.close();
   }
-  console.log('PASS full-height desktop Reels 6 viewport sizes, side nav, scrolling, keyboard, arrows, sound preference and sharing; 3 phone/iPad layouts retain native swipe feed.');
+  console.log('PASS full-height desktop Reels 6 viewport sizes, side nav, scrolling, keyboard, arrows, sound preference and sharing; 5 phone/iPad layouts retain native swipe feed.');
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
