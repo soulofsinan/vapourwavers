@@ -370,6 +370,8 @@ async function mount(){
   // misses frames. Cap decorative bobbing independently from interpolation.
   const dt=previous?Math.max(0,(now-previous)/1000):.016;previous=now;
   const still=paused();
+  const deckScale=(window.vwHomeDeckSize?.normalize(deck.dataset.homeDeckSize)??100)/100;
+  const fanSpread=Math.max(.78,1-Math.max(0,deckScale-1)*1.5);
   if(!still)elapsed+=Math.min(dt,.10);
   const k=still?1:1-Math.exp(-dt*7.5);
   current+=(goal-current)*k;
@@ -390,8 +392,8 @@ async function mount(){
    const sample=values=>T.MathUtils.lerp(values[step],values[Math.min(step+1,3)],fraction);
    const edge=T.MathUtils.smoothstep(distance,3,3.65);
    const scale=sample([1,.86,.72,.59])*(1-.28*edge);
-   item.scale.setScalar(scale);
-   item.position.set(side*sample([0,1.34,2.13,2.68])*(1-.22*edge),
+   item.scale.setScalar(scale*deckScale);
+   item.position.set(side*sample([0,1.34,2.13,2.68])*(1-.22*edge)*Math.min(1,deckScale)*fanSpread,
     sample([.10,-.08,-.24,-.37])+.035*Math.sin(elapsed*1.05+i),sample([.23,-.81,-1.55,-2.20])-.8*edge);
    item.rotation.set(-.072,side*sample([0,.50,.65,.78])-.18,-.045-side*sample([0,.14,.20,.26]));
    const spark=highlights[i];
@@ -455,7 +457,7 @@ async function mount(){
   if(i!==-1&&count)goal+=wrap(i-goal);
   wake();
  });
- changes.observe(deck,{attributes:true,subtree:true,attributeFilter:['data-slot','data-pre-roll']});
+ changes.observe(deck,{attributes:true,subtree:true,attributeFilter:['data-slot','data-pre-roll','data-home-deck-size']});
  changes.observe(document.body,{attributes:true,attributeFilter:['class']});
  changes.observe(document.querySelector('dialog'),{attributes:true,attributeFilter:['open']});
  reduce.addEventListener('change',wake);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMovie();wake()});

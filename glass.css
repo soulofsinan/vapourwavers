@@ -593,12 +593,12 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 .index .deck:not(.lit) button{border:2px solid #edc2e5;box-shadow:1px 1px #f5cde6,3px 3px #9e6189,6px 6px #5c3053,9px 9px #2d172b,13px 18px 24px #0904108c,0 31px 48px #09041191}
 .index .deck:not(.lit) button:after{background-image:linear-gradient(136deg,#fff0db37 0%,#d69bea14 23%,transparent 48%),linear-gradient(transparent 54%,#15091de8 96%);border-color:#ffe6ee75}
 .index .deck:not(.lit) [data-slot=front]{transform:perspective(980px) translate3d(0,-1%,8px) rotateY(-8deg) rotateX(2deg) rotateZ(2deg)}
-.index .deck:not(.lit) [data-slot=left]{transform:perspective(1000px) translate3d(-43%,2%,-125px) rotateY(31deg) rotateZ(-12deg) scale(.86)}
-.index .deck:not(.lit) [data-slot=right]{transform:perspective(1000px) translate3d(43%,2%,-125px) rotateY(-31deg) rotateZ(12deg) scale(.86)}
-.index .deck[data-layers] [data-slot=left-2]{transform:perspective(1000px) translate3d(-66%,4%,-148px) rotateY(34deg) rotateZ(-14deg) scale(.73)}
-.index .deck[data-layers] [data-slot=right-2]{transform:perspective(1000px) translate3d(66%,4%,-148px) rotateY(-34deg) rotateZ(14deg) scale(.73)}
-.index .deck[data-layers] [data-slot=left-3]{transform:perspective(1000px) translate3d(-84%,6%,-188px) rotateY(38deg) rotateZ(-17deg) scale(.61)}
-.index .deck[data-layers] [data-slot=right-3]{transform:perspective(1000px) translate3d(84%,6%,-188px) rotateY(-38deg) rotateZ(17deg) scale(.61)}
+.index .deck:not(.lit) [data-slot=left]{transform:perspective(1000px) translate3d(calc(-43% * var(--home-deck-spread,1)),2%,-125px) rotateY(31deg) rotateZ(-12deg) scale(.86)}
+.index .deck:not(.lit) [data-slot=right]{transform:perspective(1000px) translate3d(calc(43% * var(--home-deck-spread,1)),2%,-125px) rotateY(-31deg) rotateZ(12deg) scale(.86)}
+.index .deck[data-layers] [data-slot=left-2]{transform:perspective(1000px) translate3d(calc(-66% * var(--home-deck-spread,1)),4%,-148px) rotateY(34deg) rotateZ(-14deg) scale(.73)}
+.index .deck[data-layers] [data-slot=right-2]{transform:perspective(1000px) translate3d(calc(66% * var(--home-deck-spread,1)),4%,-148px) rotateY(-34deg) rotateZ(14deg) scale(.73)}
+.index .deck[data-layers] [data-slot=left-3]{transform:perspective(1000px) translate3d(calc(-84% * var(--home-deck-spread,1)),6%,-188px) rotateY(38deg) rotateZ(-17deg) scale(.61)}
+.index .deck[data-layers] [data-slot=right-3]{transform:perspective(1000px) translate3d(calc(84% * var(--home-deck-spread,1)),6%,-188px) rotateY(-38deg) rotateZ(17deg) scale(.61)}
 /* Keep the deck uncluttered. Only keyboard focus reveals the accessible
    pause button; swipes, arrow keys and autoplay still navigate the cards. */
 .index .transport{margin-top:clamp(12px,1.7vw,23px);height:0;min-height:0}
@@ -620,3 +620,17 @@ body>footer>a:first-child{display:flex;align-items:center;min-height:36px}
 /* Never paint a stale or partially rendered GPU canvas over the CSS deck. */
 .index .deck:not(.lit) > .stage-webgl{visibility:hidden}
 .index .deck.lit > .stage-webgl{visibility:visible}
+
+/* Responsive card sizing changes the actual geometry, not a flat zoom. */
+.index .deck[data-home-deck-size]{--home-card-half-w:28%;--home-card-half-h:50%;margin-block:calc(min(0,var(--home-deck-size,1) - 1) * 35% + max(0,var(--home-deck-size,1) - 1) * 58%)}
+@media(max-width:1000px){.index .deck[data-home-deck-size]{--home-card-half-w:30%}}
+.index .deck[data-home-deck-size]:is([data-layers="4"],[data-layers="5"],[data-layers="6"],[data-layers="7"]){--home-card-half-w:25%;--home-card-half-h:49%}
+.index .deck[data-home-deck-size] button{inset:calc(50% - var(--home-card-half-h) * var(--home-deck-size,1)) calc(50% - var(--home-card-half-w) * var(--home-deck-size,1))}
+.index .deck[data-home-deck-size] .card-caption b{font-size:calc(clamp(17px,2.15vw,36px) * var(--home-deck-size,1))}
+.index .deck[data-home-deck-size] .card-caption .card-package{font-size:calc(clamp(13px,1.35vw,22px) * var(--home-deck-size,1))}
+.index .deck[data-home-deck-size] .card-caption .card-price{font-size:calc(clamp(17px,1.8vw,30px) * var(--home-deck-size,1))}
+@media(max-width:760px){
+ .index .deck[data-home-deck-size] .card-caption b{font-size:max(11px,calc(clamp(16px,4.3vw,24px) * var(--home-deck-size,1)))}
+ .index .deck[data-home-deck-size] .card-caption .card-package{font-size:max(10px,calc(clamp(12px,3.5vw,17px) * var(--home-deck-size,1)))}
+ .index .deck[data-home-deck-size] .card-caption .card-price{font-size:max(11px,calc(clamp(15px,4vw,21px) * var(--home-deck-size,1)))}
+}

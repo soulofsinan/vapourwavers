@@ -240,3 +240,6 @@ window.vwCustomTheme=(()=>{
  function stock(id,config){return builtinIDs.includes(id)&&equal(config,builtin(id))}
  return {initial,validate,readable,imagePath,builtinIDs,isID,marker,presetKey,idFromKey,builtin,active,equal,stock,videoSettings};
 })();
+
+// One public design setting, independent of seasonal themes and copy text.
+window.vwHomeDeckSize=Object.freeze({key:"home_deck_size",min:70,max:110,default:100,normalize(raw){if(!/^\d{2,3}$/.test(String(raw??"")))return 100;const n=Number(raw);return Math.min(110,Math.max(70,Math.round(n/5)*5));}});

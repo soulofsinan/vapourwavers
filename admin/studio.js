@@ -581,6 +581,7 @@ function showView(id){
  for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',String(item.dataset.view===id));
  window.scrollTo(0,0);
  if(id==='content')loadCopy();
+ if(id==='home')void loadHomeDeckSize();
  if(id==='seasons')void loadSeasonTheme();
  if(id==='settings'){void refreshStorage();void refreshR2Storage();void refreshVideoInventory('supabase');void refreshVideoInventory('r2');}
  if(id==='reels')void refreshEngagement();
@@ -610,6 +611,41 @@ homeForm.onsubmit=e=>{
   await checked(api.from('homepage').update({headline:lines.join('\n'),intro,cta}).eq('id',1).select().single());
   notify('Homepage saved.');
  });
+};
+const deckForm=$('#homeDeckForm'),deckSizeField=$('#homeDeckSize'),deckSizeAPI=window.vwHomeDeckSize;
+let deckSizeSaved=100,deckSizeLoading=false,deckSizeReady=false;
+function drawHomeDeckSize(){
+ const n=deckSizeAPI.normalize(deckSizeField.value);
+ $('#homeDeckSizeValue').textContent=n+'%';
+ deckForm.style.setProperty('--sample-card-size',String(n/100));
+ deckForm.style.setProperty('--sample-card-spread',String(Math.max(.78,1-Math.max(0,n/100-1)*1.5)));
+ $('#homeDeckSave').disabled=!deckSizeReady||n===deckSizeSaved;
+ $('#homeDeckReset').disabled=!deckSizeReady||n===100;
+}
+async function loadHomeDeckSize(){
+ if(deckSizeLoading)return;deckSizeLoading=true;deckSizeReady=false;deckSizeField.disabled=true;drawHomeDeckSize();
+ $('#homeDeckStatus').textContent='Loading current setting…';$('#homeDeckRetry').hidden=true;
+ try{
+  const rows=await checked(api.from('site_copy').select('key,value').eq('key',deckSizeAPI.key));
+  deckSizeSaved=deckSizeAPI.normalize(rows?.find(r=>r.key===deckSizeAPI.key)?.value);deckSizeField.value=deckSizeSaved;
+  deckSizeReady=true;deckSizeField.disabled=false;$('#homeDeckStatus').textContent='Saved size: '+deckSizeSaved+'%.';
+ }catch(error){
+  $('#homeDeckStatus').textContent=error.message||'Size setting could not be loaded.';$('#homeDeckRetry').hidden=false;
+ }finally{deckSizeLoading=false;drawHomeDeckSize()}
+}
+deckSizeField.oninput=drawHomeDeckSize;
+$('#homeDeckReset').onclick=()=>{deckSizeField.value=100;drawHomeDeckSize()};
+$('#homeDeckRetry').onclick=loadHomeDeckSize;
+deckForm.onsubmit=async e=>{
+ e.preventDefault();if(!deckSizeReady||locked)return;deckSizeField.disabled=true;
+ await run(async()=>{
+  const n=deckSizeAPI.normalize(deckSizeField.value);
+  await checked(api.from('site_copy').upsert([{key:deckSizeAPI.key,value:String(n)}],{onConflict:'key'}));
+  deckSizeSaved=n;$('#homeDeckStatus').textContent='Saved size: '+n+'%.';
+  try{localStorage.setItem('vw.home.deck.changed',String(Date.now()))}catch{}
+  drawHomeDeckSize();notify('3D carousel size saved.');
+ });
+ deckSizeField.disabled=!deckSizeReady;drawHomeDeckSize();
 };
 const copyForm=$('#copyForm'),copyDefaults=window.vwCopyDefaults||{};
 const copyInputs=new Map(),copySaved=new Map();

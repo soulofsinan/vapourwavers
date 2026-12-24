@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/admin-app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VW Admin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Studio — Vapourwavers</title>
-<link rel="stylesheet" href="studio.css?v=56"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=58"><link rel="stylesheet" href="../festival-effects.css?v=41">
-<script defer src="../data.js?v=54"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=51"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=58"></script>
+<link rel="stylesheet" href="studio.css?v=64"><link rel="stylesheet" href="analytics-dashboard.css?v=44"><link rel="stylesheet" href="booking-inbox.css?v=58"><link rel="stylesheet" href="../festival-effects.css?v=41">
+<script defer src="../data.js?v=54"></script><script defer src="../festival-effects.js?v=41"></script><script defer src="../copy-defaults.js?v=64"></script><script defer src="auth.js?v=11"></script><script defer src="compressor.js"></script><script defer src="storage-config.js?v=2"></script><script defer src="thumbnail-compressor.js?v=34"></script><script defer src="video-drop.js?v=43"></script><script defer src="studio.js?v=64"></script>
 </head>
 <body>
 <header class="studio-header"><button type="button" id="accountToggle" class="logo" aria-label="Vapourwavers Settings" aria-controls="settings" aria-pressed="false" disabled><span class="brand-mark" aria-hidden="true"></span><strong>Vapourwavers<small>STUDIO</small></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header>
@@ -132,7 +132,15 @@
 <label>Button label<input name="cta" maxlength="30" required></label>
 <button class="cta">Save homepage</button></form>
 <div id="sample"><small>Text preview</small><h2></h2><p></p><b></b></div>
-</div></div>
+</div>
+<form id="homeDeckForm" class="home-deck-settings" aria-labelledby="homeDeckTitle">
+ <div class="home-deck-heading"><div><h2 id="homeDeckTitle">Home 3D carousel size</h2><p>Adjust the entire card fan. All cards stay fitted to the screen.</p></div><output id="homeDeckSizeValue" for="homeDeckSize">100%</output></div>
+ <div class="home-deck-demo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+ <label for="homeDeckSize">Carousel size</label><input type="range" id="homeDeckSize" name="size" min="70" max="110" step="5" value="100" disabled>
+ <div class="home-deck-range"><span>Smaller</span><span>Larger</span></div>
+ <p id="homeDeckStatus" role="status" aria-live="polite">Loading current setting…</p>
+ <div class="home-deck-actions"><button type="button" id="homeDeckReset" disabled>Reset to 100%</button><button type="button" id="homeDeckRetry" hidden>Retry</button><button class="cta" type="submit" id="homeDeckSave" disabled>Save size</button></div>
+</form></div>
 <div id="content" class="view" hidden><div class="settings-title"><button type="button" data-settings-back aria-label="Back to Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1>Website Content</h1></div><div class="page-toolbar"><div class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="copySearch" aria-label="Find website text" placeholder="Search pages, labels or text"></div></div>
 <p>Change the visible website text page by page. Homepage hero text is managed separately in Homepage. Package names, prices and descriptions are managed in Packages.</p>
 <div id="copyLoad" role="status" aria-live="polite" class="list"><p id="copyLoadMessage">Loading website text…</p><button id="retryCopy" type="button" hidden>Try again</button></div>

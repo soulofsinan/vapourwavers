@@ -4,7 +4,7 @@
 (()=>{
  const defaults=window.vwCopyDefaults||{};
  const seasonChoices=new Set(['default','christmas','new-year','custom']);
- let values={},busy=false,signature='',seasonTheme='default',activePresetID='default',customTheme=null,refreshQueued=false;
+ let values={},busy=false,signature='',seasonTheme='default',activePresetID='default',customTheme=null,deckSize=100,refreshQueued=false;
  const get=(key,fallback='')=>Object.prototype.hasOwnProperty.call(values,key)?values[key]:(defaults[key]?.value??fallback);
  const normalizedPhone=value=>{
   const compact=String(value).replace(/[\s()-]/g,'');
@@ -98,6 +98,14 @@
   const key=seasonTheme==='christmas'?'season_christmas_greeting':'season_new_year_greeting';
   bind(banner.querySelector('.season-banner-label'),key,seasonTheme==='christmas'?'Merry Christmas':'Happy New Year');
  }
+ function applyDeckSize(){
+  const deck=document.querySelector('.index .deck');if(!deck)return;
+  const size=window.vwHomeDeckSize?.normalize(deckSize)??100,scale=size/100;
+  deck.dataset.homeDeckSize=String(size);
+  deck.style.setProperty('--home-deck-size',String(scale));
+  // Larger cards fan inward instead of flat-zooming outside the layout.
+  deck.style.setProperty('--home-deck-spread',String(Math.max(.78,1-Math.max(0,scale-1)*1.5)));
+ }
  function apply(notify){
   for(const el of document.querySelectorAll('[data-copy]'))el.textContent=get(el.dataset.copy,el.textContent);
   for(const el of document.querySelectorAll('[data-copy-placeholder]'))el.setAttribute('placeholder',get(el.dataset.copyPlaceholder,el.getAttribute('placeholder')||''));
@@ -105,7 +113,7 @@
   for(const el of document.querySelectorAll('[data-copy-title]'))el.setAttribute('title',get(el.dataset.copyTitle,el.getAttribute('title')||''));
   const titleKey=document.body.dataset.pageTitle;
   if(titleKey)document.title=[get(titleKey,titleKey),get('brand','Vapourwavers')].join(' — ')+' | '+get('page_title_suffix','Wedding & Event Reels');
-  refreshLinks();applySeason();
+  refreshLinks();applySeason();applyDeckSize();
   if(notify)window.dispatchEvent(new Event('sitecopychange'));
  }
  window.siteCopy={get,bind,attr,clear,phoneDigits:()=>phone().slice(1)};
@@ -116,8 +124,9 @@
   try{
    const rows=await readTable('site_copy','key.asc');
    if(!Array.isArray(rows))return;
-   const next={};let nextSeason='default',nextCustom=null,nextActiveRaw=null;
+   const next={};let nextSeason='default',nextCustom=null,nextActiveRaw=null,nextDeckSize=100;
    for(const row of rows){
+    if(row?.key===window.vwHomeDeckSize?.key){nextDeckSize=window.vwHomeDeckSize.normalize(row.value);continue}
     if(row?.key==='season_custom'){nextCustom=window.vwCustomTheme?.validate(row.value)||null;continue}
     if(row?.key==='season_theme'){if(seasonChoices.has(row.value))nextSeason=row.value;continue}
     if(row?.key==='season_active'){nextActiveRaw=row.value;continue}
@@ -135,11 +144,11 @@
    }else if(nextSeason==='custom'){
     if(!nextCustom){nextSeason='default';nextPreset='default'}
    }else nextCustom=null;
-   const encoded=JSON.stringify([next,nextSeason,nextPreset,nextCustom]);
-   if(encoded!==signature){values=next;seasonTheme=nextSeason;activePresetID=nextPreset;customTheme=nextCustom;signature=encoded;apply(true)}
+   const encoded=JSON.stringify([next,nextSeason,nextPreset,nextCustom,nextDeckSize]);
+   if(encoded!==signature){values=next;seasonTheme=nextSeason;activePresetID=nextPreset;customTheme=nextCustom;deckSize=nextDeckSize;signature=encoded;apply(true)}
   }catch(error){/* Built-in defaults and last successful copy remain usable. */}
   finally{busy=false;if(refreshQueued){refreshQueued=false;void syncCopy()}}
  }
- window.addEventListener('storage',event=>{if(event.key==='vw.season.changed')void syncCopy()});
+ window.addEventListener('storage',event=>{if(event.key==='vw.season.changed'||event.key==='vw.home.deck.changed')void syncCopy()});
  apply(false);syncCopy();window.addEventListener('focus',syncCopy);document.addEventListener('visibilitychange',syncCopy);setInterval(syncCopy,30000);
 })();

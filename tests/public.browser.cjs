@@ -95,8 +95,8 @@ const rows=[
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await page.waitForFunction(()=>document.querySelector('[data-film="0"] .card-package').textContent==='Wedding Test');
  // Keyboard click bypasses canvas raycast, which is separately exercised via arrow navigation.
- await page.locator('[data-film="0"]').press('Enter');await page.locator('dialog[open]').waitFor();assert.equal(await page.locator('#film').textContent(),'Alpha Film');
- await page.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await page.locator('dialog[open]').count(),0);
+ await page.locator('[data-film="0"]').press('Enter');await page.waitForURL('**/reels.html?reel=film-a');await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Alpha Film');
+ await page.goto(base+'index.html');await page.waitForFunction(()=>window.stageItems?.length===2);
  // Refresh preserves the selected package by its stable ID, while position and title can change.
  data={...data,packages:[...packages.slice(1),{...packages[0],name:'Updated Package',position:8}]};
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -108,7 +108,7 @@ const rows=[
  await page.waitForFunction(()=>document.querySelector('.showcase output').textContent==='Zebra Story');
  assert.equal(await page.locator('.deck button:not([hidden])').count(),1);
  assert.equal(await page.locator('.transport button:not(.pause)').count(),0);
- await page.locator('[data-film="0"]').press('Enter');await page.locator('dialog[open]').waitFor();assert.equal(await page.locator('#film').textContent(),'Zebra Story');await page.getByRole('button',{name:'Close',exact:true}).click();
+ await page.locator('[data-film="0"]').press('Enter');await page.waitForURL('**/reels.html?reel=film-b');await page.waitForFunction(()=>document.querySelector('.reel-title').textContent==='Zebra Story');await page.goto(base+'index.html');await page.waitForFunction(()=>window.stageItems?.length===1);
  data={...data,reels:[]};await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await page.waitForFunction(()=>document.querySelector('.deck').hidden);
  assert(await page.locator('.transport').isHidden());assert.equal(await page.locator('.dots').count(),0);assert.equal(await page.locator('.deck button:not([hidden])').count(),0);assert.match(await page.locator('.showcase-status').textContent(),/coming soon/i);

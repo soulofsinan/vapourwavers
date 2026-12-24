@@ -5,38 +5,8 @@
  const star=home?.querySelector('.star');
  let reels=[],list=[],placeRows=[],serviceTypes=[],copy=null,section='',last='',busy=false,filmsReady=false,packagesReady=false,placesReady=false;
  let selectedPlace=placeKey(new URLSearchParams(location.search).get('place')),selectedPackage=new URLSearchParams(location.search).get('package')||'';
- let engagementCounts=new Map(),engagementSequence=0,offerTimer=0,offerSignature='',watchedReel=null;
+ let engagementCounts=new Map(),engagementSequence=0,offerTimer=0,offerSignature='';
  const enquire=p=>packageEnquiry(p,list);
- function watch(reel,pkg){
-  if(!reel)return;
-  const player=document.createElement(reel.youtube?'iframe':'video');
-  if(reel.youtube){
-   player.title=reel.title;
-   player.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';
-   player.allowFullscreen=true;
-   player.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(reel.youtube)+'?autoplay=1';
-  }else{
-   player.controls=true;player.playsInline=true;
-   player.poster=reel.cover;player.src=reel.movie;
-   player.onerror=()=>siteCopy.bind($('.info small'),'playback_unavailable','Playback unavailable. Try another browser.');
-  }
-  $('#media').replaceChildren(player);
-  $('#film').textContent=reel.title;
-  watchedReel=reel;updateWatchedOffer(pkg);
-  const desc=$('.film-description');if(desc){desc.hidden=!reel.description?.trim();desc.textContent=reel.description||'';}
-  dialog.showModal();
-  player.play?.().catch(()=>{});
- }
- function updateWatchedOffer(pkg){
-  if(!watchedReel)return;
-  const reel=watchedReel,amount=reelAmount(reel,pkg);
-  const info=$('.info small'),parts=[packageServiceType(pkg,serviceTypes),pkg?.name||reel.section];
-  if(specialOriginalPrice(pkg,list)!==null)parts.push(originalPriceBadge(pkg,list));
-  if(amount!==null)parts.push(money(amount));
-  parts.push(reel.place,specialText(pkg),...(isSpecial(pkg)?[specialAdvanceText(pkg),specialValidityText()]:[]));siteCopy.clear(info);
-  parts.filter(Boolean).forEach((item,index)=>{if(index)info.append(' · ');info.append(item)});
-  bindEnquiry($('.info a'),()=>reelEnquiry(reel,packageForReel(reel,publicPackages(list))||pkg,list));
- }
  function writePlaceURL(name){
   const url=new URL(location.href);if(name)url.searchParams.set('place',name);else url.searchParams.delete('place');
   if(url.href!==location.href)history.replaceState(null,'',url);
@@ -251,7 +221,7 @@
    typeLabel.textContent=p?.serviceType||'';typeLabel.hidden=!typeLabel.textContent;
    fillSpecialBadge(button.querySelector('.card-special'),p?.package);fillOriginalPrice(button.querySelector('.card-original-price'),p?.package,items);
    if(!p){
-    img.hidden=true;img.removeAttribute('src');img.onerror=null;button.disabled=true;button.onclick=null;
+    img.hidden=true;img.removeAttribute('src');img.onerror=null;button.disabled=true;button.onclick=null;delete button.dataset.reelId;
     button.querySelector('b').textContent='';button.querySelector('.card-package').textContent='';button.querySelector('.card-package').hidden=true;button.querySelector('.card-price').textContent='';button.querySelector('.card-price').hidden=true;button.querySelector('.card-likes').hidden=true;button.querySelector('.card-likes em').textContent='';button.removeAttribute('aria-label');
     return;
    }
@@ -262,16 +232,15 @@
    const likeLabel=button.querySelector('.card-likes');likeLabel.hidden=likes==='';likeLabel.querySelector('em').textContent=likes;
    button.querySelector('span').textContent='▶︎';
    button.dataset.empty=p.cover?'false':'true';
-   button.disabled=false;
+   button.disabled=false;button.dataset.reelId=String(p.reel.id);
    button.setAttribute('aria-label',title+' · Play film');
    if(p.cover){
     img.src=p.cover;img.hidden=false;
     img.onerror=()=>{img.hidden=true;button.dataset.empty='true'};
    }else{img.hidden=true;img.removeAttribute('src')}
-   button.onclick=()=>{
-    if(active!==i)return showReel(i);
-    watch(p.reel,packageIsActive(p.package)?p.package:packageForReel(p.reel,list));
-   };
+   // Open precisely the selected upload, not its package or the current
+   // center card. Visual WebGL hits invoke this same accessible DOM button.
+   button.onclick=()=>{location.href='reels.html?reel='+encodeURIComponent(p.reel.id)};
   });
   $('.deck').setAttribute('aria-busy',String(!filmsReady));
   const replacement=featured.findIndex(p=>p.stageKey===priorId);
@@ -324,7 +293,6 @@
   const signature=specialSignature(list);
   if(expired||signature!==offerSignature){
    renderGallery();packageList(list);renderHome(packagesReady?list:[],copy);
-   if(dialog?.open&&watchedReel){const relevant=packageForReel(watchedReel,list)||window.stageItems.find(item=>item.stageKey===watchedReel.id)?.package;updateWatchedOffer(relevant)}
    if(expired){last='';if((home||gallery)&&filmsReady)refreshEngagement()}
   }
   scheduleOffers();
@@ -369,7 +337,6 @@
     last=key;
    }
    scheduleOffers();
-   if(dialog?.open&&watchedReel){const relevant=packageForReel(watchedReel,list)||window.stageItems.find(item=>item.stageKey===watchedReel.id)?.package;updateWatchedOffer(relevant)}
    if((home||gallery)&&filmsReady)refreshEngagement();
    if(home&&packagesReady&&!filmsReady){$('.deck').setAttribute('aria-busy','false')}
    if(home&&!packagesReady){
