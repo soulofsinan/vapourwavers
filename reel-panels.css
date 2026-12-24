@@ -75,3 +75,44 @@ body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-
 body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-like{bottom:110px}
 body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-comments{bottom:61px}
 body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-needs-play .reel-share{bottom:12px}
+
+/* Keep the action rail in one consistent order (Like, Comment, Share,
+   Play/Pause, Audio), even when a browser blocks autoplay. The last button
+   shares the Enquire baseline rather than floating above the caption. */
+body.reels-page .reel-surface .reel-action-stack,
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-surface.reel-needs-play .reel-action-stack{
+ --reel-action-size:48px;display:flex;flex-direction:column;align-items:center;pointer-events:none;
+}
+body.reels-page:not(.touch-layout) .reel-surface .reel-action-stack,
+body.reels-page:not(.touch-layout) .reel-surface.reel-needs-play .reel-action-stack{
+ display:flex;inset:auto auto 12px calc(100% + var(--reel-gap));
+}
+body.reels-page.rail-layout.touch-layout .reel-surface .reel-action-stack,
+body.reels-page.rail-layout.touch-layout .reel-surface.reel-needs-play .reel-action-stack{
+ display:flex;inset:auto auto 11px calc(100% + var(--tablet-reel-gap));
+}
+body.reels-page.touch-layout:not(.rail-layout) .reel-surface .reel-action-stack,
+body.reels-page.touch-layout:not(.rail-layout) .reel-surface.reel-needs-play .reel-action-stack{
+ display:flex;--reel-action-size:46px;inset:auto max(13px,env(safe-area-inset-right)) calc(var(--phone-reel-dock-clearance) + 8px) auto;
+ gap:10px;
+}
+body.reels-page.rail-layout[data-reel-panel-mode=side] .reel-surface .reel-action-stack{
+ --reel-action-size:42px;bottom:10px;gap:7px;
+}
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-surface .reel-action-stack,
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-surface.reel-needs-play .reel-action-stack{
+ inset:auto auto 10px calc(100% + 9px);
+}
+body.reels-page .reel-surface .reel-action-stack button,
+body.reels-page.rail-layout.touch-layout[data-reel-panel-mode=side] .reel-surface.reel-needs-play .reel-action-stack button,
+body.reels-page:is(.touch-layout,:not(.touch-layout)):is(.rail-layout,:not(.rail-layout)) .reel-surface.reel-needs-play .reel-action-stack button{
+ position:static;inset:auto;transform:none;width:var(--reel-action-size);height:var(--reel-action-size);flex:none;pointer-events:auto;
+}
+body.reels-page .reel-surface.reel-needs-play .reel-action-stack .reel-play{
+ background:#20112ddd;border:1px solid #ffffff66;box-shadow:0 6px 25px #0005;
+}
+body.reels-page .reel-surface.reel-needs-play .reel-action-stack .reel-play svg{width:23px;height:23px}
+@media(max-height:480px){
+ body.reels-page:not(.touch-layout) .reel-surface .reel-action-stack{--reel-action-size:36px;gap:3px}
+ body.reels-page.touch-layout:not(.rail-layout) .reel-surface .reel-action-stack{--reel-action-size:38px;gap:5px}
+}
