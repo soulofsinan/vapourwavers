@@ -41,49 +41,37 @@
  // Decorative CSS motion has no animation loop in JavaScript. Reuse the
  // same DOM layer during copy refreshes and remove it on a theme change.
  function festiveMotion(){
-  let layer=document.querySelector('.season-motion');
   const effect=seasonTheme==='christmas'?'snow':seasonTheme==='new-year'?'fireworks':seasonTheme==='custom'?customTheme?.effect:'none';
-  if(!effect||effect==='none'){layer?.remove();return}
-  if(layer?.dataset.theme===effect)return;
-  layer?.remove();
-  layer=document.createElement('div');layer.className='season-motion';
-  layer.dataset.theme=effect;layer.setAttribute('aria-hidden','true');layer.inert=true;
-  if(effect==='snow'){
-   // Deterministic spacing avoids clusters and reload-dependent density.
-   for(let i=0;i<30;i++){
-    const flake=document.createElement('span');flake.className='season-flake'+(i%4===0?' season-flake-star':'');
-    const duration=11+(i*7%13);
-    flake.style.setProperty('--x',((i*37+3)%97)+'%');
-    flake.style.setProperty('--size',(i%4===0?13+i%5:2+i%5)+'px');
-    flake.style.setProperty('--duration',duration+'s');
-    flake.style.setProperty('--delay',-(i*3.17%duration)+'s');
-    flake.style.setProperty('--drift',((i*17%65)-32)+'px');
-    layer.append(flake);
-   }
-  }else{
-   for(let i=0;i<4;i++){
-    const firework=document.createElement('span');firework.className='season-firework';
-    const spark=document.createElement('i');spark.className='season-launch';
-    const burst=document.createElement('b');burst.className='season-burst';
-    firework.append(spark,burst);layer.append(firework);
-   }
+  window.vwFestivalEffects?.render(document.body,effect);
+ }
+ function customBackdrop(){
+  let layer=document.querySelector('.custom-theme-backdrop');
+  const path=seasonTheme==='custom'?customTheme?.backgroundImage:'';
+  if(!path||!window.vwCustomTheme?.imagePath?.test(path)||!window.vapour){layer?.remove();return}
+  const url=vapour.url+'/storage/v1/object/public/films/'+encodeURIComponent(path);
+  if(!layer){
+   layer=document.createElement('div');layer.className='custom-theme-backdrop';layer.setAttribute('aria-hidden','true');layer.inert=true;
+   const image=document.createElement('img');image.alt='';image.decoding='async';image.onload=()=>layer.classList.add('ready');image.onerror=()=>layer.classList.remove('ready');
+   layer.append(image);document.body.prepend(layer);
   }
-  document.body.prepend(layer);
+  const image=layer.querySelector('img');
+  if(image.getAttribute('src')!==url){layer.classList.remove('ready');image.src=url}
+  layer.style.setProperty('--custom-image-overlay',String(customTheme.backgroundOverlay/100));
  }
  function applySeason(){
   document.body.dataset.seasonTheme=seasonTheme;
-  const style=document.body.style;
+  const style=document.body.style,colors=customTheme&&window.vwCustomTheme.readable(customTheme);
   for(const key of ['background','background2','accent','button']){
-   if(seasonTheme==='custom'&&customTheme)style.setProperty('--custom-'+key,customTheme[key]);else style.removeProperty('--custom-'+key);
+   if(seasonTheme==='custom'&&customTheme)style.setProperty('--custom-'+key,colors[key]);else style.removeProperty('--custom-'+key);
   }
-  festiveMotion();
+  customBackdrop();festiveMotion();
   let year=document.querySelector('.season-year');
   if(seasonTheme==='new-year'){
    if(!year){year=document.createElement('div');year.className='season-year';year.setAttribute('aria-hidden','true');year.inert=true;document.body.prepend(year)}
    const chosen=get('season_new_year_year','2027').trim();
    year.textContent=/^\d{4}$/.test(chosen)?chosen:'2027';
   }else year?.remove();
-  const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':seasonTheme==='custom'&&customTheme?customTheme.background:'#180d22';
+  const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':seasonTheme==='custom'&&customTheme?colors.background:'#180d22';
   let banner=document.querySelector('.season-banner');
   if(seasonTheme==='default'||(seasonTheme==='custom'&&!customTheme?.greeting)){banner?.remove();return}
   if(!banner){

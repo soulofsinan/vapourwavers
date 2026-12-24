@@ -176,19 +176,37 @@ window.vwCopyDefaults = {
 // The custom preset is stored as public JSON, not executable style content.
 // A single reusable slot stays well below the existing 1000-character limit.
 window.vwCustomTheme=(()=>{
- const initial={name:'My theme',background:'#251738',background2:'#110d24',accent:'#efc4ff',button:'#663780',greeting:'',effect:'none'};
+ const initial={name:'My theme',background:'#251738',background2:'#110d24',accent:'#efc4ff',button:'#663780',greeting:'',effect:'none',backgroundImage:'',backgroundOverlay:78};
  const hex=/^#[0-9a-f]{6}$/i;
+ const imagePath=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.jpg$/;
  function lum(c){const n=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return n[0]*.2126+n[1]*.7152+n[2]*.0722}
  function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
  function validate(raw){
   try{
    const v=typeof raw==='string'?JSON.parse(raw):raw;
    if(!v||typeof v!=='object')return null;
-   const o={name:typeof v.name==='string'?v.name.trim():'',background:v.background,background2:v.background2,accent:v.accent,button:v.button,greeting:typeof v.greeting==='string'?v.greeting.trim():'',effect:v.effect};
-   if(!o.name||o.name.length>40||o.greeting.length>100||!['none','snow','fireworks'].includes(o.effect)||!['background','background2','accent','button'].every(k=>typeof o[k]==='string'&&hex.test(o[k])))return null;
-   if([o.background,o.background2].some(c=>ratio(c,'#fff4fc')<5||ratio(c,o.accent)<4.5)||ratio(o.accent,'#281334')<4.5||ratio(o.button,'#ffffff')<4.5)return null;
+   const o={name:typeof v.name==='string'?v.name.trim():'',background:v.background,background2:v.background2,accent:v.accent,button:v.button,greeting:typeof v.greeting==='string'?v.greeting.trim():'',effect:v.effect,backgroundImage:v.backgroundImage??'',backgroundOverlay:v.backgroundOverlay===undefined?78:Number(v.backgroundOverlay)};
+   if(typeof o.backgroundImage!=='string'||(o.backgroundImage&&!imagePath.test(o.backgroundImage))||!Number.isInteger(o.backgroundOverlay)||o.backgroundOverlay<65||o.backgroundOverlay>95)return null;
+   if(!o.name||o.name.length>40||o.greeting.length>100||!['none','snow','fireworks','rose-petals','marigold','diyas','rangoli','confetti','sparkles','crescent-stars'].includes(o.effect)||!['background','background2','accent','button'].every(k=>typeof o[k]==='string'&&hex.test(o[k])))return null;
    return o;
   }catch{return null}
  }
- return {initial,validate};
+ // Keep the selected hue and transparently tone contrast for the site's light
+ // text. A bright picker value is never a reason to disable Apply.
+ function tone(color,target,ok){
+  if(ok(color))return color;
+  for(let i=1;i<=100;i++){
+   const t=i/100,parts=[1,3,5].map(j=>Math.round(parseInt(color.slice(j,j+2),16)*(1-t)+parseInt(target.slice(j,j+2),16)*t).toString(16).padStart(2,'0'));
+   const candidate='#'+parts.join('');if(ok(candidate))return candidate;
+  }return target;
+ }
+ function readable(raw){
+  const v=validate(raw);if(!v)return initial;
+  const background=tone(v.background,'#000000',c=>ratio(c,'#fff4fc')>=5);
+  const background2=tone(v.background2,'#000000',c=>ratio(c,'#fff4fc')>=5);
+  const accent=tone(v.accent,'#ffffff',c=>[background,background2,'#281334'].every(bg=>ratio(c,bg)>=4.5));
+  const button=tone(v.button,'#000000',c=>ratio(c,'#ffffff')>=4.5);
+  return {...v,background,background2,accent,button};
+ }
+ return {initial,validate,readable,imagePath};
 })();

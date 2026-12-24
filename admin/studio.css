@@ -535,3 +535,27 @@ nav{max-width:440px}
 .inventory-files button{color:var(--red);font-size:13px;flex:none;padding:4px 8px;min-height:36px}
 .inventory-pages{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .inventory-pages span{font-size:12px;color:var(--secondary)}
+
+
+/* Device-local custom backdrop preview and contrast control. */
+.custom-background-fields{min-width:0;border:1px solid var(--line);border-radius:16px;padding:14px;margin:18px 0;background:var(--bg)}
+.custom-background-fields legend{padding:0 6px;font-weight:700;font-size:15px}
+.custom-background-fields p{font-size:12px}
+.custom-background-controls{display:flex;gap:14px;flex-wrap:wrap}
+.custom-background-controls button{min-height:38px;font-size:13px}
+#removeThemeBackground{color:var(--red)}
+#themeBackgroundStatus.error{color:var(--red)}
+#themeOverlay{accent-color:var(--blue);padding:0}
+#themeOverlayValue{float:right;color:var(--secondary)}
+.theme-preview-background{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none;opacity:0}
+.theme-preview-background.ready{opacity:1}
+.theme-preview-background img{width:100%;height:100%;object-fit:cover;display:block}
+.theme-preview-background::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--preview-overlay,.78)}
+
+/* The custom Apply action stays readable, visible and reachable after
+   native mobile color pickers close, even while the lengthy form scrolls. */
+.custom-theme-actions{position:sticky;bottom:16px;z-index:3;padding:12px 0 4px;background:#301d3ef5;border-top:1px solid var(--line);margin-top:4px;display:grid;grid-template-columns:minmax(74px,1fr) minmax(0,2fr)}
+.custom-theme-actions #saveCustomTheme{margin:0;width:100%;min-height:48px;white-space:normal;background:#f0a7e4!important;color:#281334!important;opacity:1!important}
+.custom-theme-actions #saveCustomTheme:disabled{background:#705674!important;color:#f0dced!important;cursor:wait}
+.custom-theme-actions #cancelCustomTheme{margin:0}
+@media(max-width:850px){.custom-theme-actions{bottom:calc(72px + env(safe-area-inset-bottom));padding:10px 0}}

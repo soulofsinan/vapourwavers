@@ -710,13 +710,13 @@ const themeName=value=>value==='christmas'?'Christmas':value==='new-year'?'New Y
 function syncSeasonControls(){
  for(const button of seasonButtons){
   const active=seasonReady&&button.dataset.theme===selectedTheme;
-  button.disabled=!seasonReady||seasonLoading||locked||active||(button.dataset.theme==='custom'&&!savedCustom);
+  button.disabled=!seasonReady||seasonLoading||locked||active;
   button.setAttribute('aria-pressed',String(active));
-  button.textContent=active?'Active theme':'Apply theme';
+  button.textContent=active?'Active theme':button.dataset.theme==='custom'&&!savedCustom?'Create theme':'Apply theme';
   const card=button.closest('.theme-card');card.classList.toggle('theme-current',active);card.querySelector('.theme-active').hidden=!active;
  }
  $('#editCustomTheme').disabled=!seasonReady||seasonLoading||locked;
- $('#saveCustomTheme').disabled=!seasonReady||seasonLoading||locked||!window.vwCustomTheme.validate(customValues());
+ $('#saveCustomTheme').disabled=!seasonReady||seasonLoading||locked||!themeBackgroundReady();
 }
 async function readSeasonTheme(){
  const rows=await checked(api.from('site_copy').select('key,value'));
@@ -738,47 +738,161 @@ async function loadSeasonTheme(){
  }finally{seasonLoading=false;syncSeasonControls()}
 }
 const customForm=$('#customThemeForm');
-function customValues(){return Object.fromEntries(new FormData(customForm))}
-function showCustomPreview(v){
- for(const p of [$('#customThemePreview'),$('#customDraftPreview')]){p.style.setProperty('--preview-custom-bg',v.background);p.style.setProperty('--preview-custom-bg2',v.background2);p.style.setProperty('--preview-accent',v.accent);p.style.setProperty('--preview-button',v.button)}
- for(const label of [$('#customThemeGreeting'),$('#customDraftGreeting')])label.textContent=(v.greeting||v.name||'Your custom theme')+(v.effect==='snow'?' ❄':v.effect==='fireworks'?' ✦':'');
+const themeImageInput=$('#themeBackgroundFile');
+let themeImage={path:'',blob:null,url:'',processing:false,error:false,generation:0,controller:null};
+const THEME_IMAGE_LIMIT=400000,THEME_IMAGE_DIMENSION=1600;
+function themeBackgroundReady(){return !themeImage.processing&&!themeImage.error}
+function customValues(){
+ const v=Object.fromEntries(new FormData(customForm));
+ v.backgroundImage=themeImage.path||'';return v;
+}
+function setThemeBackgroundStatus(message,error=false){
+ const status=$('#themeBackgroundStatus');status.textContent=message;status.classList.toggle('error',error);
+ $('#removeThemeBackground').disabled=!(themeImage.path||themeImage.blob||themeImage.processing||themeImage.error);
+ $('#keepThemeBackground').hidden=!themeImage.error;
+}
+function resetThemeBackground(path=''){
+ themeImage.controller?.abort();if(themeImage.url)URL.revokeObjectURL(themeImage.url);
+ themeImage={path,blob:null,url:'',processing:false,error:false,generation:themeImage.generation+1,controller:null};
+ themeImageInput.value='';
+ setThemeBackgroundStatus(path?'Saved background image (unchanged).':'No background image selected.');
+}
+function themeImageURL(path){
+ if(!window.vwCustomTheme.imagePath.test(path||''))return '';
+ return vapour.url+'/storage/v1/object/public/films/'+encodeURIComponent(path);
+}
+function previewThemeBackground(element,url,overlay){
+ let layer=element.querySelector('.theme-preview-background');
+ if(!url){layer?.remove();return}
+ if(!layer){
+  layer=document.createElement('div');layer.className='theme-preview-background';layer.setAttribute('aria-hidden','true');
+  const img=document.createElement('img');img.alt='';img.decoding='async';img.onload=()=>layer.classList.add('ready');img.onerror=()=>layer.classList.remove('ready');layer.append(img);element.prepend(layer);
+ }
+ const img=layer.querySelector('img');
+ if(img.getAttribute('src')!==url){layer.classList.remove('ready');img.src=url;}
+ layer.style.setProperty('--preview-overlay',String(overlay/100));
+}
+function throwIfThemeAborted(signal){if(signal.aborted)throw new DOMException('Cancelled','AbortError')}
+async function decodeThemeBackground(file,signal){
+ throwIfThemeAborted(signal);
+ const url=URL.createObjectURL(file),img=new Image();
+ try{
+  await new Promise((resolve,reject)=>{
+   let timer;
+   const finish=()=>{clearTimeout(timer);img.onload=img.onerror=null;signal.removeEventListener('abort',cancel)};
+   const cancel=()=>{finish();reject(new DOMException('Cancelled','AbortError'))};
+   img.onload=()=>{finish();resolve()};img.onerror=()=>{finish();reject(Error('The image cannot be decoded.'))};
+   signal.addEventListener('abort',cancel,{once:true});
+   timer=setTimeout(()=>{finish();reject(Error('Image decoding timed out. Try another image.'))},12000);
+   img.src=url;
+  });
+  throwIfThemeAborted(signal);return img;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function compressThemeBackground(file,signal){
+ if(!file?.size||file.size>15000000||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Choose a JPG, PNG or WebP up to 15 MB.');
+ const img=await decodeThemeBackground(file,signal),w=img.naturalWidth,h=img.naturalHeight;
+ if(!w||!h||w*h>64000000)throw Error('Image is too large to prepare safely. Choose a smaller image.');
+ let scale=Math.min(1,THEME_IMAGE_DIMENSION/Math.max(w,h));
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+ if(!ctx)throw Error('Cannot prepare this image.');
+ try{
+  for(let pass=0;pass<5;pass++){
+   canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+   ctx.fillStyle='#16121b';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   for(const quality of [.85,.72,.58,.43,.3]){
+    throwIfThemeAborted(signal);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+    throwIfThemeAborted(signal);
+    if(blob?.type==='image/jpeg'&&blob.size>0&&blob.size<=THEME_IMAGE_LIMIT)return {blob,width:canvas.width,height:canvas.height};
+   }
+   scale*=.75;
+  }
+  throw Error('Could not compress the image to 400 KB. Choose a smaller image.');
+ }finally{canvas.width=canvas.height=1}
+}
+themeImageInput.onchange=async()=>{
+ const file=themeImageInput.files[0];if(!file)return;
+ themeImage.controller?.abort();
+ const generation=++themeImage.generation,controller=new AbortController();themeImage.controller=controller;
+ themeImage.processing=true;themeImage.error=false;setThemeBackgroundStatus('Preparing background image on this device…');updateCustomDraft();
+ try{
+  const ready=await compressThemeBackground(file,controller.signal);
+  if(generation!==themeImage.generation)return;
+  if(themeImage.url)URL.revokeObjectURL(themeImage.url);
+  themeImage.blob=ready.blob;themeImage.url=URL.createObjectURL(ready.blob);
+  // Keep the previous saved path until save actually uploads this replacement.
+  setThemeBackgroundStatus('Ready to save · '+ready.width+' × '+ready.height+' · '+storageAmount(ready.blob.size)+'.');
+ }catch(error){
+  if(generation!==themeImage.generation)return;
+  themeImage.error=true;setThemeBackgroundStatus((error.message||'Image preparation failed.')+' Existing image retained. Choose another or keep the saved image.',true);
+ }finally{
+  if(generation===themeImage.generation){themeImage.processing=false;themeImage.controller=null;updateCustomDraft()}
+ }
+};
+$('#removeThemeBackground').onclick=()=>{resetThemeBackground();updateCustomDraft()};
+$('#keepThemeBackground').onclick=()=>{resetThemeBackground(savedCustom?.backgroundImage||'');updateCustomDraft()};
+async function saveThemeBackground(v){
+ if(!themeImage.blob)return v;
+ const path=crypto.randomUUID()+'.jpg';
+ if(!window.vwCustomTheme.imagePath.test(path))throw Error('Unable to create a safe image filename.');
+ let result;
+ try{result=await checked(storage.upload(path,themeImage.blob,{contentType:'image/jpeg',cacheControl:'31536000',upsert:false}))}
+ finally{void refreshStorage()}
+ if(result?.path!==path)throw Error('Could not verify background image upload. Previous theme was not changed.');
+ // If saving the preset fails, reuse this verified upload on retry. Never
+ // delete image objects speculatively; old presets or reels may reference them.
+ themeImage.path=path;themeImage.blob=null;
+ return {...v,backgroundImage:path};
+}
+function showCustomPreview(v,draftURL=''){
+ const colors=window.vwCustomTheme.readable(v);
+ for(const p of [$('#customThemePreview'),$('#customDraftPreview')]){p.style.setProperty('--preview-custom-bg',colors.background);p.style.setProperty('--preview-custom-bg2',colors.background2);p.style.setProperty('--preview-accent',colors.accent);p.style.setProperty('--preview-button',colors.button);previewThemeBackground(p,draftURL||themeImageURL(v.backgroundImage),Number(v.backgroundOverlay??78));window.vwFestivalEffects?.render(p,v.effect,true)}
+ for(const label of [$('#customThemeGreeting'),$('#customDraftGreeting')])label.textContent=v.greeting||v.name||'Your custom theme';
 }
 function updateCustomDraft(){
- const v=customValues();showCustomPreview(v);
+ const v=customValues();showCustomPreview(v,themeImage.url);$('#themeOverlayValue').textContent=String(v.backgroundOverlay??78)+'%';
  const valid=window.vwCustomTheme.validate(v);
- $('#customThemeValidation').textContent=valid?'Colors and details are ready.':'Choose a darker background / button and a lighter accent to keep the website readable. A theme name is required.';
- $('#saveCustomTheme').disabled=!valid||!seasonReady||seasonLoading||locked;
+ const readable=window.vwCustomTheme.readable(v);
+ const adjusted=valid&&['background','background2','accent','button'].some(k=>readable[k]!==v[k]);
+ $('#customThemeValidation').textContent=!valid?'Enter a valid theme name and colors.':adjusted?'Colors automatically toned for readable text. Preview shows the result.':'Colors and details are ready.';
+ $('#saveCustomTheme').disabled=!themeBackgroundReady()||!seasonReady||seasonLoading||locked;
 }
 $('#editCustomTheme').onclick=()=>{
  if(!seasonReady||seasonLoading||locked)return;
  const v=savedCustom||window.vwCustomTheme.initial;
- for(const [key,value] of Object.entries(v))customForm.elements[key].value=value;
+ for(const [key,value] of Object.entries(v))if(customForm.elements[key])customForm.elements[key].value=value;
+ resetThemeBackground(v.backgroundImage||'');
  customForm.hidden=false;updateCustomDraft();customForm.scrollIntoView({block:'nearest'});customForm.elements.name.focus();
 };
-customForm.oninput=updateCustomDraft;
-$('#cancelCustomTheme').onclick=()=>{customForm.hidden=true;showCustomPreview(savedCustom||window.vwCustomTheme.initial)};
+customForm.addEventListener('input',updateCustomDraft);customForm.addEventListener('change',updateCustomDraft);
+$('#cancelCustomTheme').onclick=()=>{resetThemeBackground(savedCustom?.backgroundImage||'');customForm.hidden=true;showCustomPreview(savedCustom||window.vwCustomTheme.initial)};
 customForm.onsubmit=async event=>{
- event.preventDefault();const v=window.vwCustomTheme.validate(customValues());
- if(!v||!seasonReady||seasonLoading||locked||$('#studio').hidden)return;
+ event.preventDefault();let v=window.vwCustomTheme.validate(customValues());
+ if(!v){$('#customThemeValidation').textContent='Enter a valid theme name and colors before applying.';return}
+ if(!themeBackgroundReady()||!seasonReady||seasonLoading||locked||$('#studio').hidden)return;
  await run(async()=>{
   seasonLoading=true;syncSeasonControls();$('#websiteThemeStatus').textContent='Saving custom website theme…';
+  const editable=[...customForm.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];editable.forEach(el=>el.disabled=true);
   try{
+   v=await saveThemeBackground(v);
    // A single editor-authorized request updates the preset and selection.
    await checked(api.from('site_copy').upsert([{key:'season_custom',value:JSON.stringify(v)},{key:'season_theme',value:'custom'}],{onConflict:'key'}));
    selectedTheme=await readSeasonTheme();
    if(selectedTheme!=='custom'||JSON.stringify(savedCustom)!==JSON.stringify(v))throw Error('Could not verify the custom theme save.');
-   customForm.hidden=true;seasonReady=true;showCustomPreview(savedCustom);
+   resetThemeBackground(savedCustom.backgroundImage);customForm.hidden=true;seasonReady=true;showCustomPreview(savedCustom);
    $('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.';
    try{localStorage.setItem('vw.season.changed',String(Date.now()))}catch{}
    notify('Custom website theme saved and applied.');
   }catch(error){seasonReady=false;$('#websiteThemeStatus').textContent='Could not verify the custom theme save. Refresh to check.';$('#retrySeason').hidden=false;throw error}
-  finally{seasonLoading=false}
+  finally{editable.forEach(el=>el.disabled=false);seasonLoading=false}
  });
  syncSeasonControls();
 };
 $('#retrySeason').onclick=loadSeasonTheme;
 for(const button of seasonButtons)button.addEventListener('click',async()=>{
  const value=button.dataset.theme;
+ if(value==='custom'&&!savedCustom&&seasonReady&&!seasonLoading&&!locked){$('#editCustomTheme').click();return}
  if(!seasonReady||seasonLoading||locked||$('#studio').hidden||!seasonThemes.includes(value)||value===selectedTheme)return;
  await run(async()=>{
   $('#websiteThemeStatus').textContent='Applying '+themeName(value)+'…';$('#retrySeason').hidden=true;seasonLoading=true;syncSeasonControls();

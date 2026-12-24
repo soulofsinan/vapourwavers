@@ -10,11 +10,11 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
  .replace("if(this.action==='upsert'){for(const entry of this.value){", "if(this.action==='upsert'){if(window.__mock.failSeason&&this.value.some(e=>e.key==='season_theme'))return {data:null,error:{message:'Synthetic theme save denied'}};for(const entry of this.value){if(entry.key==='season_theme')localStorage.setItem('mock-server-season',entry.value);if(entry.key==='season_custom')localStorage.setItem('mock-server-custom',entry.value);");
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
- let browser,admin,publicPage,publicReads=0;
+ let browser,ctx,admin,publicPage,publicReads=0;
  const errors=[];
  try{
   browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--disable-webgl']});
-  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   await ctx.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.origin===origin&&url.pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});
@@ -117,7 +117,7 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   assert.equal(await publicPage.locator('.season-motion').count(),0);assert.equal(await publicPage.locator('.season-year').count(),0);
   await admin.locator('#editCustomTheme').click();await admin.locator('#customThemeForm').waitFor({state:'visible'});
   await admin.locator('#customThemeForm [name=name]').fill('Onam celebration');
-  await admin.locator('#customThemeForm [name=background]').fill('#ffffff');assert(await admin.locator('#saveCustomTheme').isDisabled());
+  await admin.locator('#customThemeForm [name=background]').fill('#ffffff');assert(await admin.locator('#saveCustomTheme').isEnabled());assert.match(await admin.locator('#customThemeValidation').textContent(),/automatically toned/);assert.notEqual(await admin.locator('#customDraftPreview').evaluate(e=>e.style.getPropertyValue('--preview-custom-bg')),'#ffffff');
   await admin.locator('#customThemeForm [name=background]').fill('#142f29');
   await admin.locator('#customThemeForm [name=greeting]').fill('Happy Onam <script>');
   await admin.locator('#customThemeForm [name=effect]').selectOption('fireworks');
@@ -145,5 +145,5 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   assert.equal(await publicPage.locator('body').getAttribute('data-season-theme'),'default');assert.equal(await publicPage.locator('.season-banner').count(),0);
   assert.deepEqual(errors,[]);
   console.log('PASS reusable Seasons UI: authenticated admin catalog, default/Christmas/New Year manual switch, one editor-policy setting only, same-browser live public refresh, reload persistence, all public pages, responsive bounds, reduced motion, failed save & invalid value safe, no package changes; falling snow, fireworks, reduced-motion/Default removal, custom creator contrast, safe greeting, save, reload and reuse.');
- }finally{await publicPage?.unrouteAll({behavior:'ignoreErrors'});await admin?.unrouteAll({behavior:'ignoreErrors'});await browser?.close();server.close()}
+ }finally{await publicPage?.unrouteAll({behavior:'ignoreErrors'});await admin?.unrouteAll({behavior:'ignoreErrors'});await ctx?.unrouteAll({behavior:'ignoreErrors'});await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
