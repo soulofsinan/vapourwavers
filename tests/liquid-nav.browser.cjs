@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.ur
     await page.goto('http://127.0.0.1:'+server.address().port+'/reels.html');
     await page.waitForFunction(t=>document.body.dataset.seasonTheme===t,theme);
     await page.waitForFunction(()=>document.querySelectorAll('.mobile-nav a').length===6);
-    const g=await page.evaluate(()=>{const n=document.querySelector('.mobile-nav'),active=n.querySelector('[aria-current=page]'),s=getComputedStyle(n),a=getComputedStyle(active),rect=n.getBoundingClientRect();return {back:s.backdropFilter,background:s.backgroundImage,material:s.backgroundColor,color:s.color,activeColor:a.color,activeBG:getComputedStyle(n.querySelector('.nav-motion-indicator')||active).backgroundImage,r:rect.toJSON(),links:[...n.querySelectorAll('a')].map(e=>e.getBoundingClientRect().toJSON()),scroll:document.documentElement.scrollWidth};});
+    const g=await page.evaluate(()=>{const n=document.querySelector('.mobile-nav'),active=n.querySelector('[aria-current=page]'),s=getComputedStyle(n),a=getComputedStyle(active),rect=n.getBoundingClientRect();return {back:s.backdropFilter,background:s.backgroundImage,material:s.backgroundColor,color:s.color,activeColor:a.color,activeBG:getComputedStyle(active).backgroundImage,r:rect.toJSON(),links:[...n.querySelectorAll('a')].map(e=>e.getBoundingClientRect().toJSON()),scroll:document.documentElement.scrollWidth};});
     assert(g.back.includes('blur(24px)')&&g.back.includes('saturate(1.45)'),JSON.stringify(g));
     assert(g.background.includes('gradient')&&/rgba|color\(srgb/.test(g.material)&&g.material.includes('0.65'),JSON.stringify(g));
     assert(g.activeBG.includes('gradient'));assert.equal(g.activeColor,'rgb(255, 232, 250)');

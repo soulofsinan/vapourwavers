@@ -181,31 +181,16 @@ header .cta>.copy-inline{overflow-wrap:anywhere;min-width:0}
 .touch-layout .reel-action-stack{bottom:155px}
 @media(orientation:landscape) and (max-height:500px){.touch-layout .reel-action-stack{bottom:76px}}
 
-/* Responsive page navigation motion. Cross-document view transitions are
-   progressive enhancement; a small entrance animation is the fallback. */
+/* Static navigation: no cross-document snapshots or animated dock selection.
+   Keep the separate within-Reels swipe animations. */
+@view-transition{navigation:none}
 @media(prefers-reduced-motion:no-preference){
- @view-transition{navigation:auto}
- ::view-transition-group(root){animation-duration:320ms;animation-timing-function:cubic-bezier(.22,.8,.26,1)}
- ::view-transition-old(root){animation:vw-page-out 250ms ease-in both}
- ::view-transition-new(root){animation:vw-page-in 320ms cubic-bezier(.22,.8,.26,1) both}
- @keyframes vw-page-out{to{transform:perspective(1200px) translate3d(-35px,0,-30px) rotateY(-2deg);opacity:0}}
- @keyframes vw-page-in{from{transform:perspective(1200px) translate3d(35px,0,-30px) rotateY(2deg);opacity:0}to{transform:none;opacity:1}}
- @supports not (view-transition-name:root){
-  main{animation:vw-main-in 300ms cubic-bezier(.22,.8,.26,1) both}
- }
- @keyframes vw-main-in{from{opacity:.5;transform:perspective(1200px) translate3d(14px,0,-18px)}to{opacity:1;transform:none}}
- .mobile-nav a svg{transition:transform .22s cubic-bezier(.2,.8,.3,1)}
- .mobile-nav a:active svg{transform:scale(.84)}
  .reel-surface.reel-enter-next .reel-overlay,.reel-surface.reel-enter-prev .reel-overlay{animation:vw-reel-info 240ms cubic-bezier(.22,.8,.26,1) both}
  .reels-page:not(.touch-layout) .reel-surface.reel-enter-next .reel-media{animation:vw-reel-next 300ms cubic-bezier(.22,.8,.26,1) both}
  .reels-page:not(.touch-layout) .reel-surface.reel-enter-prev .reel-media{animation:vw-reel-prev 300ms cubic-bezier(.22,.8,.26,1) both}
  @keyframes vw-reel-info{from{opacity:.25;transform:translateY(14px)}to{opacity:1;transform:none}}
  @keyframes vw-reel-next{from{opacity:.5;transform:perspective(900px) translate3d(0,13%,-30px) rotateX(-3deg)}to{opacity:1;transform:none}}
  @keyframes vw-reel-prev{from{opacity:.5;transform:perspective(900px) translate3d(0,-13%,-30px) rotateX(3deg)}to{opacity:1;transform:none}}
-}
-@media(prefers-reduced-motion:reduce){
- @view-transition{navigation:none}
- ::view-transition-old(root),::view-transition-new(root){animation:none}
 }
 /* The touch tab bar replaces, rather than duplicates, the hamburger. */
 .touch-layout header #nav,.touch-layout header .menu{display:none}

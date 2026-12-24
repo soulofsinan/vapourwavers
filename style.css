@@ -146,22 +146,15 @@ footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .cta:hover{transform:translateY(-3px)}
 .gallery button:hover img{box-shadow:0 28px 55px -12px #0009}
 }
-@keyframes arrive{from{opacity:0;transform:translateY(40px) rotateX(-60deg)}}
 @keyframes turn{0%,100%{transform:rotateY(-32deg) rotateZ(-15deg)}50%{transform:rotateY(38deg) rotateZ(165deg)}}
 @keyframes glide{from{transform:scale(1.01)}to{transform:scale(1.07)}}
 @keyframes light{0%,62%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
 @keyframes emerge{from{opacity:0;transform:perspective(900px) translateY(38px) rotateX(9deg) scale(.96)}}
 @media(prefers-reduced-motion:no-preference){
-.intro h1>span{animation:arrive .78s var(--ease) backwards}
-.intro h1>span:nth-child(2){animation-delay:.08s}
-.intro h1>span:nth-child(3){animation-delay:.16s}
-.intro h1>span:last-child{animation-delay:.24s}
 .star{animation:turn 7s ease-in-out infinite}
 .deck [data-slot=front] img{animation:glide 3.6s ease-in-out infinite alternate}
 .deck [data-slot=front]:before{animation:light 6s ease-in-out infinite}
-.deck,.intro p,.intro .cta,.inside,.gallery button,body:not(.index) h1,dialog[open],nav.open,.visible{animation:emerge .8s var(--ease) backwards}
-.gallery button:nth-child(2){animation-delay:.1s}
-.gallery button:nth-child(3){animation-delay:.2s}
+dialog[open]{animation:emerge .8s var(--ease) backwards}
 .paused .star,.paused .deck button img,.paused .deck button:before,body:has(dialog[open]) .deck button img{animation-play-state:paused!important}
 }
 @media(max-width:1000px){
