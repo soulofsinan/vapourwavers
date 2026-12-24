@@ -4,7 +4,7 @@
 (()=>{
  const defaults=window.vwCopyDefaults||{};
  const seasonChoices=new Set(['default','christmas','new-year','custom']);
- let values={},busy=false,signature='',seasonTheme='default',customTheme=null,refreshQueued=false;
+ let values={},busy=false,signature='',seasonTheme='default',activePresetID='default',customTheme=null,refreshQueued=false;
  const get=(key,fallback='')=>Object.prototype.hasOwnProperty.call(values,key)?values[key]:(defaults[key]?.value??fallback);
  const normalizedPhone=value=>{
   const compact=String(value).replace(/[\s()-]/g,'');
@@ -41,12 +41,12 @@
  // Decorative CSS motion has no animation loop in JavaScript. Reuse the
  // same DOM layer during copy refreshes and remove it on a theme change.
  function festiveMotion(){
-  const effect=seasonTheme==='christmas'?'snow':seasonTheme==='new-year'?'fireworks':seasonTheme==='custom'?customTheme?.effect:'none';
+  const effect=customTheme?customTheme.effect:seasonTheme==='christmas'?'snow':seasonTheme==='new-year'?'fireworks':'none';
   window.vwFestivalEffects?.render(document.body,effect);
  }
  function customBackdrop(){
   let layer=document.querySelector('.custom-theme-backdrop');
-  const path=seasonTheme==='custom'?customTheme?.backgroundImage:'';
+  const path=customTheme?.backgroundImage||'';
   if(!path||!window.vwCustomTheme?.imagePath?.test(path)||!window.vapour){layer?.remove();return}
   const url=vapour.url+'/storage/v1/object/public/films/'+encodeURIComponent(path);
   if(!layer){
@@ -60,9 +60,12 @@
  }
  function applySeason(){
   document.body.dataset.seasonTheme=seasonTheme;
+  document.body.dataset.seasonPreset=activePresetID;
+  document.body.dataset.seasonCustomized=customTheme?'true':'false';
+  document.body.dataset.videoBackdrop=customTheme?.videoBackdrop===true?'on':'off';
   const style=document.body.style,colors=customTheme&&window.vwCustomTheme.readable(customTheme);
   for(const key of ['background','background2','accent','button']){
-   if(seasonTheme==='custom'&&customTheme)style.setProperty('--custom-'+key,colors[key]);else style.removeProperty('--custom-'+key);
+   if(customTheme)style.setProperty('--custom-'+key,colors[key]);else style.removeProperty('--custom-'+key);
   }
   customBackdrop();festiveMotion();
   let year=document.querySelector('.season-year');
@@ -71,9 +74,9 @@
    const chosen=get('season_new_year_year','2027').trim();
    year.textContent=/^\d{4}$/.test(chosen)?chosen:'2027';
   }else year?.remove();
-  const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':seasonTheme==='custom'&&customTheme?colors.background:'#180d22';
+  const themeColor=document.querySelector('meta[name=theme-color]');if(themeColor)themeColor.content=customTheme?colors.background:seasonTheme==='christmas'?'#2b182f':seasonTheme==='new-year'?'#201331':'#180d22';
   let banner=document.querySelector('.season-banner');
-  if(seasonTheme==='default'||(seasonTheme==='custom'&&!customTheme?.greeting)){banner?.remove();return}
+  if(customTheme?!customTheme.greeting:seasonTheme==='default'){banner?.remove();return}
   if(!banner){
    banner=document.createElement('div');banner.className='season-banner';
    const left=document.createElement('span'),label=document.createElement('span'),right=document.createElement('span');
@@ -81,7 +84,7 @@
    banner.append(left,label,right);
    const header=document.querySelector('body>header');if(header)header.after(banner);else document.body.prepend(banner);
   }
-  if(seasonTheme==='custom'){const label=banner.querySelector('.season-banner-label');clear(label,customTheme.greeting);return}
+  if(customTheme){const label=banner.querySelector('.season-banner-label');clear(label,customTheme.greeting);return}
   const key=seasonTheme==='christmas'?'season_christmas_greeting':'season_new_year_greeting';
   bind(banner.querySelector('.season-banner-label'),key,seasonTheme==='christmas'?'Merry Christmas':'Happy New Year');
  }
@@ -103,19 +106,27 @@
   try{
    const rows=await readTable('site_copy','key.asc');
    if(!Array.isArray(rows))return;
-   const next={};let nextSeason='default',nextCustom=null;
+   const next={};let nextSeason='default',nextCustom=null,nextActiveRaw=null;
    for(const row of rows){
     if(row?.key==='season_custom'){nextCustom=window.vwCustomTheme?.validate(row.value)||null;continue}
     if(row?.key==='season_theme'){if(seasonChoices.has(row.value))nextSeason=row.value;continue}
+    if(row?.key==='season_active'){nextActiveRaw=row.value;continue}
     if(!row||!Object.prototype.hasOwnProperty.call(defaults,row.key)||typeof row.value!=='string')continue;
     const definition=defaults[row.key],value=row.value.trim();
     if(!value||Array.from(value).length>(definition.max||500))continue;
     if(definition.phone&&!normalizedPhone(value))continue;
     next[row.key]=value;
    }
-   if(nextSeason==='custom'&&!nextCustom)nextSeason='default';
-   const encoded=JSON.stringify([next,nextSeason,nextCustom]);
-   if(encoded!==signature){values=next;seasonTheme=nextSeason;customTheme=nextCustom;signature=encoded;apply(true)}
+   const snapshot=window.vwCustomTheme?.active(nextActiveRaw,nextSeason);
+   let nextPreset=nextSeason;
+   if(snapshot){
+    nextPreset=snapshot.id;
+    nextCustom=window.vwCustomTheme.stock(snapshot.id,snapshot.config)?null:snapshot.config;
+   }else if(nextSeason==='custom'){
+    if(!nextCustom){nextSeason='default';nextPreset='default'}
+   }else nextCustom=null;
+   const encoded=JSON.stringify([next,nextSeason,nextPreset,nextCustom]);
+   if(encoded!==signature){values=next;seasonTheme=nextSeason;activePresetID=nextPreset;customTheme=nextCustom;signature=encoded;apply(true)}
   }catch(error){/* Built-in defaults and last successful copy remain usable. */}
   finally{busy=false;if(refreshQueued){refreshQueued=false;void syncCopy()}}
  }

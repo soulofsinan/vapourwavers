@@ -67,3 +67,15 @@ body[data-season-theme="new-year"] .season-year{
 .custom-theme-backdrop.ready{opacity:1}
 .custom-theme-backdrop img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .custom-theme-backdrop::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--custom-image-overlay,.78)}
+
+
+/* Customized built-in themes preserve their identity and year watermark, while
+   their explicitly applied preset controls palette, background and greeting. */
+body[data-season-customized="true"],body[data-season-customized="true"]:not(.reels-page){
+ isolation:isolate;--accent:var(--custom-accent,#efc4ff);--coral:var(--custom-accent,#efc4ff);
+ --booking:var(--custom-button,#663780);--booking-hover:var(--custom-button,#663780);--booking-border:var(--custom-accent,#efc4ff);--footer-muted:#dfcde7;
+ background:linear-gradient(135deg,var(--custom-background,#251738),var(--custom-background2,#110d24))
+}
+body[data-season-customized="true"] .season-banner{background:var(--custom-background2);color:var(--custom-accent);border-color:var(--custom-accent)}
+body[data-season-customized="true"] .season-banner-motif{display:none}
+body[data-season-customized="true"] .mobile-nav{background:var(--custom-background2);border-top-color:var(--custom-accent)}

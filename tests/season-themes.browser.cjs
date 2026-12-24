@@ -6,8 +6,8 @@ const root=path.resolve(__dirname,'..'),types={'.html':'text/html','.js':'text/j
 const server=http.createServer((req,res)=>{const p=path.join(root,new URL(req.url,'http://local').pathname);if(!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);return res.end()}res.setHeader('content-type',types[path.extname(p)]||'application/octet-stream');res.end(fs.readFileSync(p))});
 const source=fs.readFileSync(path.join(__dirname,'admin-studio.browser.cjs'),'utf8');
 const original=source.match(/const mock=String\.raw`([\s\S]*?)`;\n\(async/)[1];
-const mock=original.replace(' db.reel_comments='," const savedSeason=localStorage.getItem('mock-server-season');if(savedSeason)db.site_copy.push({key:'season_theme',value:savedSeason});const savedCustom=localStorage.getItem('mock-server-custom');if(savedCustom)db.site_copy.push({key:'season_custom',value:savedCustom});\n db.reel_comments=")
- .replace("if(this.action==='upsert'){for(const entry of this.value){", "if(this.action==='upsert'){if(window.__mock.failSeason&&this.value.some(e=>e.key==='season_theme'))return {data:null,error:{message:'Synthetic theme save denied'}};for(const entry of this.value){if(entry.key==='season_theme')localStorage.setItem('mock-server-season',entry.value);if(entry.key==='season_custom')localStorage.setItem('mock-server-custom',entry.value);");
+const mock=original.replace(' db.reel_comments='," for(const [key,value] of Object.entries(JSON.parse(localStorage.getItem('mock-server-presets')||'{}')))db.site_copy.push({key,value});\n db.reel_comments=")
+ .replace("if(this.action==='upsert'){for(const entry of this.value){", "if(this.action==='upsert'){if(window.__mock.failSeason&&this.value.some(e=>e.key==='season_theme'))return {data:null,error:{message:'Synthetic theme save denied'}};for(const entry of this.value){if(entry.key.startsWith('season_')){const saved=JSON.parse(localStorage.getItem('mock-server-presets')||'{}');saved[entry.key]=entry.value;localStorage.setItem('mock-server-presets',JSON.stringify(saved))}");
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  let browser,ctx,admin,publicPage,publicReads=0;
@@ -55,7 +55,7 @@ const mock=original.replace(' db.reel_comments='," const savedSeason=localStorag
   await admin.setViewportSize({width:390,height:844});const readsBefore=publicReads;
   await admin.locator('[data-theme=christmas]').click();
   await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Christmas is active'));
-  assert.deepEqual(await admin.evaluate(()=>window.__mock.log.filter(l=>l[0]==='upsert').at(-1)),['upsert','site_copy',[{key:'season_theme',value:'christmas'}]]);
+  const christmasWrite=await admin.evaluate(()=>window.__mock.log.filter(l=>l[0]==='upsert').at(-1));assert.equal(christmasWrite[2][0].value,'christmas');assert.equal(JSON.parse(christmasWrite[2][1].value).id,'christmas');
   assert.equal(await admin.evaluate(()=>JSON.stringify(window.__mock.db.packages)),beforePackages);
   assert.equal(await admin.locator('body').evaluate(e=>getComputedStyle(e).color),originalAdminColor);assert.equal(await admin.locator('body').getAttribute('data-season-theme'),null);
   // Same-origin public tab refreshes through the cross-tab change signal, not

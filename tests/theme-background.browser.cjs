@@ -37,7 +37,7 @@ const mock=original.replace("if(this.action==='upsert'){for(const entry of this.
   const pub=await ctx.newPage();pub.on('pageerror',e=>errors.push(e.message));await pub.goto(origin+'/index.html');await pub.waitForFunction(()=>document.body.dataset.seasonTheme==='default');
   await admin.getByRole('button',{name:'Seasons',exact:true}).click();await admin.waitForFunction(()=>document.querySelector('#websiteThemeStatus').textContent.includes('Default is active'));
   const edit=()=>admin.locator('#editCustomTheme').click(),save=()=>admin.locator('#saveCustomTheme').click(),status=admin.locator('#themeBackgroundStatus'),file=admin.locator('#themeBackgroundFile');
-  const preset=()=>admin.evaluate(()=>JSON.parse(window.__mock.db.site_copy.find(row=>row.key==='season_custom')?.value||'null'));
+  const preset=()=>admin.evaluate(()=>JSON.parse(window.__mock.db.site_copy.find(row=>row.key==='season_preset_custom')?.value||'null'));
   const uploads=()=>admin.evaluate(()=>window.__mock.log.filter(row=>row[0]==='upload'));
   const choose=async name=>{await file.setInputFiles(path.join(root,'assets',name));await admin.waitForFunction(()=>document.querySelector('#themeBackgroundStatus').textContent.includes('Ready to save'))};
   const saved=()=>admin.waitForFunction(()=>document.querySelector('#customThemeForm').hidden&&document.querySelector('#websiteThemeStatus').textContent.includes('is active'));

@@ -559,3 +559,25 @@ nav{max-width:440px}
 .custom-theme-actions #saveCustomTheme:disabled{background:#705674!important;color:#f0dced!important;cursor:wait}
 .custom-theme-actions #cancelCustomTheme{margin:0}
 @media(max-width:850px){.custom-theme-actions{bottom:calc(72px + env(safe-area-inset-bottom));padding:10px 0}}
+
+
+/* Saved theme slots are independent; cards remain in the existing grid. */
+#additionalThemeCards{display:contents}
+.theme-edit{color:var(--blue);width:100%}
+.theme-preview.preview-customized{background:linear-gradient(135deg,var(--preview-custom-bg,#251738),var(--preview-custom-bg2,#110d24))}
+.preview-customized .theme-preview-cta{color:#fff}
+.theme-video-option{display:flex;align-items:center;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px}
+.theme-video-option input{width:20px;min-height:20px;accent-color:var(--blue);margin:0;flex:none}
+.theme-video-option span{margin-left:auto;font-size:12px;color:var(--secondary)}
+.custom-theme-actions{flex-wrap:wrap}
+.custom-theme-actions button{min-width:120px}
+
+/* Local file intake: touch picker remains available even without OS file dragging. */
+#upload .video-drop-zone{min-height:116px;display:flex;flex-wrap:nowrap;padding:16px 12px;border:1.5px dashed #e6aae4a8;transition:background .18s,border-color .18s}
+#upload .video-drop-zone .file-copy{min-width:0;flex:1;overflow-wrap:anywhere}
+#upload .video-drop-zone .file-action{flex:none}
+#upload .video-drop-zone.is-dragging{background:#f0a7e42b;border-color:#f8d9f7;outline:2px solid #f0a7e4;outline-offset:2px}
+#upload .video-drop-status{font-size:.8rem;overflow-wrap:anywhere;margin:4px 0 9px}
+#upload .video-drop-status:empty{display:none}
+#upload .video-drop-status.error{color:#ffadaf}
+@media(max-width:380px){#upload .video-drop-zone{padding:12px 8px;min-height:102px}}

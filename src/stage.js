@@ -260,7 +260,7 @@ async function mount(){
  function stopMovie(){
   if(!playing)return;
   const {video,index}=playing;
-  playing=null;video.pause();video.removeAttribute('src');video.load();
+  playing=null;window.vwHomeAmbient?.clearSource(video);video.pause();video.removeAttribute('src');video.load();
   paint(index,sheets.get(index)?.image);
  }
  function preview(i,now){
@@ -272,6 +272,7 @@ async function mount(){
    video.loop=true;video.crossOrigin='anonymous';
    playing={video,index:i,last:0,ready:false};
    video.src=items[i].movie;
+   window.vwHomeAmbient?.setSource(video);
    video.play().catch(()=>{}); // Low power mode may allow only click-to-play.
   }
   const {video}=playing;

@@ -1,0 +1,7 @@
+/* Home only: one downsampled existing video frame, no second decoder. Keep
+   the selected theme image below it and festive effects above it. */
+body.index[data-video-backdrop="on"]{isolation:isolate}
+body.index[data-video-backdrop="on"] .custom-theme-backdrop{z-index:-3}
+.home-video-backdrop{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none;user-select:none;opacity:.20;filter:blur(22px) brightness(.63) saturate(.82);contain:strict}
+body:not([data-video-backdrop="on"]) .home-video-backdrop{display:none}
+@media(prefers-reduced-motion:reduce){.home-video-backdrop{display:none!important}}

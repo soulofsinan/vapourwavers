@@ -10,7 +10,7 @@ function selectedSection(prior,packageId){
  const selected=packages.find(p=>p.id===packageId);
  return (selected?.name||prior?.section||'General').trim().slice(0,40);
 }
-let editing=null,locked=false,timer,wizardStep=0;
+let editing=null,locked=false,timer,wizardStep=0,videoDrop=null;
 function notify(message,error=false){
  const el=$('#notice');
  el.textContent=message;el.hidden=false;el.classList.toggle('error',error);
@@ -345,8 +345,8 @@ function publicationFinished(ok,status,detail){
 
 function syncFileCards(){
  const movie=fields.movie.files[0],cover=fields.cover.files[0];
- $('#videoFileName').textContent=movie?.name||(editing?.movie?'Replace video':'Choose video');
- $('#videoFileDetail').textContent=movie?mb(movie.size)+' · Tap to replace':editing?.movie?'Existing video retained unless replaced':'MP4 or MOV · tap to browse';
+ $('#videoFileName').textContent=movie?.name||(editing?.movie?'Replace video':'Drop a video here');
+ $('#videoFileDetail').textContent=movie?mb(movie.size)+' · Tap to replace':editing?.movie?'Existing video retained unless replaced':'MP4 or MOV · or tap to browse';
  $('#coverFileName').textContent=cover?.name||'Choose image';
  $('#coverFileDetail').textContent=cover?mb(cover.size)+' · Tap to replace':'JPG, PNG or WebP · up to 5 MB';
 }
@@ -433,7 +433,7 @@ function syncSourceMode(changed=false){
  const auto=thumbnailMode.querySelector('option[value=auto]');
  auto.disabled=auto.hidden=!upload;
  if(!upload){
-  if(changed){fields.movie.value='';lastVideoSource=null;discardVideo()}
+  if(changed){fields.movie.value='';videoDrop?.reset();lastVideoSource=null;discardVideo()}
   if(thumbnailMode.value==='auto')setThumbnailMode(editing?'keep':'custom');
   else applyThumbnailMode();
   preview($('.previews video'),null);
@@ -456,11 +456,12 @@ function sourceFileChanged(){
  discardVideo();
  if(changed&&editing&&source&&thumbnailMode.value==='keep')thumbnailMode.value='auto';
  if(changed&&editing&&!source&&thumbnailMode.value==='auto')thumbnailMode.value='keep';
- if(source&&source.type==='video/mp4')preview($('video'),URL.createObjectURL(source));
+ if(source&&(source.type==='video/mp4'||/\.mov$/i.test(source.name)&&$('video').canPlayType('video/quicktime')))preview($('video'),URL.createObjectURL(source));
  else if(!source&&editing?.movie)preview($('video'),movieURL(editing));
  applyThumbnailMode();updatePublish();
 }
-fields.movie.onchange=sourceFileChanged;
+videoDrop=window.vwVideoDrop?.mount(fields.movie,{zone:$('#videoDropZone'),status:$('#videoDropStatus'),onChange:sourceFileChanged});
+if(!videoDrop)fields.movie.onchange=sourceFileChanged;
 fields.sizeMB.onchange=()=>{discardVideo();applyThumbnailMode();updatePublish()};
 $('#prepareVideo').onclick=$('#retry').onclick=prepare;
 $('#cancel').onclick=()=>{
@@ -468,7 +469,7 @@ $('#cancel').onclick=()=>{
  $('#processing').hidden=$('#retry').hidden=false;
  sizeText.textContent='Compression cancelled. Retry or remove this video.';
 };
-$('#clearVideo').onclick=()=>{fields.movie.value='';sourceFileChanged()};
+$('#clearVideo').onclick=()=>{fields.movie.value='';videoDrop?.reset();sourceFileChanged()};
 const thumbPanel=$('[data-wizard-step="3"]'),thumbState=$('.thumbnail-state'),coverPreview=$('.cover-preview');
 const videoPreview=$('.video-preview'),filePanel=$('[data-wizard-step="1"]');
 function resetWizardResult(){
@@ -527,7 +528,7 @@ $('#wizardBack').onclick=()=>{
  showWizardStep(wizardStep-1);
 };
 function edit(row){
- form.reset();
+ form.reset();videoDrop?.reset();
  editing=row;updateUploadPackageChoices();fields.package_id.value=row.package_id??'';
  fields.title.value=row.title;fields.description.value=row.description??'';updateReelDetailsMode();updatePlaceChoices();fields.place.value=row.place??'';updatePlaceMode();fields.youtube.value=row.youtube?'https://youtu.be/'+row.youtube:'';
  fields.source_mode.value=row.youtube?'youtube':'upload';lastSourceMode=fields.source_mode.value;resetStorageChoice();
@@ -702,30 +703,73 @@ copyForm.onsubmit=e=>{
   copyChanged();notify('Website text saved.');
  });
 };
-// Reusable public theme setting. This is a fixed enum separate from the
-// copy editor, stored with its existing editor-only Supabase policy.
-const seasonThemes=['default','christmas','new-year','custom'];
-const seasonButtons=[...document.querySelectorAll('.theme-apply')];
-let selectedTheme='default',seasonReady=false,seasonLoading=false,savedCustom=null;
-const themeName=value=>value==='christmas'?'Christmas':value==='new-year'?'New Year':value==='custom'?(savedCustom?.name||'Custom theme'):'Default';
+// Saved presets are independent from the applied website snapshot. The legacy
+// marker stays readable by older pages; active config is published atomically.
+const themeCatalog=$('.theme-catalog'),themeAPI=window.vwCustomTheme,MAX_CUSTOM_THEMES=12;
+let selectedTheme='default',activeThemeConfig=themeAPI.builtin('default'),seasonReady=false,seasonLoading=false,editingThemeId=null;
+let themePresets=new Map(themeAPI.builtinIDs.map(id=>[id,themeAPI.builtin(id)]));
+const customThemeCount=()=>[...themePresets.keys()].filter(id=>!themeAPI.builtinIDs.includes(id)).length;
+const themeName=value=>value===selectedTheme&&activeThemeConfig?activeThemeConfig.name:themePresets.get(value)?.name||themeAPI.builtin(value)?.name||'Custom theme';
+function renderThemeCards(){
+ const template=themeCatalog.querySelector('[data-theme-card="custom"]'),additional=$('#additionalThemeCards');
+ additional.replaceChildren();
+ for(const id of themePresets.keys()){
+  if(themeAPI.builtinIDs.includes(id)||id==='custom')continue;
+  const card=template.cloneNode(true);
+  for(const el of card.querySelectorAll('[id]'))el.removeAttribute('id');
+  card.dataset.themeCard=id;card.querySelector('.theme-apply').dataset.theme=id;
+  card.querySelector('.theme-edit').dataset.themeEdit=id;additional.append(card);
+ }
+ for(const card of themeCatalog.querySelectorAll('.theme-card')){
+  const id=card.dataset.themeCard,v=themePresets.get(id),preview=card.querySelector('.theme-preview'),label=card.querySelector('.theme-card-heading h2');
+  const stock=v&&themeAPI.stock(id,v);
+  label.textContent=v?.name||'Custom theme';
+  card.querySelector('.theme-edit').textContent=v?'Edit theme':'Create theme';
+  preview.classList.toggle('preview-customized',!!v&&!stock);
+  if(v&&!stock)renderThemePreview(preview,v);
+  else{
+   previewThemeBackground(preview,'',78);window.vwFestivalEffects?.render(preview,'none',true);
+   const greeting=preview.querySelector('.theme-preview-festive');
+   if(greeting){greeting.textContent=id==='christmas'?'✦ Merry Christmas ✦':id==='new-year'?'✦ Happy New Year ✦':id==='custom'?'Your custom theme':'';greeting.hidden=!greeting.textContent;}
+  }
+  if(id==='custom'&&!v){const greeting=preview.querySelector('.theme-preview-festive');if(greeting)greeting.hidden=false}
+ }
+}
 function syncSeasonControls(){
- for(const button of seasonButtons){
-  const active=seasonReady&&button.dataset.theme===selectedTheme;
-  button.disabled=!seasonReady||seasonLoading||locked||active;
+ for(const button of themeCatalog.querySelectorAll('.theme-apply')){
+  const id=button.dataset.theme,v=themePresets.get(id),active=seasonReady&&id===selectedTheme,same=active&&themeAPI.equal(v,activeThemeConfig);
+  button.disabled=!seasonReady||seasonLoading||locked||same;
   button.setAttribute('aria-pressed',String(active));
-  button.textContent=active?'Active theme':button.dataset.theme==='custom'&&!savedCustom?'Create theme':'Apply theme';
+  button.textContent=same?'Active theme':active?'Apply saved changes':!v?'Create theme':'Apply theme';
   const card=button.closest('.theme-card');card.classList.toggle('theme-current',active);card.querySelector('.theme-active').hidden=!active;
  }
- $('#editCustomTheme').disabled=!seasonReady||seasonLoading||locked;
- $('#saveCustomTheme').disabled=!seasonReady||seasonLoading||locked||!themeBackgroundReady();
+ for(const button of themeCatalog.querySelectorAll('.theme-edit'))button.disabled=!seasonReady||seasonLoading||locked;
+ $('#newCustomTheme').disabled=!seasonReady||seasonLoading||locked||customThemeCount()>=MAX_CUSTOM_THEMES;
+ for(const id of ['saveCustomTheme','saveThemeDraft'])$('#'+id).disabled=!seasonReady||seasonLoading||locked||!themeBackgroundReady();
 }
 async function readSeasonTheme(){
  const rows=await checked(api.from('site_copy').select('key,value'));
- const value=Array.isArray(rows)?rows.find(r=>r.key==='season_theme')?.value:null;
- savedCustom=window.vwCustomTheme.validate(rows?.find(r=>r.key==='season_custom')?.value);
- if($('#customThemeForm').hidden)showCustomPreview(savedCustom||window.vwCustomTheme.initial);
- $('#customThemeTitle').textContent=savedCustom?.name||'Custom theme';
- return seasonThemes.includes(value)&&(value!=='custom'||savedCustom)?value:'default';
+ if(!Array.isArray(rows))throw Error('Theme settings unavailable.');
+ const value=rows.find(r=>r.key==='season_theme')?.value;
+ const marker=['default','christmas','new-year','custom'].includes(value)?value:'default';
+ const legacy=themeAPI.validate(rows.find(r=>r.key==='season_custom')?.value);
+ themePresets=new Map(themeAPI.builtinIDs.map(id=>[id,themeAPI.builtin(id)]));
+ if(legacy)themePresets.set('custom',legacy);
+ for(const row of rows){
+  const id=themeAPI.idFromKey(row?.key),config=themeAPI.isID(id)?themeAPI.validate(row.value):null;
+  if(!config)continue;
+  if(!themeAPI.builtinIDs.includes(id)&&!themePresets.has(id)&&customThemeCount()>=MAX_CUSTOM_THEMES)continue;
+  themePresets.set(id,config);
+ }
+ const snapshot=themeAPI.active(rows.find(r=>r.key==='season_active')?.value,marker);
+ if(snapshot){
+  selectedTheme=snapshot.id;activeThemeConfig=snapshot.config;
+  // Preserve the active snapshot even if a historic saved row was missing.
+  if(!themePresets.has(snapshot.id))themePresets.set(snapshot.id,snapshot.config);
+ }else if(marker==='custom'&&legacy){selectedTheme='custom';activeThemeConfig=legacy}
+ else{selectedTheme=themeAPI.builtinIDs.includes(marker)?marker:'default';activeThemeConfig=themeAPI.builtin(selectedTheme)}
+ renderThemeCards();
+ return selectedTheme;
 }
 async function loadSeasonTheme(){
  if(seasonLoading||$('#studio').hidden)return;
@@ -745,7 +789,7 @@ const THEME_IMAGE_LIMIT=400000,THEME_IMAGE_DIMENSION=1600;
 function themeBackgroundReady(){return !themeImage.processing&&!themeImage.error}
 function customValues(){
  const v=Object.fromEntries(new FormData(customForm));
- v.backgroundImage=themeImage.path||'';return v;
+ v.backgroundImage=themeImage.path||'';v.videoBackdrop=!!customForm.elements.videoBackdrop.checked;return v;
 }
 function setThemeBackgroundStatus(message,error=false){
  const status=$('#themeBackgroundStatus');status.textContent=message;status.classList.toggle('error',error);
@@ -832,7 +876,7 @@ themeImageInput.onchange=async()=>{
  }
 };
 $('#removeThemeBackground').onclick=()=>{resetThemeBackground();updateCustomDraft()};
-$('#keepThemeBackground').onclick=()=>{resetThemeBackground(savedCustom?.backgroundImage||'');updateCustomDraft()};
+$('#keepThemeBackground').onclick=()=>{resetThemeBackground(themePresets.get(editingThemeId)?.backgroundImage||'');updateCustomDraft()};
 async function saveThemeBackground(v){
  if(!themeImage.blob)return v;
  const path=crypto.randomUUID()+'.jpg';
@@ -846,68 +890,104 @@ async function saveThemeBackground(v){
  themeImage.path=path;themeImage.blob=null;
  return {...v,backgroundImage:path};
 }
-function showCustomPreview(v,draftURL=''){
- const colors=window.vwCustomTheme.readable(v);
- for(const p of [$('#customThemePreview'),$('#customDraftPreview')]){p.style.setProperty('--preview-custom-bg',colors.background);p.style.setProperty('--preview-custom-bg2',colors.background2);p.style.setProperty('--preview-accent',colors.accent);p.style.setProperty('--preview-button',colors.button);previewThemeBackground(p,draftURL||themeImageURL(v.backgroundImage),Number(v.backgroundOverlay??78));window.vwFestivalEffects?.render(p,v.effect,true)}
- for(const label of [$('#customThemeGreeting'),$('#customDraftGreeting')])label.textContent=v.greeting||v.name||'Your custom theme';
+function renderThemePreview(preview,v,draftURL=''){
+ const colors=themeAPI.readable(v);
+ preview.style.setProperty('--preview-custom-bg',colors.background);preview.style.setProperty('--preview-custom-bg2',colors.background2);
+ preview.style.setProperty('--preview-accent',colors.accent);preview.style.setProperty('--preview-button',colors.button);
+ previewThemeBackground(preview,draftURL||themeImageURL(v.backgroundImage),Number(v.backgroundOverlay??78));window.vwFestivalEffects?.render(preview,v.effect,true);
+ let greeting=preview.querySelector('.theme-preview-festive');
+ if(!greeting){greeting=document.createElement('div');greeting.className='theme-preview-festive';preview.querySelector('.theme-preview-brand').after(greeting)}
+ greeting.textContent=v.greeting||v.name||'Your theme';greeting.hidden=!greeting.textContent;
 }
 function updateCustomDraft(){
- const v=customValues();showCustomPreview(v,themeImage.url);$('#themeOverlayValue').textContent=String(v.backgroundOverlay??78)+'%';
- const valid=window.vwCustomTheme.validate(v);
- const readable=window.vwCustomTheme.readable(v);
+ const v=customValues();renderThemePreview($('#customDraftPreview'),v,themeImage.url);$('#themeOverlayValue').textContent=String(v.backgroundOverlay??78)+'%';
+ const valid=themeAPI.validate(v),readable=themeAPI.readable(v);
  const adjusted=valid&&['background','background2','accent','button'].some(k=>readable[k]!==v[k]);
  $('#customThemeValidation').textContent=!valid?'Enter a valid theme name and colors.':adjusted?'Colors automatically toned for readable text. Preview shows the result.':'Colors and details are ready.';
- $('#saveCustomTheme').disabled=!themeBackgroundReady()||!seasonReady||seasonLoading||locked;
+ for(const id of ['saveCustomTheme','saveThemeDraft'])$('#'+id).disabled=!themeBackgroundReady()||!seasonReady||seasonLoading||locked;
 }
-$('#editCustomTheme').onclick=()=>{
- if(!seasonReady||seasonLoading||locked)return;
- const v=savedCustom||window.vwCustomTheme.initial;
- for(const [key,value] of Object.entries(v))if(customForm.elements[key])customForm.elements[key].value=value;
+function fillThemeForm(v){
+ for(const [key,value] of Object.entries(v))if(customForm.elements[key]){
+  if(key==='videoBackdrop')customForm.elements[key].checked=!!value;
+  else customForm.elements[key].value=value;
+ }
  resetThemeBackground(v.backgroundImage||'');
- customForm.hidden=false;updateCustomDraft();customForm.scrollIntoView({block:'nearest'});customForm.elements.name.focus();
-};
+ updateCustomDraft();
+}
+function openThemeEditor(id){
+ if(!seasonReady||seasonLoading||locked||!themeAPI.isID(id))return;
+ if(!themePresets.has(id)&&!themeAPI.builtinIDs.includes(id)&&customThemeCount()>=MAX_CUSTOM_THEMES){notify('You can save up to '+MAX_CUSTOM_THEMES+' custom themes.',true);return}
+ editingThemeId=id;
+ const v=themePresets.get(id)||themeAPI.builtin(id)||{...themeAPI.initial,name:'My theme'};
+ $('#themeEditorTitle').textContent=themePresets.has(id)?'Edit '+v.name:'Create custom theme';
+ $('#resetThemeDraft').hidden=!themeAPI.builtinIDs.includes(id);
+ customForm.hidden=false;fillThemeForm(v);customForm.scrollIntoView({block:'nearest'});customForm.elements.name.focus();
+}
+function createTheme(){
+ if(customThemeCount()>=MAX_CUSTOM_THEMES)return;
+ openThemeEditor(themePresets.has('custom')?'custom_'+crypto.randomUUID().replace(/-/g,''):'custom');
+}
+$('#newCustomTheme').onclick=createTheme;
 customForm.addEventListener('input',updateCustomDraft);customForm.addEventListener('change',updateCustomDraft);
-$('#cancelCustomTheme').onclick=()=>{resetThemeBackground(savedCustom?.backgroundImage||'');customForm.hidden=true;showCustomPreview(savedCustom||window.vwCustomTheme.initial)};
+$('#resetThemeDraft').onclick=()=>{
+ const config=themeAPI.builtin(editingThemeId);if(!config)return;
+ fillThemeForm(config);$('#customThemeValidation').textContent='Original built-in settings restored in this draft. Save to keep them or Save & apply to publish.';
+};
+$('#cancelCustomTheme').onclick=()=>{resetThemeBackground(themePresets.get(editingThemeId)?.backgroundImage||'');editingThemeId=null;customForm.hidden=true};
+function themeRows(id,config,apply){
+ const key=themeAPI.presetKey(id),value=JSON.stringify(config);
+ if(!key||!(/^[a-z][a-z0-9_]{1,59}$/).test(key)||value.length>1000)throw Error('Theme cannot be stored.');
+ const rows=[{key,value}];
+ if(apply)rows.push(...activeThemeRows(id,config));
+ return rows;
+}
+function activeThemeRows(id,config){
+ const value=JSON.stringify({id,config});
+ if(!themeAPI.isID(id)||value.length>1000)throw Error('Theme cannot be applied.');
+ return [{key:'season_theme',value:themeAPI.marker(id)},{key:'season_active',value}];
+}
+function signalThemeChange(){try{localStorage.setItem('vw.season.changed',String(Date.now()))}catch{}}
 customForm.onsubmit=async event=>{
- event.preventDefault();let v=window.vwCustomTheme.validate(customValues());
- if(!v){$('#customThemeValidation').textContent='Enter a valid theme name and colors before applying.';return}
- if(!themeBackgroundReady()||!seasonReady||seasonLoading||locked||$('#studio').hidden)return;
+ event.preventDefault();let v=themeAPI.validate(customValues()),id=editingThemeId;
+ const apply=event.submitter?.id!=='saveThemeDraft';
+ if(!v){$('#customThemeValidation').textContent='Enter a valid theme name and colors before saving.';return}
+ if(!themeAPI.isID(id)||!themeBackgroundReady()||!seasonReady||seasonLoading||locked||$('#studio').hidden)return;
+ if(!themePresets.has(id)&&!themeAPI.builtinIDs.includes(id)&&customThemeCount()>=MAX_CUSTOM_THEMES){notify('Custom theme limit reached.',true);return}
  await run(async()=>{
-  seasonLoading=true;syncSeasonControls();$('#websiteThemeStatus').textContent='Saving custom website theme…';
+  seasonLoading=true;syncSeasonControls();$('#websiteThemeStatus').textContent=apply?'Saving and applying website theme…':'Saving theme without changing the live website…';
   const editable=[...customForm.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];editable.forEach(el=>el.disabled=true);
   try{
    v=await saveThemeBackground(v);
-   // A single editor-authorized request updates the preset and selection.
-   await checked(api.from('site_copy').upsert([{key:'season_custom',value:JSON.stringify(v)},{key:'season_theme',value:'custom'}],{onConflict:'key'}));
+   await checked(api.from('site_copy').upsert(themeRows(id,v,apply),{onConflict:'key'}));
    selectedTheme=await readSeasonTheme();
-   if(selectedTheme!=='custom'||JSON.stringify(savedCustom)!==JSON.stringify(v))throw Error('Could not verify the custom theme save.');
-   resetThemeBackground(savedCustom.backgroundImage);customForm.hidden=true;seasonReady=true;showCustomPreview(savedCustom);
-   $('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.';
-   try{localStorage.setItem('vw.season.changed',String(Date.now()))}catch{}
-   notify('Custom website theme saved and applied.');
-  }catch(error){seasonReady=false;$('#websiteThemeStatus').textContent='Could not verify the custom theme save. Refresh to check.';$('#retrySeason').hidden=false;throw error}
+   if(!themeAPI.equal(themePresets.get(id),v)||(apply&&(selectedTheme!==id||!themeAPI.equal(activeThemeConfig,v))))throw Error('Could not verify the theme save.');
+   resetThemeBackground(v.backgroundImage);editingThemeId=null;customForm.hidden=true;seasonReady=true;
+   $('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.'+(apply?'':' Saved changes are not live until applied.');
+   if(apply)signalThemeChange();
+   notify(apply?'Theme saved and applied.':'Theme saved for later. The website is unchanged.');
+  }catch(error){seasonReady=false;$('#websiteThemeStatus').textContent='Could not verify the theme save. Refresh to check.';$('#retrySeason').hidden=false;throw error}
   finally{editable.forEach(el=>el.disabled=false);seasonLoading=false}
  });
  syncSeasonControls();
 };
 $('#retrySeason').onclick=loadSeasonTheme;
-for(const button of seasonButtons)button.addEventListener('click',async()=>{
- const value=button.dataset.theme;
- if(value==='custom'&&!savedCustom&&seasonReady&&!seasonLoading&&!locked){$('#editCustomTheme').click();return}
- if(!seasonReady||seasonLoading||locked||$('#studio').hidden||!seasonThemes.includes(value)||value===selectedTheme)return;
+themeCatalog.addEventListener('click',async event=>{
+ const button=event.target.closest('button');if(!button)return;
+ const edit=button.dataset.themeEdit;if(edit){openThemeEditor(edit);return}
+ const id=button.dataset.theme;
+ if(!seasonReady||seasonLoading||locked||$('#studio').hidden||!themeAPI.isID(id))return;
+ const config=themePresets.get(id);
+ if(!config){openThemeEditor(id);return}
+ if(id===selectedTheme&&themeAPI.equal(config,activeThemeConfig))return;
  await run(async()=>{
-  $('#websiteThemeStatus').textContent='Applying '+themeName(value)+'…';$('#retrySeason').hidden=true;seasonLoading=true;syncSeasonControls();
+  $('#websiteThemeStatus').textContent='Applying '+config.name+'…';$('#retrySeason').hidden=true;seasonLoading=true;syncSeasonControls();
   try{
-   await checked(api.from('site_copy').upsert([{key:'season_theme',value}],{onConflict:'key'}));
-   // Signal other tabs to re-fetch the authoritative setting, not trust a
-   // client-side persisted theme value. Other devices refresh normally.
-   try{localStorage.setItem('vw.season.changed',String(Date.now()))}catch{}
+   await checked(api.from('site_copy').upsert(activeThemeRows(id,config),{onConflict:'key'}));
    selectedTheme=await readSeasonTheme();
-   if(selectedTheme!==value)throw Error('Could not verify the theme switch. Refresh and try again.');
-   seasonReady=true;$('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.';notify(themeName(selectedTheme)+' website theme applied.');
-  }catch(error){
-   seasonReady=false;$('#websiteThemeStatus').textContent='Could not verify the theme change. Refresh to check the active theme.';$('#retrySeason').hidden=false;throw error;
-  }finally{seasonLoading=false}
+   if(selectedTheme!==id||!themeAPI.equal(activeThemeConfig,config))throw Error('Could not verify the theme switch. Refresh and try again.');
+   signalThemeChange();seasonReady=true;$('#websiteThemeStatus').textContent=themeName(selectedTheme)+' is active on the website.';notify(themeName(selectedTheme)+' website theme applied.');
+  }catch(error){seasonReady=false;$('#websiteThemeStatus').textContent='Could not verify the theme change. Refresh to check the active theme.';$('#retrySeason').hidden=false;throw error}
+  finally{seasonLoading=false}
  });
  syncSeasonControls();
 });
@@ -1464,7 +1544,7 @@ async function cleanupUnused(files){
 }
 async function removePublishedReel(row){
  await checked(matching(api.from('reels').delete(),row).select().single());
- if(editing?.id===row.id)form.reset();
+ if(editing?.id===row.id){form.reset();videoDrop?.reset();}
  await refresh();
  await cleanupUnused([ownedMovie(row),ownedCover(row)]);
 }
@@ -1687,7 +1767,7 @@ form.onsubmit=e=>{
    if(added.length)await cleanupUnused(added);
    throw error;
   }finally{editable.forEach(el=>el.disabled=false);updatePlaceMode();syncSourceMode()}
-  form.reset();
+  form.reset();videoDrop?.reset();
   publicationFinished(true,prior?'Reel updated':'Reel published',publishTotal+' of '+publishTotal+' steps confirmed. Your changes are saved.');
   $('#wizardResult').append(publicationBox);$('#wizardResult').hidden=false;
   await refresh();

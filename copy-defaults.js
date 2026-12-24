@@ -174,10 +174,17 @@ window.vwCopyDefaults = {
 };
 
 // The custom preset is stored as public JSON, not executable style content.
-// A single reusable slot stays well below the existing 1000-character limit.
+// Each independently saved preset and active snapshot stays below 1000 characters.
 window.vwCustomTheme=(()=>{
- const initial={name:'My theme',background:'#251738',background2:'#110d24',accent:'#efc4ff',button:'#663780',greeting:'',effect:'none',backgroundImage:'',backgroundOverlay:78};
+ const initial={name:'My theme',background:'#251738',background2:'#110d24',accent:'#efc4ff',button:'#663780',greeting:'',effect:'none',backgroundImage:'',backgroundOverlay:78,videoBackdrop:false};
  const hex=/^#[0-9a-f]{6}$/i;
+ const builtinIDs=['default','christmas','new-year'];
+ const isID=id=>typeof id==='string'&&/^(default|christmas|new-year|custom|custom_[a-f0-9]{32})$/.test(id);
+ const marker=id=>builtinIDs.includes(id)?id:'custom';
+ const presetKey=id=>isID(id)?'season_preset_'+id.replace('-','_'):null;
+ const idFromKey=key=>typeof key==='string'&&key.startsWith('season_preset_')?(key.slice(14)==='new_year'?'new-year':key.slice(14)):null;
+ const builtins={default:{...initial,name:'Default',background:'#351940',background2:'#180d22',accent:'#eea7e5',button:'#663780'},christmas:{...initial,name:'Christmas',background:'#2e1839',background2:'#140b20',accent:'#ffe0a3',button:'#8e3b50',greeting:'Merry Christmas',effect:'snow'},'new-year':{...initial,name:'New Year',background:'#321a42',background2:'#150b23',accent:'#ffe5ae',button:'#674578',greeting:'Happy New Year',effect:'fireworks'}};
+ const builtin=id=>builtins[id]?{...builtins[id]}:null;
  const imagePath=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.jpg$/;
  function lum(c){const n=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return n[0]*.2126+n[1]*.7152+n[2]*.0722}
  function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
@@ -185,7 +192,8 @@ window.vwCustomTheme=(()=>{
   try{
    const v=typeof raw==='string'?JSON.parse(raw):raw;
    if(!v||typeof v!=='object')return null;
-   const o={name:typeof v.name==='string'?v.name.trim():'',background:v.background,background2:v.background2,accent:v.accent,button:v.button,greeting:typeof v.greeting==='string'?v.greeting.trim():'',effect:v.effect,backgroundImage:v.backgroundImage??'',backgroundOverlay:v.backgroundOverlay===undefined?78:Number(v.backgroundOverlay)};
+   const o={name:typeof v.name==='string'?v.name.trim():'',background:v.background,background2:v.background2,accent:v.accent,button:v.button,greeting:typeof v.greeting==='string'?v.greeting.trim():'',effect:v.effect,backgroundImage:v.backgroundImage??'',backgroundOverlay:v.backgroundOverlay===undefined?78:Number(v.backgroundOverlay),videoBackdrop:v.videoBackdrop===undefined?false:v.videoBackdrop};
+   if(typeof o.videoBackdrop!=='boolean')return null;
    if(typeof o.backgroundImage!=='string'||(o.backgroundImage&&!imagePath.test(o.backgroundImage))||!Number.isInteger(o.backgroundOverlay)||o.backgroundOverlay<65||o.backgroundOverlay>95)return null;
    if(!o.name||o.name.length>40||o.greeting.length>100||!['none','snow','fireworks','rose-petals','marigold','diyas','rangoli','confetti','sparkles','crescent-stars'].includes(o.effect)||!['background','background2','accent','button'].every(k=>typeof o[k]==='string'&&hex.test(o[k])))return null;
    return o;
@@ -208,5 +216,15 @@ window.vwCustomTheme=(()=>{
   const button=tone(v.button,'#000000',c=>ratio(c,'#ffffff')>=4.5);
   return {...v,background,background2,accent,button};
  }
- return {initial,validate,readable,imagePath};
+ function active(raw,selection){
+  try{
+   const v=typeof raw==='string'?JSON.parse(raw):raw;
+   if(!v||!isID(v.id)||marker(v.id)!==selection)return null;
+   const config=validate(v.config);
+   return config?{id:v.id,config}:null;
+  }catch{return null}
+ }
+ function equal(a,b){const x=validate(a),y=validate(b);return !!x&&!!y&&JSON.stringify(x)===JSON.stringify(y)}
+ function stock(id,config){return builtinIDs.includes(id)&&equal(config,builtin(id))}
+ return {initial,validate,readable,imagePath,builtinIDs,isID,marker,presetKey,idFromKey,builtin,active,equal,stock};
 })();
