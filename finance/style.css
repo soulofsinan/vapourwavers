@@ -40,3 +40,179 @@ dialog{width:min(580px,calc(100% - 20px));padding:18px}#modalFields{gap:9px;marg
 .loan-report{margin:12px 0}.loan-report-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.loan-report-head h2{margin:0}.loan-report-head .pill{white-space:nowrap}.loan-report-period{font-size:12px;margin:10px 0 7px}.loan-report .loan-report-balances{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 14px}.loan-report-activity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}.loan-report-activity>div{background:var(--card);padding:10px;display:grid;gap:4px;min-width:0}.loan-report-activity small,.loan-report-values small{font-size:11px;color:var(--muted)}.loan-report-activity b,.loan-report-values b{overflow-wrap:anywhere}.loan-report h3{font-size:14px;margin:16px 0 6px}.loan-report-row{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:7px}.loan-report-row:last-child{border-bottom:0}.loan-report-name{text-align:left;width:fit-content;padding:0;overflow-wrap:anywhere}.loan-report-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.loan-report-values span{display:grid;gap:3px;min-width:0}.loan-report-note,.loan-report-warning{font-size:12px;line-height:1.45;margin:8px 0 0}.loan-report-warning{color:var(--danger)}@media(min-width:700px){.loan-report-activity{grid-template-columns:repeat(4,minmax(0,1fr))}.loan-report-row{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center}.loan-report-warning{grid-column:1/-1}}
 
 #view-reports .filters label{min-width:0}#view-reports .filters input{min-width:0;width:100%}@media(max-width:360px){#view-reports .filters label{flex:1 1 100%}}
+
+/* Responsive dashboard density — desktop workspace and safe-area phone dock. */
+#workspace header{height:64px;padding:0 22px;background:#15110eed}
+.brand img{width:39px;height:39px;border-radius:12px}
+.brand{gap:10px;font-size:18px;min-height:48px}
+.brand-settings{display:flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid var(--line);border-radius:10px;margin-left:8px;font-size:11px;letter-spacing:0;color:var(--muted);font-weight:600}
+.brand-settings svg{width:15px;height:15px;flex:0 0 auto}
+.brand:focus-visible .brand-settings,.brand:hover .brand-settings{color:var(--gold)}
+#workspace nav{width:80px;left:20px;padding:6px;border-radius:24px;gap:4px;background:#252016f2;box-shadow:0 14px 38px #0005}
+#workspace nav button{min-height:60px;padding:9px 2px;border-radius:17px;font-size:10px}
+#workspace nav button.active{background:#e9c57824}
+#workspace nav svg{width:22px;height:22px}
+#main{max-width:none;width:100%;padding:22px clamp(20px,3vw,48px) 45px 124px}
+#main>.view{max-width:1550px;margin-inline:auto;min-width:0}
+#main h1{font-size:clamp(32px,3.7vw,46px);letter-spacing:-1.5px;line-height:1.08}
+#view-home .lead h1{font-size:clamp(32px,3.5vw,44px)}
+#main .lead{align-items:center;gap:12px;margin:4px 0 16px}
+#main .lead>.detail-actions{margin:0}
+#main .eyebrow{font-size:10px;margin:0 0 5px;letter-spacing:1.5px}
+#main .metrics{margin-bottom:14px;gap:10px}
+#main .metric{padding:13px 14px;border-radius:16px;min-width:0}
+#main .metric small{font-size:12px;line-height:1.3;margin:0 0 7px}
+#main .metric strong{font-size:clamp(20px,2vw,29px);line-height:1.16;letter-spacing:-.65px;font-variant-numeric:tabular-nums}
+#main .panel{padding:15px;border-radius:17px}
+#main .panel h2{font-size:15px;line-height:1.35;margin-bottom:8px}
+#main .panel-title h2{margin:0}
+#main .row{padding:10px 0;gap:9px}
+#main .row small{font-size:12px;line-height:1.35;margin-top:3px}
+#main .empty{padding:14px 4px;margin:4px 0;font-size:13px;line-height:1.4}
+#main .split{gap:12px}
+#main .graph-section{margin-bottom:12px}
+#main .detail-actions{gap:7px;margin:10px 0 14px}
+#main .filters{gap:10px;margin:0 0 12px;align-items:end}
+#main .filters label{min-width:0}
+#main .filters input,#main .filters select{height:44px;min-width:0;padding:8px 10px}
+#main .customer-grid{gap:10px;margin-top:12px}
+#main .customer-card{padding:13px;border-radius:16px;display:grid;align-content:start;gap:4px;position:relative}
+#main .customer-card h2{line-height:1.25;margin:0;font-size:16px}
+#main .customer-card p{margin:0 0 3px;line-height:1.35}
+#main .customer-card strong{font-size:20px;font-variant-numeric:tabular-nums}
+#main .customer-avatar{width:35px;height:35px;font-size:12px;margin:0 0 4px}
+#main .customer-card small{line-height:1.3}
+#main .loan-report{margin:0 0 12px}
+#main .loan-report-row{padding:8px 0}
+#main .loan-report-name{min-height:44px;padding:6px 0}
+#main .loan-report .metric strong{font-size:clamp(20px,2vw,25px)}
+#main .settings{max-width:none}
+#main .settings p{overflow-wrap:anywhere}
+#main .entry-actions .ghost{min-height:44px}
+#main input[type=search]{min-height:44px}
+#main .primary,#main .pill,#main .ghost{min-height:44px}
+#main .schedule-row{padding-block:10px}
+#main .schedule-actions .ghost{min-height:44px}
+@media(min-width:1050px){
+ #view-home .lead h1 br{display:none}
+ #view-home .lead h1 em::before{content:' '}
+ #metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #view-home .graph-section{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+ #view-home .split:not(.graph-section){grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+ #view-home .graph-section>.panel{min-height:230px}
+ #homeChart .cash-chart{max-height:220px}
+ #outstandingChart{display:grid;gap:6px}
+ #main .customer-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+ #view-reports:not([hidden]){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);gap:12px;align-items:start}
+ #view-reports>button,#view-reports>.lead,#view-reports>.filters,#reportMetrics{grid-column:1/-1;margin:0}
+ #view-reports>button{justify-self:start}
+ #view-reports>.lead{margin:0}
+ #view-reports>.filters{max-width:620px;margin:0}
+ #reportMetrics{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #view-reports>.graph-section{grid-column:1;grid-row:5;margin:0}
+ #view-reports>.loan-report{grid-column:2;grid-row:5/7;margin:0}
+ #view-reports>.panel:last-child{grid-column:1;grid-row:6}
+ #view-reports .loan-report-activity{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-entries>.filters{max-width:850px}
+ #view-schedule>.filters{max-width:720px}
+ #view-settings:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+ #view-settings>button,#view-settings>.lead{grid-column:1/-1;justify-self:start;margin:0}
+ #view-settings #membersPanel{margin:0}
+}
+@media(min-width:761px) and (max-width:1049px){
+ #metrics{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #metrics>.metric{grid-column:span 2}
+ #metrics>.metric:nth-child(n+4){grid-column:span 3}
+ #reportMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #main .split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #main .graph-section{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+ #workspace header{height:54px;padding:0 12px}
+ .brand{font-size:16px;gap:7px;min-height:44px}
+ .brand img{width:34px;height:34px;border-radius:10px}
+ .brand small{font-size:8px;letter-spacing:.8px}
+ .brand-settings{margin-left:5px;font-size:10px;padding:5px 7px}
+ .brand-settings svg{width:13px;height:13px}
+ #workspace nav{left:9px;right:9px;top:auto;bottom:calc(7px + env(safe-area-inset-bottom));width:auto;transform:none;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px;border-radius:24px;gap:2px}
+ #workspace nav button{min-height:48px;gap:2px;padding:5px 2px;border-radius:20px;font-size:10px}
+ #workspace nav svg{width:20px;height:20px}
+ #main{padding:13px 12px calc(86px + env(safe-area-inset-bottom))}
+ #main h1,#view-home .lead h1{font-size:30px;letter-spacing:-1px}
+ #main .lead{gap:8px;margin:2px 0 12px;align-items:center}
+ #main .lead .primary{font-size:12px;padding:8px 10px}
+ #main .lead .detail-actions{gap:5px}
+ #main .metrics{gap:7px;margin-bottom:10px}
+ #main .metric{padding:10px 11px;border-radius:13px}
+ #main .metric small{font-size:11px;margin:0 0 5px}
+ #main .metric strong{font-size:21px}
+ #metrics>.metric:nth-child(3){grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px}
+ #metrics>.metric:nth-child(3) small{margin:0}
+ #main .panel{padding:11px 12px;border-radius:15px}
+ #main .split{gap:10px}
+ #main .graph-section{margin-bottom:10px}
+ #main .row{padding:7px 0;gap:6px}
+ #main .row b{font-size:13px}
+ #main .row small{font-size:11px}
+ #main .entry-actions{gap:1px;max-width:47%;min-width:0}
+ #main .entry-actions .amount{max-width:100%;overflow-wrap:anywhere;flex-basis:100%}
+ #main .entry-actions .ghost{min-width:44px;font-size:11px;padding:5px}
+ #main .entry-actions button{justify-self:end}
+ #main .filters{gap:7px;margin-bottom:9px}
+ #main .filters label{flex:1 1 30%;font-size:11px;gap:3px}
+ #main .filters input,#main .filters select{padding:8px;font-size:16px;min-height:44px}
+ #main .customer-grid{gap:7px}
+ #main .customer-card{padding:10px;border-radius:13px;gap:3px}
+ #main .customer-avatar{width:30px;height:30px;font-size:11px;margin:0 0 1px}
+ #main .customer-card h2{font-size:14px}
+ #main .customer-card p{font-size:11px}
+ #main .customer-card strong{font-size:18px}
+ #main .detail-actions{gap:6px;margin:8px 0 11px}
+ #main .detail-actions button{font-size:12px;padding:8px 10px}
+ #main .loan-report .metric strong{font-size:20px}
+ #main .loan-report-name{min-height:44px}
+ #main .loan-report-activity>div{padding:8px}
+ #main .settings{gap:8px}
+ #main .settings .pill{font-size:12px}
+ dialog{padding:14px;border-radius:18px;max-height:calc(100dvh - 18px)}
+ #modalFields{gap:7px;margin:12px 0 8px}
+ #modalFields input,#modalFields select,#modalFields textarea{font-size:16px;min-height:44px;padding:9px}
+ #modalFields .customer-pick .pill,.dialog-actions .pill,.dialog-actions .primary,#billDialog .pill,#waDialog .pill{min-height:44px}
+ .dialog-actions{bottom:-14px;gap:6px}
+ .login{padding:14px}.login-card{padding:20px;gap:12px;border-radius:23px}.login-card img{width:60px;height:60px}.login-card h1{font-size:29px}
+ #toast{bottom:calc(75px + env(safe-area-inset-bottom));right:12px}
+}
+@media(max-width:430px){
+ #view-entries .filters label:last-child{flex:1 1 100%}
+ #main .filters label{flex:1 1 calc(50% - 4px)}
+}
+@media(max-width:360px){
+ #view-home .lead{flex-wrap:wrap}
+ #view-home .lead>.detail-actions{width:100%;justify-content:stretch}
+ #view-home .lead>.detail-actions button{flex:1}
+ #main .filters label:has(input[type=date]){flex:1 1 100%}
+ #main .entry-actions{max-width:48%}
+}
+@media(prefers-reduced-transparency:reduce){#workspace header,#workspace nav{backdrop-filter:none;background:#211c15}}
+/* Keep compact actions on one line without reducing touch targets. */
+#recentList .entry-actions{flex:0 0 auto;max-width:42%;min-width:0}
+#recentList .entry-actions .amount{flex-basis:auto;white-space:normal;overflow-wrap:normal}
+@media(min-width:1050px){
+ #reportChart .cash-chart{max-height:250px}
+ #view-home .graph-section>.panel{min-height:0}
+}
+@media(max-width:760px){
+ #view-home .lead{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-items:center}
+ #view-home .lead h1 br{display:none}
+ #view-home .lead h1 em::before{content:' '}
+ #view-home .lead h1{font-size:29px;max-width:100%}
+ #view-home .lead>.detail-actions{display:flex;justify-content:stretch;width:100%;margin:0}
+ #view-home .lead>.detail-actions button{flex:1}
+ #entryList .entry-actions,#detail .entry-actions,#loanDetail .entry-actions{flex:0 0 138px;max-width:138px;justify-content:flex-end}
+ #entryList .entry-actions .ghost,#detail .entry-actions .ghost,#loanDetail .entry-actions .ghost{flex:0 0 44px;padding:3px}
+ #recentList .entry-actions .amount{white-space:nowrap}
+}
+@media(min-width:360px) and (max-width:760px){
+ .loan-report-row{grid-template-columns:minmax(80px,1fr) minmax(155px,1.7fr);align-items:center}
+ .loan-report-warning{grid-column:1/-1}
+}
