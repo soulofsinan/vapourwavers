@@ -48,3 +48,11 @@ CREATE TABLE IF NOT EXISTS loan_entries (
 );
 CREATE INDEX IF NOT EXISTS loans_workspace ON loan_accounts(workspace_id);
 CREATE INDEX IF NOT EXISTS loan_entries_workspace ON loan_entries(workspace_id,account_id,date);
+CREATE TABLE IF NOT EXISTS independent_schedules (
+ id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, contact_name TEXT NOT NULL DEFAULT '',
+ title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 150), date TEXT NOT NULL,
+ time TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+ status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','completed','cancelled')),
+ created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS independent_schedules_workspace ON independent_schedules(workspace_id,date,time);

@@ -39,15 +39,15 @@ async function handle(req,env){
  const url=new URL(req.url),p=url.pathname;
  if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[2]==='base64'?Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)):file[1],{headers:{...headers,'Content-Type':file[0]}})}
  // The metadata endpoint exposes only availability and no user/customer information.
- if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:7,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
+ if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:8,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
  if(!env.DB||!env.OWNER_ID)return json(503,{error:'Finance storage is not configured'});
  if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin)return json(403,{error:'Origin not allowed'});
  const identityUser=await identity(req,env);if(!identityUser)return json(401,{error:'Private finance access required'});
  await init(env.DB,env.OWNER_ID);const db=env.DB,u=await authorizeUser(identityUser,db);if(!u)return json(403,{error:'This account has not been approved for VapourLedger.'});const w=u.id;
  if(p==='/api/snapshot'&&req.method==='GET'){
-  const [c,e,s,l,le]=await db.batch([db.prepare('SELECT * FROM customers WHERE workspace_id=? ORDER BY name,id LIMIT 2001').bind(w),db.prepare('SELECT * FROM entries WHERE workspace_id=? ORDER BY date DESC,created_at DESC,id DESC LIMIT 10001').bind(w),db.prepare('SELECT * FROM schedules WHERE workspace_id=? ORDER BY date,time,id LIMIT 10001').bind(w),db.prepare('SELECT * FROM loan_accounts WHERE workspace_id=? ORDER BY name LIMIT 2001').bind(w),db.prepare('SELECT * FROM loan_entries WHERE workspace_id=? ORDER BY date DESC,created_at DESC LIMIT 10001').bind(w)]);
-  if(c.results.length>2000||e.results.length>10000||s.results.length>10000||l.results.length>2000||le.results.length>10000)return json(507,{error:'Ledger size exceeds current export limit; contact support'});
-  return json(200,{profile:{name:u.name,email:u.email,owner:u.owner},customers:c.results,entries:e.results,schedules:s.results,loanAccounts:l.results,loanEntries:le.results});
+  const [c,e,s,l,le,other]=await db.batch([db.prepare('SELECT * FROM customers WHERE workspace_id=? ORDER BY name,id LIMIT 2001').bind(w),db.prepare('SELECT * FROM entries WHERE workspace_id=? ORDER BY date DESC,created_at DESC,id DESC LIMIT 10001').bind(w),db.prepare('SELECT * FROM schedules WHERE workspace_id=? ORDER BY date,time,id LIMIT 10001').bind(w),db.prepare('SELECT * FROM loan_accounts WHERE workspace_id=? ORDER BY name LIMIT 2001').bind(w),db.prepare('SELECT * FROM loan_entries WHERE workspace_id=? ORDER BY date DESC,created_at DESC LIMIT 10001').bind(w),db.prepare('SELECT *,NULL AS customer_id FROM independent_schedules WHERE workspace_id=? ORDER BY date,time,id LIMIT 10001').bind(w)]);
+  if(c.results.length>2000||e.results.length>10000||s.results.length+other.results.length>10000||l.results.length>2000||le.results.length>10000)return json(507,{error:'Ledger size exceeds current export limit; contact support'});
+  return json(200,{profile:{name:u.name,email:u.email,owner:u.owner},customers:c.results,entries:e.results,schedules:[...s.results,...other.results],loanAccounts:l.results,loanEntries:le.results});
 
  }
  if(p==='/api/customers'&&req.method==='POST'){
@@ -58,15 +58,33 @@ async function handle(req,env){
  }
  if(p==='/api/schedules'&&req.method==='POST'){
   let d;try{d=await body(req)}catch{return json(400,{error:'Invalid request'})}
-  const id=d?.id,c=d?.customer_id,title=text(d?.title,150,true),time=text(d?.time,5),location=text(d?.location,200),note=text(d?.note,1000),status=d?.status;
-  if(!ID.test(id)||!ID.test(c)||!dateOk(d?.date)||[title,time,location,note].includes(null)||time&&!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)||!['planned','completed','cancelled'].includes(status))return json(400,{error:'Invalid schedule details'});
-  if(!await db.prepare('SELECT id FROM customers WHERE id=? AND workspace_id=?').bind(c,w).first())return json(400,{error:'Customer does not exist'});
-  const result=await db.prepare("INSERT INTO schedules(id,customer_id,title,date,time,location,note,status,workspace_id) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id,title=excluded.title,date=excluded.date,time=excluded.time,location=excluded.location,note=excluded.note,status=excluded.status,updated_at=datetime('now') WHERE schedules.workspace_id=excluded.workspace_id").bind(id,c,title,d.date,time,location,note,status,w).run();
-  return result.meta.changes?json(200,{ok:true}):json(404,{error:"Schedule not found"});
+  const id=d?.id,c=d?.customer_id,title=text(d?.title,150,true),time=text(d?.time,5),location=text(d?.location,200),note=text(d?.note,1000),contact=text(d?.contact_name??'',150),status=d?.status;
+  if(!ID.test(id)||(c!==null&&!ID.test(c))||!dateOk(d?.date)||[title,time,location,note,contact].includes(null)||time&&!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)||!['planned','completed','cancelled'].includes(status))return json(400,{error:'Invalid schedule details'});
+  const existing=await db.prepare('SELECT workspace_id FROM schedules WHERE id=? UNION ALL SELECT workspace_id FROM independent_schedules WHERE id=?').bind(id,id).all();
+  if(existing.results.some(r=>r.workspace_id!==w))return json(404,{error:'Schedule not found'});
+  const stmts=[];
+  if(d.new_customer!==undefined){
+   const v=d.new_customer,n=text(v?.name,150,true),p=text(v?.phone,40),e=text(v?.email,150),notes=text(v?.notes,1000);
+   if(!c||v?.id!==c||[n,p,e,notes].includes(null)||e&&!/^\S+@\S+\.\S+$/.test(e))return json(400,{error:'Invalid new customer'});
+   if(await db.prepare('SELECT id FROM customers WHERE id=?').bind(c).first())return json(409,{error:'Customer already exists'});
+   stmts.push(db.prepare('INSERT INTO customers(id,name,phone,email,notes,workspace_id) VALUES(?,?,?,?,?,?)').bind(c,n,p,e,notes,w))
+  }else if(c&&!await db.prepare('SELECT id FROM customers WHERE id=? AND workspace_id=?').bind(c,w).first())return json(400,{error:'Customer does not exist'});
+  if(c){
+   stmts.push(db.prepare("INSERT INTO schedules(id,customer_id,title,date,time,location,note,status,workspace_id) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id,title=excluded.title,date=excluded.date,time=excluded.time,location=excluded.location,note=excluded.note,status=excluded.status,updated_at=datetime('now') WHERE schedules.workspace_id=excluded.workspace_id").bind(id,c,title,d.date,time,location,note,status,w));
+   stmts.push(db.prepare('DELETE FROM independent_schedules WHERE id=? AND workspace_id=? AND EXISTS(SELECT 1 FROM schedules WHERE id=? AND workspace_id=?)').bind(id,w,id,w))
+  }else{
+   stmts.push(db.prepare("INSERT INTO independent_schedules(id,workspace_id,contact_name,title,date,time,location,note,status) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET contact_name=excluded.contact_name,title=excluded.title,date=excluded.date,time=excluded.time,location=excluded.location,note=excluded.note,status=excluded.status,updated_at=datetime('now') WHERE independent_schedules.workspace_id=excluded.workspace_id").bind(id,w,contact,title,d.date,time,location,note,status));
+   stmts.push(db.prepare('DELETE FROM schedules WHERE id=? AND workspace_id=? AND EXISTS(SELECT 1 FROM independent_schedules WHERE id=? AND workspace_id=?)').bind(id,w,id,w))
+  }
+  await db.batch(stmts);
+  return json(200,{ok:true});
  }
  const scheduleDelete=/^\/api\/schedules\/([0-9a-f-]+)\/delete$/i.exec(p);
  if(scheduleDelete&&req.method==='POST'&&ID.test(scheduleDelete[1])){
-  const r=await db.prepare('DELETE FROM schedules WHERE id=? AND workspace_id=?').bind(scheduleDelete[1],w).run();return r.meta.changes?json(200,{ok:true}):json(404,{error:'Schedule not found'});
+  const id=scheduleDelete[1],exists=await db.prepare('SELECT id FROM schedules WHERE id=? AND workspace_id=? UNION ALL SELECT id FROM independent_schedules WHERE id=? AND workspace_id=?').bind(id,w,id,w).first();
+  if(!exists)return json(404,{error:'Schedule not found'});
+  await db.batch([db.prepare('DELETE FROM schedules WHERE id=? AND workspace_id=?').bind(id,w),db.prepare('DELETE FROM independent_schedules WHERE id=? AND workspace_id=?').bind(id,w)]);
+  return json(200,{ok:true});
  }
  if(p==='/api/members'){
   if(!u.owner)return json(403,{error:'Owner only'});
