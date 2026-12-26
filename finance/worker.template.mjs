@@ -39,7 +39,7 @@ async function handle(req,env){
  const url=new URL(req.url),p=url.pathname;
  if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[2]==='base64'?Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)):file[1],{headers:{...headers,'Content-Type':file[0]}})}
  // The metadata endpoint exposes only availability and no user/customer information.
- if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:17,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
+ if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:18,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
  if(!env.DB||!env.OWNER_ID)return json(503,{error:'Finance storage is not configured'});
  if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin)return json(403,{error:'Origin not allowed'});
  const identityUser=await identity(req,env);if(!identityUser)return json(401,{error:'Private finance access required'});
@@ -144,3 +144,4 @@ export default {async fetch(req,env){
  if(api&&req.method==='OPTIONS')return json(403,{error:'Origin not allowed'});
  try{return await handle(req,env)}catch{return json(503,{error:'Cloud service unavailable. Please retry.'})}
 }};
+
