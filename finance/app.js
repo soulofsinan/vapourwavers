@@ -422,11 +422,25 @@ function renderBill(){
  $('billDownload').disabled=Boolean(v.error);
  if(v.error){$('billPreview').hidden=true;return}$('billPreview').hidden=false;drawBill(v,$('billPreview'))
 }
+// Exact Vapourwavers website mark geometry from assets/mark.svg (SHA256 6b6f85e9e044e5b129df2fc5c432f4c41d34796c7be75ce9b0a5c5f511913076).
+ // Its single cream stroke is rendered in document ink for white paper. No external
+ // image request, background tile, redraw, or gold Ledger app icon is involved.
+const companyMarkPaths=["M12 22 45 3 Q50 0 55 3L88 22M8 49V75Q8 80 14 83L45 101Q50 104 55 101L86 83Q92 80 92 75V49","M2 26H9Q18 26 21 34L31 56 42 31Q50 20 58 31L68 55 79 33Q83 26 91 26H98L76 75Q69 85 60 75L54 61M48 50 38 74Q31 86 23 74Z","M8 30Q14 30 17 37L27 59Q31 67 36 57L45 38Q51 27 58 37L67 57Q70 64 74 54L83 36Q86 30 92 30L74 69Q68 79 63 69L56 55","M17 57Q27 78 39 59L47 42Q52 34 58 44L65 59Q70 69 78 57M25 71Q33 77 39 65L48 46Q54 36 59 51L64 62Q68 72 76 63"];
+let companyMarkGeometry;
+function drawCompanyBrand(ctx,x,y,subtitle=''){
+ const markHeight=80,scale=markHeight/105;
+ companyMarkGeometry??=companyMarkPaths.map(d=>new Path2D(d));
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.strokeStyle='#112c41';ctx.lineWidth=3.3;ctx.lineJoin='round';ctx.lineCap='butt';
+ for(const path of companyMarkGeometry)ctx.stroke(path);ctx.restore();
+ ctx.save();ctx.textAlign='left';ctx.fillStyle='#112c41';ctx.font='700 38px Arial, Helvetica, sans-serif';ctx.fillText('Vapourwavers',x+92,y+(subtitle?33:49),680);
+ if(subtitle){ctx.fillStyle='#08796a';ctx.font='600 28px Arial, Helvetica, sans-serif';ctx.fillText(subtitle,x+92,y+73,700)}
+ ctx.restore();
+}
 function drawBill(v,canvas){
  const w=1448,rowH=183,top=318,headerH=92,margin=90,footerH=202,footerY=Math.max(1150,top+headerH+v.lines.length*rowH+60),h=footerY+footerH+96;
  canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d'),ink='#112c41',green='#12b895',muted='#637886',line='#d7e1e4';
  const font=(size,weight=400)=>{ctx.font=weight+' '+size+'px Arial, Helvetica, sans-serif'};
- ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.fillStyle='#08796a';font(39,600);ctx.textAlign='left';ctx.fillText(v.service,margin,105,870);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);drawCompanyBrand(ctx,margin,52,v.service);ctx.textAlign='left';
  ctx.fillStyle=ink;font(105,700);ctx.fillText(v.type,margin,228);const tw=ctx.measureText(v.type).width;ctx.fillStyle=green;ctx.beginPath();ctx.arc(margin+tw+14,219,10,0,Math.PI*2);ctx.fill();
  ctx.textAlign='right';ctx.fillStyle=muted;font(23,700);ctx.fillText(v.receipt?'RECEIVED FROM':'BILLED TO',w-margin,89);ctx.fillStyle=ink;font(42,700);ctx.fillText(v.name,w-margin,135,410);ctx.fillStyle=muted;font(22,700);ctx.fillText('ISSUE DATE',w-margin,188);ctx.fillStyle=ink;font(32,500);ctx.fillText(new Date(v.date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),w-margin,228);
  ctx.fillStyle=ink;ctx.fillRect(margin,top,w-2*margin,headerH);ctx.fillStyle='#fff';font(24,700);ctx.textAlign='left';ctx.fillText('NO.',125,top+55);ctx.fillText('DESCRIPTION',236,top+55);ctx.textAlign='right';ctx.fillText('AMOUNT',w-125,top+55);
@@ -596,7 +610,7 @@ function drawQuotation(v,canvas){
  const tableBottom=top+headerH+v.lines.length*rowH,noteHeight=noteRows.length?60+noteRows.length*38:0,footerY=Math.max(930,tableBottom+noteHeight+70);
  canvas.height=footerY+footerH+90;ctx=canvas.getContext('2d');
  ctx.fillStyle='#fff';ctx.fillRect(0,0,w,canvas.height);
- ctx.fillStyle='#08796a';font(36,700);ctx.textAlign='left';ctx.fillText('VAPOURWAVERS',margin,100);
+ drawCompanyBrand(ctx,margin,52);ctx.textAlign='left';
  ctx.fillStyle=ink;font(105,700);ctx.fillText('Quotation',margin,229);ctx.fillStyle=green;ctx.beginPath();ctx.arc(margin+ctx.measureText('Quotation').width+18,218,10,0,Math.PI*2);ctx.fill();
  ctx.textAlign='right';ctx.fillStyle=muted;font(22,700);ctx.fillText('PREPARED FOR',w-margin,72);ctx.fillStyle=ink;font(40,700);ctx.fillText(v.name,w-margin,117,420);
  ctx.fillStyle=muted;font(22,700);ctx.fillText('ISSUE DATE',w-margin,160);ctx.fillStyle=ink;font(28,500);ctx.fillText(waDate(v.date),w-margin,194);ctx.fillStyle=muted;font(22,700);ctx.fillText('VALID UNTIL',w-margin,233);ctx.fillStyle=ink;font(29,600);ctx.fillText(waDate(v.until),w-margin,267);
