@@ -17,3 +17,15 @@ Native-size golden PNG icons are provided for iOS/iPadOS Home Screen and install
 
 ## Version 3
 Delete hides a mistaken entry from normal views and balances; deleted history remains viewable. No existing financial records are erased.
+
+## Version 4
+Optional matter, description and note; video work type (shoot + edit, edit only,
+shoot only), optional shoot date, poster and video quantities and rates. The
+D1 upgrade only adds four columns with safe defaults and preserves existing
+rows. Entry editing atomically inserts the corrected entry and retains its
+previous version in audit history. Save & Add Next retains customer/date/service
+but clears the amount and description. Overview and Reports chart only active
+ledger amounts. Generate Bill matches the reference white/navy/green invoice
+style, derives Invoice or Payment Received receipt from the selected entry,
+and supports editable draft lines, issue date, billed-to, service and JPEG
+download without changing the actual ledger.

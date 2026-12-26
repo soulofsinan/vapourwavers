@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',token='a'.repeat(32),otherToken='b'.repeat(32);
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
+// Start from existing v3 schema, with a legacy synthetic transaction retained through migration.
+const legacy=readFileSync(new URL('./schema.sql',import.meta.url),'utf8').replace(/ matter TEXT NOT NULL DEFAULT '', replaced_by TEXT,\n work_type TEXT NOT NULL DEFAULT '', shoot_date TEXT NOT NULL DEFAULT '',\n/,'');sqlite.exec(legacy);sqlite.exec("INSERT INTO customers(id,name) VALUES('legacy','Legacy synthetic'); INSERT INTO entries(id,customer_id,kind,service,date,title,qty,unit) VALUES('legacyentry','legacy','sale','video','2026-12-01','Legacy bill',2,12300)");
 const db={prepare(sql){const q=()=>sqlite.prepare(sql);const bound=(...args)=>({run:async()=>{let r=q().run(...args);return{meta:{changes:Number(r.changes)}}},first:async()=>q().get(...args)||null,all:async()=>({results:q().all(...args)})});return {...bound(),bind:bound}},async batch(stmts){sqlite.exec('BEGIN');try{const results=[];for(const s of stmts){results.push(await s.all())}sqlite.exec('COMMIT');return results}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 globalThis.fetch=async(url,opt)=>{let auth=opt?.headers?.Authorization;if(String(url).endsWith('/auth/v1/user'))return Response.json({id:auth==='Bearer '+token?owner:other,email_confirmed_at:'2026-01-01'});if(String(url).endsWith('/rest/v1/rpc/is_editor'))return Response.json(true);throw Error('Unexpected outbound fetch')};
 const env={OWNER_ID:owner,DB:db};
 const request=(path,method='GET',data,auth=token)=>worker.fetch(new Request('https://finance.test'+path,{method,headers:{...(auth?{Authorization:'Bearer '+auth}:{}),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env);
 assert.equal((await request('/api/snapshot','GET',null,'')).status,401);assert.equal((await request('/api/snapshot','GET',null,otherToken)).status,401);assert.equal((await request('/api/snapshot')).status,200);
-assert.deepEqual(await (await request('/api/snapshot')).json(),{customers:[],entries:[]});
+let legacySnap=await (await request('/api/snapshot')).json();assert.equal(legacySnap.entries[0].amount,24600);assert.equal(legacySnap.entries[0].matter,'');assert.equal(legacySnap.entries[0].work_type,'');assert.equal(legacySnap.entries[0].shoot_date,'');assert.equal(legacySnap.entries[0].replaced_by,null);sqlite.exec('DELETE FROM entries; DELETE FROM customers');assert.deepEqual(await (await request('/api/snapshot')).json(),{customers:[],entries:[]});
 const id='33333333-3333-4333-8333-333333333333';assert.equal((await request('/api/customers','POST',{id,name:'Synthetic customer',phone:'',email:'',notes:''})).status,200);
 const en={id:'44444444-4444-4444-8444-444444444444',kind:'sale',customer_id:id,date:'2026-12-26',title:'Two reels',service:'video',qty:2,unit:40000,method:'',note:''};assert.equal((await request('/api/entries','POST',en)).status,201);
 assert.equal((await request('/api/entries','POST',en)).status,409);
@@ -24,6 +27,14 @@ assert.equal((await request('/api/snapshot').then(r=>r.json())).customers.length
 assert.equal((await request('/api/entries','POST',{...en,id:newEntry,customer_id:newId,new_customer:newCustomer})).status,201);
 assert.equal((await request('/api/snapshot').then(r=>r.json())).customers.length,2);
 assert.equal((await request('/api/entries','POST',{...en,id:newEntry,customer_id:newId,new_customer:newCustomer})).status,409);
+const edited=crypto.randomUUID();
+assert.equal((await request('/api/entries/'+newEntry+'/edit','POST',{...en,id:edited,customer_id:newId,title:'',matter:'School',work_type:'shoot_edit',shoot_date:'2026-12-25',qty:3,unit:50000})).status,201);
+const afterEdit=await (await request('/api/snapshot')).json();const old=afterEdit.entries.find(e=>e.id===newEntry),replacement=afterEdit.entries.find(e=>e.id===edited);
+assert.equal(old.replaced_by,edited);assert.ok(old.voided_at);assert.equal(replacement.amount,150000);assert.equal(replacement.title,'Video delivery');assert.equal(replacement.matter,'School');assert.equal(replacement.work_type,'shoot_edit');assert.equal(replacement.shoot_date,'2026-12-25');
+assert.equal((await request('/api/entries/'+newEntry+'/edit','POST',{...en,id:crypto.randomUUID(),customer_id:newId})).status,409);
+assert.equal((await request('/api/entries','POST',{...en,id:crypto.randomUUID(),customer_id:newId,service:'design',work_type:'shoot_edit'})).status,400);
+assert.equal((await request('/api/entries','POST',{...en,id:crypto.randomUUID(),customer_id:newId,service:'design',title:'',matter:'Poster',qty:4,unit:5000})).status,201);
+console.log('Migration preserved old entry; optional fields, edit/replace audit, stale edits, video work and poster quantities passed');
 const cross=(origin,method='GET',auth='')=>worker.fetch(new Request('https://finance.test/api/snapshot',{method,headers:{Origin:origin,...(auth?{Authorization:'Bearer '+auth}:{}),...(method==='OPTIONS'?{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization, content-type'}:{})}}),env);
 let pre=await cross('https://soulofsinan.github.io','OPTIONS');assert.equal(pre.status,204);assert.equal(pre.headers.get('Access-Control-Allow-Origin'),'https://soulofsinan.github.io');
 assert.equal((await cross('https://evil.test','OPTIONS')).status,403);assert.equal((await cross('https://evil.test','GET',token)).status,403);assert.equal((await cross('https://soulofsinan.github.io')).status,401);assert.equal((await cross('https://soulofsinan.github.io','GET',otherToken)).status,401);

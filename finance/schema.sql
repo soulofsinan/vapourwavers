@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS entries (
  amount INTEGER GENERATED ALWAYS AS (qty * unit) STORED,
  method TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
  created_at TEXT NOT NULL DEFAULT (datetime('now')), voided_at TEXT,
+ matter TEXT NOT NULL DEFAULT '', replaced_by TEXT,
+ work_type TEXT NOT NULL DEFAULT '', shoot_date TEXT NOT NULL DEFAULT '',
  CHECK((kind='expense' AND customer_id IS NULL) OR (kind<>'expense' AND customer_id IS NOT NULL)),
  CHECK(kind='sale' OR (qty=1 AND service='')),
  CHECK(kind<>'sale' OR service<>'')

@@ -14,7 +14,9 @@ async function authorize(req,env){
  const u=await res.json();if(u.id!==env.OWNER_ID||!u.email_confirmed_at)return false;
  const check=await fetch(SUPA+'/rest/v1/rpc/is_editor',{method:'POST',headers:{...h,'Content-Type':'application/json'},body:'{}',redirect:'error'});return check.ok&&await check.json()===true;
 }
-async function init(db){if(!initialized)initialized=db.batch(SCHEMA.map(s=>db.prepare(s))).catch(e=>{initialized=null;throw e});await initialized}
+const migrations=[['matter',"ALTER TABLE entries ADD COLUMN matter TEXT NOT NULL DEFAULT ''"],['replaced_by','ALTER TABLE entries ADD COLUMN replaced_by TEXT'],['work_type',"ALTER TABLE entries ADD COLUMN work_type TEXT NOT NULL DEFAULT ''"],['shoot_date',"ALTER TABLE entries ADD COLUMN shoot_date TEXT NOT NULL DEFAULT ''"]];
+async function init(db){if(!initialized)initialized=(async()=>{await db.batch(SCHEMA.map(s=>db.prepare(s)));for(const [name,sql] of migrations){const columns=async()=>(await db.prepare('PRAGMA table_info(entries)').all()).results;if(!(await columns()).some(c=>c.name===name)){try{await db.prepare(sql).run()}catch(e){if(!(await columns()).some(c=>c.name===name))throw e}}}})().catch(e=>{initialized=null;throw e});await initialized}
+
 const text=(v,max,required=false)=>typeof v==='string'&&v.trim().length<=max&&(!required||v.trim().length>0)?v.trim():null;
 const dateOk=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
 async function body(req){if(!req.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))throw Error('JSON required');const s=await req.text();if(s.length>16000)throw Error('Request too large');return JSON.parse(s)}
@@ -22,7 +24,7 @@ async function handle(req,env){
  const url=new URL(req.url),p=url.pathname;
  if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[2]==='base64'?Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)):file[1],{headers:{...headers,'Content-Type':file[0]}})}
  // The metadata endpoint exposes only availability and no user/customer information.
- if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:3,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
+ if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:4,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
  if(!env.DB||!env.OWNER_ID)return json(503,{error:'Finance storage is not configured'});
  if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin&&req.headers.get('Origin')!==ADMIN_ORIGIN)return json(403,{error:'Origin not allowed'});
  if(!await authorize(req,env))return json(401,{error:'Private finance access required'});
@@ -38,22 +40,26 @@ async function handle(req,env){
   if(!ID.test(id)||[n,phone,email,notes].includes(null)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json(400,{error:'Invalid customer details'});
   await db.prepare("INSERT INTO customers(id,name,phone,email,notes) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,email=excluded.email,notes=excluded.notes,updated_at=datetime('now')").bind(id,n,phone,email,notes).run();return json(200,{ok:true});
  }
- if(p==='/api/entries'&&req.method==='POST'){
+ const edit=/^\/api\/entries\/([0-9a-f-]+)\/edit$/i.exec(p),oldId=edit?.[1];
+ if((p==='/api/entries'||edit)&&req.method==='POST'){
   let d;try{d=await body(req)}catch{return json(400,{error:'Invalid request'})}
-  if(!d||!ID.test(d.id)||!['sale','payment','expense','opening'].includes(d.kind)||!dateOk(d.date))return json(400,{error:'Invalid entry'});
-  const kind=d.kind,sale=kind==='sale',expense=kind==='expense',title=text(d.title,200,true),note=text(d.note,1000),method=text(d.method,40),qty=d.qty,unit=d.unit;
-  if([title,note,method].includes(null)||!Number.isInteger(qty)||qty<1||qty>10000||!Number.isSafeInteger(unit)||unit<1||unit>1000000000||qty*unit>100000000000||(!sale&&(qty!==1||d.service!==''))||(sale&&!['video','design','other'].includes(d.service))||(expense?d.customer_id!==null:!ID.test(d.customer_id)))return json(400,{error:'Invalid quantity, amount or account'});
-  const duplicate=await db.prepare('SELECT id FROM entries WHERE id=?').bind(d.id).first();if(duplicate)return json(409,{error:'This entry was already saved'});
-  const entry=db.prepare('INSERT INTO entries(id,customer_id,kind,service,date,title,qty,unit,method,note) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(d.id,d.customer_id,kind,d.service,d.date,title,qty,unit,method,note);
+  if(!d||!ID.test(d.id)||oldId&&(!ID.test(oldId)||d.id===oldId)||!['sale','payment','expense','opening'].includes(d.kind)||!dateOk(d.date))return json(400,{error:'Invalid entry'});
+  const kind=d.kind,sale=kind==='sale',expense=kind==='expense',description=text(d.title??'',200),matter=text(d.matter??'',150),workType=text(d.work_type??'',20),shootDate=text(d.shoot_date??'',10),note=text(d.note??'',1000),method=text(d.method??'',40),qty=d.qty,unit=d.unit;
+  if([description,matter,workType,shootDate,note,method].includes(null)||!['','shoot_edit','edit_only','shoot_only'].includes(workType)||((workType||shootDate)&&(!sale||d.service!=='video'))||shootDate&&!dateOk(shootDate)||!Number.isInteger(qty)||qty<1||qty>10000||!Number.isSafeInteger(unit)||unit<1||unit>1000000000||qty*unit>100000000000||(!sale&&(qty!==1||d.service!==''))||(sale&&!['video','design','other'].includes(d.service))||(expense?d.customer_id!==null:!ID.test(d.customer_id)))return json(400,{error:'Invalid quantity, amount or account'});
+  const title=description||({sale:d.service==='video'?'Video delivery':d.service==='design'?'Design delivery':'Delivery',payment:'Payment received',expense:'Expense',opening:'Opening due'}[kind]);
+  if(await db.prepare('SELECT id FROM entries WHERE id=?').bind(d.id).first())return json(409,{error:'This entry was already saved'});
+  if(oldId&&!await db.prepare('SELECT id FROM entries WHERE id=? AND voided_at IS NULL').bind(oldId).first())return json(409,{error:'This entry was changed or deleted. Refresh and try again.'});
+  const guard=oldId?' WHERE EXISTS (SELECT 1 FROM entries WHERE id=? AND voided_at IS NULL)':'',params=[d.id,d.customer_id,kind,d.service,d.date,title,qty,unit,method,note,matter,workType,shootDate],stmts=[];
   if(d.new_customer!==undefined){
    const c=d.new_customer,n=text(c?.name,150,true),phone=text(c?.phone,40),email=text(c?.email,150),notes=text(c?.notes,1000);
    if(expense||!c||c.id!==d.customer_id||[n,phone,email,notes].includes(null)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json(400,{error:'Invalid new customer details'});
    if(await db.prepare('SELECT id FROM customers WHERE id=?').bind(c.id).first())return json(409,{error:'Customer already exists; select that customer'});
-   await db.batch([db.prepare('INSERT INTO customers(id,name,phone,email,notes) VALUES(?,?,?,?,?)').bind(c.id,n,phone,email,notes),entry]);
-  }else{
-   if(!expense&&!await db.prepare('SELECT id FROM customers WHERE id=?').bind(d.customer_id).first())return json(400,{error:'Customer does not exist'});
-   await entry.run();
-  }
+   stmts.push(db.prepare('INSERT INTO customers(id,name,phone,email,notes) '+(oldId?'SELECT ?,?,?,?,?'+guard:'VALUES(?,?,?,?,?)')).bind(c.id,n,phone,email,notes,...(oldId?[oldId]:[])));
+  }else if(!expense&&!await db.prepare('SELECT id FROM customers WHERE id=?').bind(d.customer_id).first())return json(400,{error:'Customer does not exist'});
+  stmts.push(db.prepare('INSERT INTO entries(id,customer_id,kind,service,date,title,qty,unit,method,note,matter,work_type,shoot_date) '+(oldId?'SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?'+guard:'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')).bind(...params,...(oldId?[oldId]:[])));
+  if(oldId)stmts.push(db.prepare("UPDATE entries SET voided_at=datetime('now'),replaced_by=? WHERE id=? AND voided_at IS NULL AND EXISTS(SELECT 1 FROM entries WHERE id=?)").bind(d.id,oldId,d.id));
+  await db.batch(stmts);
+  if(!await db.prepare('SELECT id FROM entries WHERE id=?').bind(d.id).first())return json(409,{error:'This entry was changed. Refresh and try again.'});
   return json(201,{ok:true});
  }
  const m=/^\/api\/entries\/([0-9a-f-]+)\/void$/i.exec(p);
