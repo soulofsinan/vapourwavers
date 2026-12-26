@@ -31,3 +31,20 @@ CREATE TABLE IF NOT EXISTS schedules (
 );
 CREATE INDEX IF NOT EXISTS schedules_date ON schedules(date,time);
 CREATE INDEX IF NOT EXISTS schedules_customer ON schedules(customer_id);
+CREATE TABLE IF NOT EXISTS finance_members (
+ email TEXT PRIMARY KEY COLLATE NOCASE, name TEXT NOT NULL, user_id TEXT UNIQUE,
+ active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS loan_accounts (
+ id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, name TEXT NOT NULL,
+ phone TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS loan_entries (
+ id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES loan_accounts(id),
+ kind TEXT NOT NULL CHECK(kind IN ('lent','collected','borrowed','repaid')),
+ date TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0), note TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL DEFAULT (datetime('now')), voided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS loans_workspace ON loan_accounts(workspace_id);
+CREATE INDEX IF NOT EXISTS loan_entries_workspace ON loan_entries(workspace_id,account_id,date);

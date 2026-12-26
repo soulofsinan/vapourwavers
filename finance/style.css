@@ -34,3 +34,5 @@ dialog{width:min(580px,calc(100% - 20px));padding:18px}#modalFields{gap:9px;marg
 .schedule-status.completed{background:#19382c;color:#9ee0ba}
 .schedule-status.cancelled{background:#42282b;color:#f2a7ad}
 @media(max-width:760px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}.schedule-row{flex-wrap:wrap}.schedule-actions{justify-content:flex-start}#view-home .lead .detail-actions{display:flex;flex-wrap:wrap;gap:6px}.brand{font-size:17px}}
+
+#membersPanel{margin-top:16px}#membersPanel .panel-title,#memberList{width:100%}#membersPanel .panel-title h2{flex:1;margin:0}#profileName{max-width:190px;overflow:hidden;text-overflow:ellipsis}#loanList .customer-card small{display:block;margin-top:6px;color:var(--muted)}
