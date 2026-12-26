@@ -21,3 +21,13 @@ CREATE TABLE IF NOT EXISTS entries (
 );
 CREATE INDEX IF NOT EXISTS entries_customer_date ON entries(customer_id,date);
 CREATE INDEX IF NOT EXISTS entries_date ON entries(date);
+
+CREATE TABLE IF NOT EXISTS schedules (
+ id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id),
+ title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 150),
+ date TEXT NOT NULL, time TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '',
+ note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','completed','cancelled')),
+ created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS schedules_date ON schedules(date,time);
+CREATE INDEX IF NOT EXISTS schedules_customer ON schedules(customer_id);

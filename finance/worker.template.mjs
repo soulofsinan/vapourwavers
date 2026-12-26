@@ -3,7 +3,6 @@ const ASSETS=__ASSETS__;
 const SCHEMA=__SCHEMA__;
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' "+SUPA+"; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
-const ADMIN_ORIGIN='https://soulofsinan.github.io';
 const json=(status,x)=>new Response(JSON.stringify(x),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
 let initialized=null;
 async function authorize(req,env){
@@ -24,21 +23,33 @@ async function handle(req,env){
  const url=new URL(req.url),p=url.pathname;
  if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[2]==='base64'?Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)):file[1],{headers:{...headers,'Content-Type':file[0]}})}
  // The metadata endpoint exposes only availability and no user/customer information.
- if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:5,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
+ if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:6,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
  if(!env.DB||!env.OWNER_ID)return json(503,{error:'Finance storage is not configured'});
- if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin&&req.headers.get('Origin')!==ADMIN_ORIGIN)return json(403,{error:'Origin not allowed'});
+ if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin)return json(403,{error:'Origin not allowed'});
  if(!await authorize(req,env))return json(401,{error:'Private finance access required'});
  await init(env.DB);const db=env.DB;
  if(p==='/api/snapshot'&&req.method==='GET'){
-  const [c,e]=await db.batch([db.prepare('SELECT * FROM customers ORDER BY name,id LIMIT 2001'),db.prepare('SELECT * FROM entries ORDER BY date DESC,created_at DESC,id DESC LIMIT 10001')]);
-  if(c.results.length>2000||e.results.length>10000)return json(507,{error:'Ledger size exceeds current export limit; contact support'});
-  return json(200,{customers:c.results,entries:e.results});
+  const [c,e,s]=await db.batch([db.prepare('SELECT * FROM customers ORDER BY name,id LIMIT 2001'),db.prepare('SELECT * FROM entries ORDER BY date DESC,created_at DESC,id DESC LIMIT 10001'),db.prepare('SELECT * FROM schedules ORDER BY date,time,id LIMIT 10001')]);
+  if(c.results.length>2000||e.results.length>10000||s.results.length>10000)return json(507,{error:'Ledger size exceeds current export limit; contact support'});
+  return json(200,{customers:c.results,entries:e.results,schedules:s.results});
  }
  if(p==='/api/customers'&&req.method==='POST'){
   let d;try{d=await body(req)}catch{return json(400,{error:'Invalid request'})}
   const {id}=d||{},n=text(d?.name,150,true),phone=text(d?.phone,40),email=text(d?.email,150),notes=text(d?.notes,1000);
   if(!ID.test(id)||[n,phone,email,notes].includes(null)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json(400,{error:'Invalid customer details'});
   await db.prepare("INSERT INTO customers(id,name,phone,email,notes) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,email=excluded.email,notes=excluded.notes,updated_at=datetime('now')").bind(id,n,phone,email,notes).run();return json(200,{ok:true});
+ }
+ if(p==='/api/schedules'&&req.method==='POST'){
+  let d;try{d=await body(req)}catch{return json(400,{error:'Invalid request'})}
+  const id=d?.id,c=d?.customer_id,title=text(d?.title,150,true),time=text(d?.time,5),location=text(d?.location,200),note=text(d?.note,1000),status=d?.status;
+  if(!ID.test(id)||!ID.test(c)||!dateOk(d?.date)||[title,time,location,note].includes(null)||time&&!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)||!['planned','completed','cancelled'].includes(status))return json(400,{error:'Invalid schedule details'});
+  if(!await db.prepare('SELECT id FROM customers WHERE id=?').bind(c).first())return json(400,{error:'Customer does not exist'});
+  await db.prepare("INSERT INTO schedules(id,customer_id,title,date,time,location,note,status) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET customer_id=excluded.customer_id,title=excluded.title,date=excluded.date,time=excluded.time,location=excluded.location,note=excluded.note,status=excluded.status,updated_at=datetime('now')").bind(id,c,title,d.date,time,location,note,status).run();
+  return json(200,{ok:true});
+ }
+ const scheduleDelete=/^\/api\/schedules\/([0-9a-f-]+)\/delete$/i.exec(p);
+ if(scheduleDelete&&req.method==='POST'&&ID.test(scheduleDelete[1])){
+  const r=await db.prepare('DELETE FROM schedules WHERE id=?').bind(scheduleDelete[1]).run();return r.meta.changes?json(200,{ok:true}):json(404,{error:'Schedule not found'});
  }
  const edit=/^\/api\/entries\/([0-9a-f-]+)\/edit$/i.exec(p),oldId=edit?.[1];
  if((p==='/api/entries'||edit)&&req.method==='POST'){
@@ -67,14 +78,7 @@ async function handle(req,env){
  return json(404,{error:'Unknown endpoint'});
 }
 export default {async fetch(req,env){
- const url=new URL(req.url),api=url.pathname.startsWith('/api/'),origin=req.headers.get('Origin'),admin=api&&origin===ADMIN_ORIGIN;
- const cors={'Access-Control-Allow-Origin':ADMIN_ORIGIN,'Vary':'Origin'};
- if(api&&req.method==='OPTIONS'){
-  const method=req.headers.get('Access-Control-Request-Method'),names=(req.headers.get('Access-Control-Request-Headers')||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
-  if(!admin||!['GET','POST'].includes(method)||names.some(x=>!['authorization','content-type'].includes(x)))return json(403,{error:'Origin not allowed'});
-  return new Response(null,{status:204,headers:{...headers,...cors,'Access-Control-Allow-Methods':'GET, POST','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'300'}});
- }
- let response;try{response=await handle(req,env)}catch{response=json(503,{error:'Cloud service unavailable. Please retry.'})}
- if(admin)for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
- return response;
+ const url=new URL(req.url),api=url.pathname.startsWith('/api/');
+ if(api&&req.method==='OPTIONS')return json(403,{error:'Origin not allowed'});
+ try{return await handle(req,env)}catch{return json(503,{error:'Cloud service unavailable. Please retry.'})}
 }};
