@@ -3,6 +3,7 @@ const ASSETS=__ASSETS__;
 const SCHEMA=__SCHEMA__;
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' "+SUPA+"; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
+const ADMIN_ORIGIN='https://soulofsinan.github.io';
 const json=(status,x)=>new Response(JSON.stringify(x),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
 let initialized=null;
 async function authorize(req,env){
@@ -21,9 +22,9 @@ async function handle(req,env){
  const url=new URL(req.url),p=url.pathname;
  if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[1],{headers:{...headers,'Content-Type':file[0]}})}
  // The metadata endpoint exposes only availability and no user/customer information.
- if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:1,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
+ if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:2,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
  if(!env.DB||!env.OWNER_ID)return json(503,{error:'Finance storage is not configured'});
- if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin)return json(403,{error:'Origin not allowed'});
+ if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin&&req.headers.get('Origin')!==ADMIN_ORIGIN)return json(403,{error:'Origin not allowed'});
  if(!await authorize(req,env))return json(401,{error:'Private finance access required'});
  await init(env.DB);const db=env.DB;
  if(p==='/api/snapshot'&&req.method==='GET'){
@@ -42,12 +43,32 @@ async function handle(req,env){
   if(!d||!ID.test(d.id)||!['sale','payment','expense','opening'].includes(d.kind)||!dateOk(d.date))return json(400,{error:'Invalid entry'});
   const kind=d.kind,sale=kind==='sale',expense=kind==='expense',title=text(d.title,200,true),note=text(d.note,1000),method=text(d.method,40),qty=d.qty,unit=d.unit;
   if([title,note,method].includes(null)||!Number.isInteger(qty)||qty<1||qty>10000||!Number.isSafeInteger(unit)||unit<1||unit>1000000000||qty*unit>100000000000||(!sale&&(qty!==1||d.service!==''))||(sale&&!['video','design','other'].includes(d.service))||(expense?d.customer_id!==null:!ID.test(d.customer_id)))return json(400,{error:'Invalid quantity, amount or account'});
-  if(!expense&&!await db.prepare('SELECT id FROM customers WHERE id=?').bind(d.customer_id).first())return json(400,{error:'Customer does not exist'});
   const duplicate=await db.prepare('SELECT id FROM entries WHERE id=?').bind(d.id).first();if(duplicate)return json(409,{error:'This entry was already saved'});
-  await db.prepare('INSERT INTO entries(id,customer_id,kind,service,date,title,qty,unit,method,note) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(d.id,d.customer_id,kind,d.service,d.date,title,qty,unit,method,note).run();return json(201,{ok:true});
+  const entry=db.prepare('INSERT INTO entries(id,customer_id,kind,service,date,title,qty,unit,method,note) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(d.id,d.customer_id,kind,d.service,d.date,title,qty,unit,method,note);
+  if(d.new_customer!==undefined){
+   const c=d.new_customer,n=text(c?.name,150,true),phone=text(c?.phone,40),email=text(c?.email,150),notes=text(c?.notes,1000);
+   if(expense||!c||c.id!==d.customer_id||[n,phone,email,notes].includes(null)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json(400,{error:'Invalid new customer details'});
+   if(await db.prepare('SELECT id FROM customers WHERE id=?').bind(c.id).first())return json(409,{error:'Customer already exists; select that customer'});
+   await db.batch([db.prepare('INSERT INTO customers(id,name,phone,email,notes) VALUES(?,?,?,?,?)').bind(c.id,n,phone,email,notes),entry]);
+  }else{
+   if(!expense&&!await db.prepare('SELECT id FROM customers WHERE id=?').bind(d.customer_id).first())return json(400,{error:'Customer does not exist'});
+   await entry.run();
+  }
+  return json(201,{ok:true});
  }
  const m=/^\/api\/entries\/([0-9a-f-]+)\/void$/i.exec(p);
  if(m&&req.method==='POST'&&ID.test(m[1])){const r=await db.prepare("UPDATE entries SET voided_at=datetime('now') WHERE id=? AND voided_at IS NULL").bind(m[1]).run();return r.meta.changes?json(200,{ok:true}):json(404,{error:'Entry not found or already voided'})}
  return json(404,{error:'Unknown endpoint'});
 }
-export default {async fetch(req,env){try{return await handle(req,env)}catch{return json(503,{error:'Cloud service unavailable. Please retry.'})}}};
+export default {async fetch(req,env){
+ const url=new URL(req.url),api=url.pathname.startsWith('/api/'),origin=req.headers.get('Origin'),admin=api&&origin===ADMIN_ORIGIN;
+ const cors={'Access-Control-Allow-Origin':ADMIN_ORIGIN,'Vary':'Origin'};
+ if(api&&req.method==='OPTIONS'){
+  const method=req.headers.get('Access-Control-Request-Method'),names=(req.headers.get('Access-Control-Request-Headers')||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+  if(!admin||!['GET','POST'].includes(method)||names.some(x=>!['authorization','content-type'].includes(x)))return json(403,{error:'Origin not allowed'});
+  return new Response(null,{status:204,headers:{...headers,...cors,'Access-Control-Allow-Methods':'GET, POST','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'300'}});
+ }
+ let response;try{response=await handle(req,env)}catch{response=json(503,{error:'Cloud service unavailable. Please retry.'})}
+ if(admin)for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
+ return response;
+}};

@@ -17,5 +17,17 @@ assert.equal((await request('/api/entries','POST',{...en,id:crypto.randomUUID(),
 assert.equal((await request('/api/entries','POST',{...en,id:crypto.randomUUID(),date:'2026-02-30'})).status,400);
 let snap=await (await request('/api/snapshot')).json();assert.equal(snap.entries[0].amount,80000);assert.equal((await request('/api/entries/'+en.id+'/void','POST',{})).status,200);
 assert.ok((await (await request('/api/snapshot')).json()).entries[0].voided_at);
+const newId=crypto.randomUUID(),newEntry=crypto.randomUUID(),newCustomer={id:newId,name:'Inline synthetic',phone:'',email:'',notes:''};
+assert.equal((await request('/api/entries','POST',{...en,id:newEntry,customer_id:newId,new_customer:newCustomer,qty:0})).status,400);
+assert.equal((await request('/api/entries','POST',{...en,id:newEntry,customer_id:newId,new_customer:{...newCustomer,name:''}})).status,400);
+assert.equal((await request('/api/snapshot').then(r=>r.json())).customers.length,1);
+assert.equal((await request('/api/entries','POST',{...en,id:newEntry,customer_id:newId,new_customer:newCustomer})).status,201);
+assert.equal((await request('/api/snapshot').then(r=>r.json())).customers.length,2);
+assert.equal((await request('/api/entries','POST',{...en,id:newEntry,customer_id:newId,new_customer:newCustomer})).status,409);
+const cross=(origin,method='GET',auth='')=>worker.fetch(new Request('https://finance.test/api/snapshot',{method,headers:{Origin:origin,...(auth?{Authorization:'Bearer '+auth}:{}),...(method==='OPTIONS'?{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization, content-type'}:{})}}),env);
+let pre=await cross('https://soulofsinan.github.io','OPTIONS');assert.equal(pre.status,204);assert.equal(pre.headers.get('Access-Control-Allow-Origin'),'https://soulofsinan.github.io');
+assert.equal((await cross('https://evil.test','OPTIONS')).status,403);assert.equal((await cross('https://evil.test','GET',token)).status,403);assert.equal((await cross('https://soulofsinan.github.io')).status,401);assert.equal((await cross('https://soulofsinan.github.io','GET',otherToken)).status,401);
+const ok=await cross('https://soulofsinan.github.io','GET',token);assert.equal(ok.status,200);assert.equal(ok.headers.get('Access-Control-Allow-Origin'),'https://soulofsinan.github.io');
+console.log('Atomic inline customer + entry, rejected invalid/duplicate entry, restricted Admin CORS and owner auth passed');
 console.log('Private owner access, blank DB, customer and billing, double-submit protection, validation, void all passed.');
 if(process.env.SERVE){sqlite.exec('DELETE FROM entries; DELETE FROM customers');const server=createServer(async(req,res)=>{try{let chunks=[];for await(const x of req)chunks.push(x);const r=await worker.fetch(new Request('http://127.0.0.1:8897'+req.url,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(chunks)})}),env);res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}catch(e){console.error(e);res.writeHead(500);res.end('test server failed')}});server.listen(8897,'127.0.0.1',()=>console.log('Local fixture server ready'))}
