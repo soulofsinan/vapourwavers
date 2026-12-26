@@ -45,21 +45,112 @@ async function checked(request){
 function credentials(){
  return {email:access.elements.email.value.trim(),password:access.elements.password.value};
 }
-$('#activate').onclick=()=>{
- if(!access.reportValidity())return;
+// The fixed Studio recovery URL accepts only verified email recovery tokens.
+const recoveryKey='vw-studio-password-recovery';
+let recoveryUser=null;
+const recoveryUrl=()=>new URL('./?recovery=1',location.href).href;
+const recoveryLink=new URLSearchParams(location.search).get('recovery')==='1';
+const recoveryFragment=recoveryLink?new URLSearchParams(location.hash.slice(1)):null;
+if(recoveryLink)history.replaceState(null,'',location.pathname);
+function passwordValue(form){
+ const password=form.elements.password.value;
+ if(password.length<10||password.length>128)throw Error('Choose a password with 10–128 characters.');
+ if(password!==form.elements.confirm.value)throw Error('Passwords do not match.');
+ return password;
+}
+function passwordStatus(id,message,error=false){
+ const node=$(id);node.textContent=message;node.classList.toggle('error',error);
+}
+$('#forgotPassword').onclick=()=>{
+ const email=access.elements.email;
+ if(!email.reportValidity())return;
  run(async()=>{
-  const login=credentials();
-  if(login.password.length<10)throw Error('Choose at least 10 characters for your new password.');
-  await checked(api.auth.signUp(login));
-  access.elements.password.value='';
-  notify('Check your email. Confirm the account, then return to this page to sign in.');
+  try{
+   await checked(api.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:recoveryUrl()}));
+   notify('If this email is registered, a password reset link will arrive in your inbox.');
+  }catch{notify('Unable to request a reset right now. Please wait and try again.',true)}
+ });
+};
+async function verifiedEditor(){
+ const {user}=await checked(api.auth.getUser());
+ if(!user?.id||!user.email||!user.email_confirmed_at||!await checked(api.rpc('is_editor')))throw Error('This verified account does not have Studio access.');
+ return user;
+}
+async function showRecovery(){
+ const user=await verifiedEditor();
+ recoveryUser=user.id;
+ sessionStorage.setItem(recoveryKey,user.id);
+ $('#sessionCheck').hidden=true;$('#login').hidden=true;$('#studio').hidden=true;$('#out').hidden=true;$('#accountToggle').disabled=true;
+ $('#recoverPassword').hidden=false;
+}
+async function restoreRecovery(){
+ const previous=sessionStorage.getItem(recoveryKey);
+ if(!recoveryLink&&!previous)return false;
+ try{
+  if(recoveryLink){
+   if(recoveryFragment.get('type')!=='recovery'||!recoveryFragment.get('access_token')||!recoveryFragment.get('refresh_token'))throw Error('This password reset link is invalid or expired.');
+   const {user}=await checked(api.auth.setSession({access_token:recoveryFragment.get('access_token'),refresh_token:recoveryFragment.get('refresh_token')}));
+   if(!user?.id)throw Error('This password reset link is invalid or expired.');
+   sessionStorage.setItem(recoveryKey,user.id);
+  }
+  const expected=sessionStorage.getItem(recoveryKey),user=await verifiedEditor();
+  if(expected!==user.id)throw Error('The reset session no longer matches your account.');
+  await showRecovery();
+ }catch{
+  sessionStorage.removeItem(recoveryKey);
+  if((recoveryLink&&recoveryFragment.get('type')==='recovery')||previous){
+   try{await api.auth.signOut({scope:'local'})}catch{}
+  }
+  showLogin('This password reset link is unavailable. Request a new link and try again.');
+ }
+ return true;
+}
+$('#recoveryForm').onsubmit=e=>{
+ e.preventDefault();const form=e.currentTarget;
+ run(async()=>{
+  try{
+   const password=passwordValue(form);
+   const user=await verifiedEditor();
+   if(!recoveryUser||user.id!==recoveryUser)throw Error('Reset session expired. Request a new link.');
+   await checked(api.auth.updateUser({password}));
+   form.reset();
+   // Password recovery should revoke every refresh session. If global logout
+   // fails, try local logout and distinguish the result from a failed reset.
+   let allSignedOut=true;
+   try{await checked(api.auth.signOut({scope:'global'}))}
+   catch{
+    allSignedOut=false;
+    try{await checked(api.auth.signOut({scope:'local'}))}
+    catch{passwordStatus('#recoveryStatus','Password updated, but sign-out failed. Choose Cancel and sign out to finish before signing in again.',true);return}
+   }
+   recoveryUser=null;sessionStorage.removeItem(recoveryKey);$('#recoverPassword').hidden=true;
+   showLogin();notify(allSignedOut?'Password updated. Sign in with your new password.':'Password updated and signed out on this device. Other sessions could not be revoked.');
+  }catch(error){passwordStatus('#recoveryStatus',error.message||'Password could not be updated.',true)}
+ });
+};
+$('#cancelRecovery').onclick=()=>run(async()=>{
+ await checked(api.auth.signOut({scope:'local'}));
+ recoveryUser=null;sessionStorage.removeItem(recoveryKey);$('#recoveryForm').reset();$('#recoverPassword').hidden=true;showLogin();
+});
+$('#changePasswordForm').onsubmit=e=>{
+ e.preventDefault();const form=e.currentTarget;
+ run(async()=>{
+  try{
+   const password=passwordValue(form),user=await verifiedEditor();
+   const current=form.elements.current.value;
+   if(password===current)throw Error('Choose a different password.');
+   const signed=await checked(api.auth.signInWithPassword({email:user.email,password:current}));
+   if(signed.user?.id!==user.id||!await checked(api.rpc('is_editor')))throw Error('Could not verify your current account.');
+   await checked(api.auth.updateUser({password}));
+   form.reset();passwordStatus('#changePasswordStatus','Password changed successfully.');
+  }catch(error){passwordStatus('#changePasswordStatus',error.message||'Password could not be changed.',true)}
  });
 };
 function showLogin(message,canRetry=false){
  window.vwBookingInbox?.close();window.vwBulkSender?.reset();
  $('#sessionCheck').hidden=true;
  $('#studio').hidden=true;$('#out').hidden=true;$('#accountToggle').disabled=true;
- $('#login').hidden=false;
+ $('#login').hidden=false;$('#recoverPassword').hidden=true;
  $('#restoreRetry').hidden=!canRetry;
  if(message)notify(message,true);
 }
@@ -92,6 +183,7 @@ async function restoreSession(){
  $('#login').hidden=true;$('#sessionCheck').hidden=false;
  try{
   const {session}=await checked(api.auth.getSession());
+  if(recoveryUser||sessionStorage.getItem(recoveryKey))return;
   if(!session){showLogin();return}
   await showStudio();
  }catch(error){
@@ -621,8 +713,9 @@ function seasonDuration(field){
 const labelPrice=n=>'₹'+Number(n).toLocaleString('en-IN');
 const packageForm=$('#packageForm'),homeForm=$('#homeForm');
 let currentView='reels',priorView='reels';
-const settingsViews=new Set(['settings','home','content','seasons','analytics','places']);
+const settingsViews=new Set(['settings','home','content','seasons','analytics','places','password']);
 function showView(id){
+ if(id!=='password'){$('#changePasswordForm').reset();passwordStatus('#changePasswordStatus','');}
  if(id!=='new'&&frameSource)unloadFramePicker();
  if(id==='settings'&&!settingsViews.has(currentView))priorView=currentView;
  if(id!=='bookings')window.vwBookingInbox?.close();
@@ -2013,4 +2106,4 @@ form.onsubmit=e=>{
 };
 
 // Restore only after all Studio functions and controls are initialized.
-resetStorageChoice();syncSourceMode();setThumbnailMode('frame');showWizardStep(1,false);restoreSession();
+resetStorageChoice();syncSourceMode();setThumbnailMode('frame');showWizardStep(1,false);void restoreRecovery().then(handled=>{if(!handled)restoreSession()});

@@ -627,3 +627,5 @@ nav{max-width:440px}
 .home-deck-control .home-deck-heading output{font-size:18px}
 .home-deck-control .home-deck-demo{height:116px}
 @media(max-width:520px){.home-deck-controls{grid-template-columns:minmax(0,1fr)}}
+
+.password-panel{max-width:560px;margin-inline:auto;width:100%;box-sizing:border-box}.password-panel form{display:grid;gap:14px}.password-panel label{display:grid;gap:6px}.password-panel p[role=status]{min-height:1.4em;overflow-wrap:anywhere}.password-panel p.error{color:#ff8c8c}#recoverPassword:not([hidden]){padding:26px 16px;margin-top:clamp(20px,6vh,70px)}

@@ -61,8 +61,12 @@ const mock=String.raw`
  window.studioClient=()=>({
   auth:{
    getSession:async()=>ok({session:localStorage.getItem('synthetic-auth')?{user:{id:'test'},access_token:'synthetic-access-token'}:null}),
-   signInWithPassword:async()=>{localStorage.setItem('synthetic-auth','1');return ok({})},
-   signOut:async()=>{localStorage.removeItem('synthetic-auth');return ok({})},
+   getUser:async()=>ok({user:localStorage.getItem('synthetic-auth')?{id:'test',email:'test@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z'}:null}),
+   signInWithPassword:async({password})=>{if(password!==(localStorage.getItem('synthetic-password')||'synthetic-password'))return {data:null,error:{message:'Invalid login credentials'}};localStorage.setItem('synthetic-auth','1');return ok({user:{id:'test'}})},
+   resetPasswordForEmail:async(email,options)=>{log.push(['recovery-email',email,options.redirectTo]);return ok({})},
+   setSession:async({access_token,refresh_token})=>{if(access_token!=='synthetic-recovery'||refresh_token!=='synthetic-refresh')return {data:null,error:{message:'Invalid recovery'}};localStorage.setItem('synthetic-auth','1');return ok({user:{id:'test'}})},
+   updateUser:async({password})=>{if(!localStorage.getItem('synthetic-auth'))return {data:null,error:{message:'No session'}};localStorage.setItem('synthetic-password',password);log.push(['password-updated']);return ok({user:{id:'test'}})},
+   signOut:async({scope}={})=>{localStorage.removeItem('synthetic-auth');log.push(['logout',scope]);return ok({})},
    signUp:async()=>ok({}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
   },
   rpc:async(fn,args)=>{
@@ -114,6 +118,30 @@ const mock=String.raw`
    r2Requests++;
    return route.fulfill({status:r2HttpStatus,headers,contentType:'application/json',body:JSON.stringify(r2Response)});
   });
+  if(process.env.PASSWORD_ONLY==='1'){
+   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});
+   assert.equal(await page.locator('#activate').count(),0);assert.equal(await page.getByRole('button',{name:'First sign-in'}).count(),0);
+   await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#forgotPassword').click();
+   await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('registered'));
+   assert.deepEqual(await page.evaluate(()=>window.__mock.log.find(v=>v[0]==='recovery-email')),['recovery-email','test@example.invalid',origin+'/admin/?recovery=1']);
+   await page.goto(origin+'/admin/index.html?recovery=1#type=recovery&access_token=bad&refresh_token=bad');await page.locator('#login').waitFor({state:'visible'});assert(await page.locator('#studio').isHidden());assert.equal(new URL(page.url()).hash,'');
+   await page.goto(origin+'/admin/index.html?recovery=1#type=recovery&access_token=synthetic-recovery&refresh_token=synthetic-refresh');
+   await page.locator('#recoverPassword').waitFor({state:'visible'});assert(await page.locator('#studio').isHidden());assert.equal(new URL(page.url()).hash,'');assert.equal(new URL(page.url()).search,'');
+   await page.reload();await page.locator('#recoverPassword').waitFor({state:'visible'});
+   await page.locator('#recoveryForm [name=password]').fill('recovery-password');await page.locator('#recoveryForm [name=confirm]').fill('different-password');await page.locator('#recoveryForm [type=submit]').click();
+   await page.waitForFunction(()=>document.querySelector('#recoveryStatus').textContent.includes('do not match'));
+   assert.equal(await page.evaluate(()=>localStorage.getItem('synthetic-password')),null);
+   await page.locator('#recoveryForm [name=confirm]').fill('recovery-password');await page.locator('#recoveryForm [type=submit]').click();await page.locator('#login').waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('synthetic-auth')),null);assert(await page.evaluate(()=>window.__mock.log.some(v=>v[0]==='logout'&&v[1]==='global')));
+   await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('recovery-password');await page.locator('#access .cta').click();await page.locator('#studio').waitFor({state:'visible'});
+   await page.locator('#accountToggle').click();await page.locator('[data-settings-view=password]').click();
+   const change=page.locator('#changePasswordForm');await change.locator('[name=current]').fill('wrong-password');await change.locator('[name=password]').fill('changed-password');await change.locator('[name=confirm]').fill('changed-password');await change.locator('[type=submit]').click();
+   await page.waitForFunction(()=>document.querySelector('#changePasswordStatus').textContent.includes('Invalid login'));assert.equal(await page.evaluate(()=>localStorage.getItem('synthetic-password')),'recovery-password');
+   await change.locator('[name=current]').fill('recovery-password');await change.locator('[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#changePasswordStatus').textContent.includes('successfully'));assert.equal(await page.evaluate(()=>localStorage.getItem('synthetic-password')),'changed-password');
+   await page.reload();await page.locator('#studio').waitFor({state:'visible'});
+   await page.evaluate(()=>localStorage.setItem('synthetic-revoked','1'));await page.goto(origin+'/admin/index.html?recovery=1#type=recovery&access_token=synthetic-recovery&refresh_token=synthetic-refresh');await page.locator('#login').waitFor({state:'visible'});assert(await page.locator('#recoverPassword').isHidden());assert(await page.locator('#studio').isHidden());
+   assert.deepEqual(errors,[]);console.log('PASS Studio recovery, invalid token, verified editor guard, password mismatch, current password verification, persistence, and recovery-only view');return;
+  }
   await page.goto(origin+'/admin/index.html');await page.locator('#login').waitFor({state:'visible'});if(process.env.MOBILE_LAYOUT_ONLY==='1')assert(await page.locator('#studio>nav').isHidden());await page.locator('#access [name=email]').fill('test@example.invalid');await page.locator('#access [name=password]').fill('synthetic-password');await page.locator('#access button.cta').click();await page.locator('#studio').waitFor({state:'visible'});
   if(process.env.DESKTOP_LAYOUT_ONLY==='1'||process.env.MOBILE_LAYOUT_ONLY==='1'){
    const nav=page.locator('#studio>nav'),gallery=page.locator('nav [data-view=reels]');
