@@ -335,31 +335,91 @@ function csv(rows){const cols=['date','customer','entry','service','work type','
 // The reference invoice layout uses white paper, navy text/table, and green accents.
 // All invoice-editor changes are local draft choices, not ledger writes.
 const invoiceMoney=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:p%100?2:0,maximumFractionDigits:2}).format(p/100);
+
 let billDraft=null,billCounter=0,billRaf=0;
+const documentModeNames={pending:'Pending Bill',invoice:'Invoice',receipt:'Payment Received receipt'};
+const modeRows=(entries,mode)=>entries.filter(e=>mode==='receipt'?e.kind==='payment':mode==='invoice'?e.kind==='sale':['sale','opening','payment'].includes(e.kind));
+const modeForEntry=e=>e.kind==='payment'?'receipt':e.kind==='opening'?'pending':'invoice';
+function lineDescription(e){
+ const title=[e.matter,e.title].filter(Boolean).join(' · ')||kinds[e.kind];
+ if(e.kind==='sale')return title+' ('+e.qty+' '+(e.service==='video'?'Video'+(e.qty===1?'':'s'):e.service==='design'?'Poster'+(e.qty===1?'':'s'):'items')+' × '+invoiceMoney(e.unit)+')'+(e.work_type?' · '+(workTypes[e.work_type]||''):'')+' · '+waDate(e.date)+(e.shoot_date?' · Shoot '+e.shoot_date:'');
+ return (e.kind==='payment'?'Payment received · ':'Opening due · ')+waDate(e.date)+' · '+title+(e.method?' · '+e.method:'');
+}
 function invoice(c,focusEntry=null){
  if(!c)return;
- const r=active(ledger(c.id)),t=totals(r),receipt=focusEntry?.kind==='payment',lines=focusEntry?[focusEntry]:order(r.filter(e=>e.kind==='sale'||e.kind==='opening')).reverse(),autoPaid=focusEntry?(receipt?focusEntry.amount:0):t.paid;
- billDraft={paid:autoPaid,receipt,single:Boolean(focusEntry),sourceCount:lines.length,paymentTouched:false,lines:lines.map(e=>({id:e.id,enabled:true,description:[e.matter,e.title].filter(Boolean).join(' · ')+(e.kind==='sale'?' ('+e.qty+' '+(e.service==='video'?'Video'+(e.qty===1?'':'s'):e.service==='design'?'Poster'+(e.qty===1?'':'s'):'items')+' × '+invoiceMoney(e.unit)+')'+(e.work_type?' · '+workTypes[e.work_type]:'')+(e.shoot_date?' · Shoot '+e.shoot_date:''):e.kind==='payment'&&e.method?' · '+e.method:''),amount:e.amount/100,source:true}))};
- $('billType').textContent=receipt?'Payment Received receipt':'Invoice';const video=lines.filter(e=>e.service==='video'),types=new Set(video.map(e=>e.work_type).filter(Boolean));$('billService').value=receipt?'Payment Received':lines.some(e=>e.service==='design')&&!video.length?'Poster Design':types.size===1&&video.every(e=>e.work_type)?(types.has('edit_only')?'Video Editing':types.has('shoot_only')?'Video Production':'Video Production & Editing'):'Video Production & Editing';$('billPaidField').hidden=receipt;$('billCustom').value='';$('billCustomField').hidden=true;$('billTo').value=c.name;$('billDate').value=iso();$('billPaid').value=(autoPaid/100).toFixed(2);$('billStatus').textContent='';renderBillRows();$('billDialog').showModal();scheduleBill()
+ const entries=order(active(ledger(c.id)).filter(e=>['sale','opening','payment'].includes(e.kind))).reverse();
+ billDraft={customer:c.name,entries:focusEntry?[focusEntry]:entries,single:Boolean(focusEntry),mode:focusEntry?modeForEntry(focusEntry):'pending',lines:[]};
+ $('billTypeSelectField').hidden=billDraft.single;$('billAutomaticType').hidden=!billDraft.single;
+ $('billTo').value=c.name;$('billDate').value=iso();
+ configureBillType(billDraft.mode);
+ $('billDialog').showModal();scheduleBill();
 }
-function renderBillRows(){if(!billDraft)return;$('billRows').innerHTML=billDraft.lines.map((l,i)=>'<div class="bill-line" data-line="'+esc(l.id)+'"><label class="bill-check"><input type="checkbox" data-included '+(l.enabled?'checked':'')+' aria-label="Include line '+(i+1)+'"></label><label><span class="sr-only">Description '+(i+1)+'</span><input data-description value="'+esc(l.description)+'" maxlength="200" placeholder="Description"></label><label><span class="sr-only">Amount '+(i+1)+'</span><input data-amount type="number" step="0.01" min="0" max="1000000000" inputmode="decimal" value="'+esc(l.amount)+'" aria-label="Amount '+(i+1)+'"></label><button type="button" class="ghost" data-bill-remove aria-label="Remove line '+(i+1)+'">×</button></div>').join('')}
-function draftPayment(){if(!billDraft||billDraft.paymentTouched||billDraft.receipt)return;const all=billDraft.lines.filter(l=>l.source&&l.enabled).length===billDraft.sourceCount;$('billPaid').value=(all?billDraft.paid/100:0).toFixed(2)}
-$('billRows').oninput=e=>{if(!billDraft)return;const row=e.target.closest('[data-line]');if(!row)return;const l=billDraft.lines.find(x=>x.id===row.dataset.line);if(!l)return;l.enabled=row.querySelector('[data-included]').checked;l.description=row.querySelector('[data-description]').value;l.amount=row.querySelector('[data-amount]').value;draftPayment();scheduleBill()};
-$('billRows').onclick=e=>{const b=e.target.closest('[data-bill-remove]');if(!b||!billDraft)return;billDraft.lines=billDraft.lines.filter(x=>x.id!==b.closest('[data-line]').dataset.line);renderBillRows();draftPayment();scheduleBill()};
-$('billAdd').onclick=()=>{if(!billDraft)return;billDraft.lines.push({id:'manual-'+(++billCounter),description:'',amount:'',enabled:true,source:false});renderBillRows();$('billRows').lastElementChild.querySelector('[data-description]').focus();scheduleBill()};
-$('billPaid').oninput=()=>{if(billDraft)billDraft.paymentTouched=true;scheduleBill()};
+function configureBillType(mode){
+ if(!billDraft||!documentModeNames[mode])return;
+ billDraft.mode=mode;
+ const lines=modeRows(billDraft.entries,mode);
+ billDraft.lines=lines.map(e=>({id:e.id,kind:e.kind,enabled:true,description:lineDescription(e),label:e.title||kinds[e.kind],detail:waDate(e.date)+' · '+(kinds[e.kind]||'')+(e.kind==='sale'?' · '+e.qty+' × '+invoiceMoney(e.unit):'')+(e.method?' · '+e.method:''),amount:e.amount/100,source:true}));
+ billDraft.sourceCount=lines.length;
+ $('billTypeSelect').value=mode;$('billType').textContent=documentModeNames[mode];
+ const editable=mode==='invoice';$('billTo').readOnly=!editable;$('billTo').value=billDraft.customer;$('billToLabel').textContent=mode==='receipt'?'Received from':'Billed To';
+ $('billPaidField').hidden=!editable;$('billPaid').value='0.00';
+ $('billAdd').hidden=!editable;$('billCustom').value='';$('billCustomField').hidden=true;
+ $('billLinesTitle').textContent=mode==='receipt'?'Recorded payments':mode==='pending'?'Charges & payments':'Bill line items';
+ const video=lines.filter(e=>e.kind==='sale'&&e.service==='video'),types=new Set(video.map(e=>e.work_type).filter(Boolean));
+ $('billService').disabled=!editable;$('billServiceField').hidden=!editable;
+ $('billService').value=mode==='receipt'?'Payment Received':mode==='pending'?'Pending Balance':lines.some(e=>e.service==='design')&&!video.length?'Poster Design':types.size===1&&video.every(e=>e.work_type)?(types.has('edit_only')?'Video Editing':types.has('shoot_only')?'Video Production':'Video Production & Editing'):'Video Production & Editing';
+ renderBillRows();scheduleBill();
+}
+$('billTypeSelect').onchange=()=>{if(!billDraft?.single)configureBillType($('billTypeSelect').value)};
+
+function renderBillRows(){
+ if(!billDraft)return;const readonly=billDraft.mode!=='invoice';
+ $('billRows').classList.toggle('recorded',readonly);
+ $('billRows').innerHTML=billDraft.lines.map((l,i)=>{
+  const checkbox='<label class="bill-check"><input type="checkbox" data-included '+(l.enabled?'checked':'')+' aria-label="Include line '+(i+1)+'"></label>';
+  if(readonly)return '<div class="bill-line recorded-line'+(l.kind==='payment'?' bill-payment-line':'')+'" data-line="'+esc(l.id)+'">'+checkbox+'<div class="recorded-description"><b>'+esc(l.label)+'</b><small>'+esc(l.detail)+'</small></div><strong class="recorded-amount">'+(billDraft.mode==='pending'&&l.kind==='payment'?'−':'')+esc(invoiceMoney(Math.round(Number(l.amount)*100)))+'</strong></div>';
+  return '<div class="bill-line" data-line="'+esc(l.id)+'">'+checkbox+'<label><span class="sr-only">Description '+(i+1)+'</span><input data-description value="'+esc(l.description)+'" maxlength="200" placeholder="Description"></label><label><span class="sr-only">Amount '+(i+1)+'</span><input data-amount type="number" step="0.01" min="0" max="1000000000" inputmode="decimal" value="'+esc(l.amount)+'" aria-label="Amount '+(i+1)+'"></label><button type="button" class="ghost" data-bill-remove aria-label="Remove line '+(i+1)+'">×</button></div>';
+ }).join('')||empty(billDraft.mode==='receipt'?'No recorded payments.':'No billable entries.');
+}
+function clearPendingPayments(l){
+ if(billDraft.mode==='pending'&&l.kind!=='payment'){
+  for(const row of billDraft.lines)if(row.kind==='payment')row.enabled=false;
+  renderBillRows();
+ }
+}
+$('billRows').oninput=e=>{
+ if(!billDraft)return;const row=e.target.closest('[data-line]');if(!row)return;
+ const l=billDraft.lines.find(x=>x.id===row.dataset.line);if(!l)return;
+ if(e.target.matches('[data-included]')){
+  l.enabled=e.target.checked;
+  if(billDraft.mode==='pending')clearPendingPayments(l);
+  // Do not carry a manual allocation from a previous invoice line selection.
+  if(billDraft.mode==='invoice')$('billPaid').value='0.00';
+ }else if(billDraft.mode==='invoice'){l.description=row.querySelector('[data-description]').value;l.amount=row.querySelector('[data-amount]').value;$('billPaid').value='0.00'}
+ scheduleBill();
+};
+$('billRows').onclick=e=>{const b=e.target.closest('[data-bill-remove]');if(!b||billDraft?.mode!=='invoice')return;billDraft.lines=billDraft.lines.filter(x=>x.id!==b.closest('[data-line]').dataset.line);$('billPaid').value='0.00';renderBillRows();scheduleBill()};
+$('billAdd').onclick=()=>{if(billDraft?.mode!=='invoice')return;billDraft.lines.push({id:'manual-'+(++billCounter),kind:'sale',description:'',amount:'',enabled:true,source:false});$('billPaid').value='0.00';renderBillRows();$('billRows').lastElementChild.querySelector('[data-description]').focus();scheduleBill()};
+function selectBillLines(include){if(!billDraft)return;for(const l of billDraft.lines)l.enabled=include;if(billDraft.mode==='invoice')$('billPaid').value='0.00';renderBillRows();scheduleBill()}
+$('billAll').onclick=()=>selectBillLines(true);$('billNone').onclick=()=>selectBillLines(false);
+$('billPaid').oninput=scheduleBill;
 $('billService').onchange=()=>{$('billCustomField').hidden=$('billService').value!=='Custom';scheduleBill()};
 for(const id of ['billCustom','billTo','billDate'])$(id).oninput=scheduleBill;
 function scheduleBill(){cancelAnimationFrame(billRaf);billRaf=requestAnimationFrame(renderBill)}
 function billValues(){
- const lines=(billDraft?.lines||[]).filter(l=>l.enabled).map(l=>({description:l.description.trim(),amount:Math.round(Number(l.amount)*100),valid:l.amount!==''&&Number.isFinite(Number(l.amount))&&Number(l.amount)>=0&&Number(l.amount)<=1000000000}));
- const subtotal=lines.reduce((a,l)=>a+l.amount,0),paid=billDraft?.receipt?subtotal:Math.round(Number($('billPaid').value)*100),name=$('billTo').value.trim(),date=$('billDate').value,type=billDraft?.receipt?'Receipt':'Invoice',service=($('billService').value==='Custom'?$('billCustom').value:$('billService').value).trim(),due=subtotal-paid;
- let error=(!name||!date||!service)?'Enter billed-to, issue date and service.':!lines.length?'Select at least one bill line.':lines.length>60?'Limit each JPEG to 60 lines.':lines.some(l=>!l.description||!l.valid)?'Complete the description and amount for each included line.':!Number.isSafeInteger(paid)||paid<0||$('billPaid').value===''||!Number.isSafeInteger(subtotal)?'Enter a valid payment received amount.':'';
- return {lines,paid,name,date,type,service,subtotal,due,error,receipt:billDraft?.receipt}
+ const mode=billDraft?.mode||'invoice',receipt=mode==='receipt',pending=mode==='pending',single=billDraft?.single;
+ const lines=(billDraft?.lines||[]).filter(l=>l.enabled).map(l=>({kind:l.kind,description:l.description.trim(),amount:Math.round(Number(l.amount)*100),valid:l.amount!==''&&Number.isFinite(Number(l.amount))&&Number(l.amount)>=0&&Number(l.amount)<=1000000000}));
+ const all=!single&&lines.length===billDraft?.sourceCount&&billDraft.lines.length===billDraft.sourceCount;
+ const charges=lines.filter(l=>l.kind!=='payment'),payments=lines.filter(l=>l.kind==='payment');
+ const subtotal=(receipt?payments:charges).reduce((a,l)=>a+l.amount,0),paid=receipt?subtotal:pending?payments.reduce((a,l)=>a+l.amount,0):Math.round(Number($('billPaid').value)*100),name=$('billTo').value.trim(),date=$('billDate').value,type=receipt?'Receipt':pending?'Pending Bill':'Invoice',service=($('billService').value==='Custom'?$('billCustom').value:$('billService').value).trim(),due=subtotal-paid;
+ let error=(!name||!date||!service)?'Enter issued-to, issue date and service.':!lines.length?'Select at least one bill line.':lines.length>60?'Limit each JPEG to 60 lines.':lines.some(l=>!l.description||!l.valid)?'Complete the description and amount for each included line.':!Number.isSafeInteger(paid)||paid<0||!Number.isSafeInteger(subtotal)||(!receipt&&!pending&&($('billPaid').value===''||paid>subtotal))?'Enter a valid draft payment no higher than the invoice total.':pending&&(!charges.length||due<=0)?'No positive pending balance for these entries. Choose a receipt or invoice.':receipt&&paid<=0?'Select a recorded payment.':'';
+ return {lines,paid,name,date,type,service,subtotal,due,error,receipt,pending,all,mode}
 }
 function renderBill(){
- if(!billDraft)return;const v=billValues();$('billTotals').textContent=v.receipt?'Payment received '+invoiceMoney(v.paid||0):'Subtotal '+invoiceMoney(v.subtotal||0)+'  ·  Received '+invoiceMoney(v.paid||0)+'  ·  '+(v.due<0?'Credit ':'Balance due ')+invoiceMoney(Math.abs(v.due||0));
- const subset=billDraft.lines.filter(l=>l.source&&l.enabled).length!==billDraft.sourceCount;$('billStatus').textContent=v.error|| (subset&&!v.receipt?'Selected lines only. Confirm the payment amount allocated to this bill.':billDraft.single&&!v.receipt?'Individual invoice: enter only the payment allocated to this entry.':'Draft only: editing fields here does not change actual ledger records.');$('billDownload').disabled=Boolean(v.error);
+ if(!billDraft)return;const v=billValues();
+ $('billTotals').textContent=v.receipt?'Payment received '+invoiceMoney(v.paid||0):'Subtotal '+invoiceMoney(v.subtotal||0)+' · '+(v.pending?'Received ':'Draft applied ')+invoiceMoney(v.paid||0)+' · '+(v.pending?(v.all?'Balance due ':'Selected balance '):'Invoice due ')+invoiceMoney(v.due||0);
+ $('billStatus').textContent=v.error||(v.receipt?'Only the selected recorded payments are included.':v.pending?(v.all?'Full account balance, including recorded opening due and payments.':'Selected balance, not the full account due. Select only applicable payments.'):'Delivery items only. No historical payments are automatically applied. Draft changes do not alter ledger records.');
+ $('billDownload').disabled=Boolean(v.error);
  if(v.error){$('billPreview').hidden=true;return}$('billPreview').hidden=false;drawBill(v,$('billPreview'))
 }
 function drawBill(v,canvas){
@@ -368,13 +428,19 @@ function drawBill(v,canvas){
  const font=(size,weight=400)=>{ctx.font=weight+' '+size+'px Arial, Helvetica, sans-serif'};
  ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.fillStyle='#08796a';font(39,600);ctx.textAlign='left';ctx.fillText(v.service,margin,105,870);
  ctx.fillStyle=ink;font(105,700);ctx.fillText(v.type,margin,228);const tw=ctx.measureText(v.type).width;ctx.fillStyle=green;ctx.beginPath();ctx.arc(margin+tw+14,219,10,0,Math.PI*2);ctx.fill();
- ctx.textAlign='right';ctx.fillStyle=muted;font(23,700);ctx.fillText('BILLED TO',w-margin,89);ctx.fillStyle=ink;font(42,700);ctx.fillText(v.name,w-margin,135,410);ctx.fillStyle=muted;font(22,700);ctx.fillText('ISSUE DATE',w-margin,188);ctx.fillStyle=ink;font(32,500);ctx.fillText(new Date(v.date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),w-margin,228);
+ ctx.textAlign='right';ctx.fillStyle=muted;font(23,700);ctx.fillText(v.receipt?'RECEIVED FROM':'BILLED TO',w-margin,89);ctx.fillStyle=ink;font(42,700);ctx.fillText(v.name,w-margin,135,410);ctx.fillStyle=muted;font(22,700);ctx.fillText('ISSUE DATE',w-margin,188);ctx.fillStyle=ink;font(32,500);ctx.fillText(new Date(v.date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),w-margin,228);
  ctx.fillStyle=ink;ctx.fillRect(margin,top,w-2*margin,headerH);ctx.fillStyle='#fff';font(24,700);ctx.textAlign='left';ctx.fillText('NO.',125,top+55);ctx.fillText('DESCRIPTION',236,top+55);ctx.textAlign='right';ctx.fillText('AMOUNT',w-125,top+55);
- v.lines.forEach((l,i)=>{const y=top+headerH+i*rowH,mid=y+rowH/2+14;ctx.textAlign='left';ctx.fillStyle=muted;font(32,400);ctx.fillText(String(i+1).padStart(2,'0'),125,mid);ctx.fillStyle=ink;font(39,400);const words=l.description.split(/\s+/),wrapped=[];let current='';for(const word of words){if(current&&ctx.measureText(current+' '+word).width>860){wrapped.push(current);current=word}else current+=(current?' ':'')+word}if(current)wrapped.push(current);if(wrapped.length>3)wrapped.splice(2,wrapped.length-2,wrapped.slice(2).join(' '));wrapped.forEach((line,j)=>ctx.fillText(line,236,mid+(j-(wrapped.length-1)/2)*43,870));font(39,700);ctx.textAlign='right';ctx.fillText(invoiceMoney(l.amount),w-125,mid);ctx.strokeStyle=line;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(margin,y+rowH);ctx.lineTo(w-margin,y+rowH);ctx.stroke()});
- ctx.fillStyle=ink;ctx.fillRect(margin,footerY,w-2*margin,footerH);ctx.fillStyle='#46e2b3';ctx.fillRect(margin,footerY,w-2*margin,7);ctx.textAlign='left';ctx.fillStyle='#fff';font(26,700);ctx.fillText('SUBTOTAL',125,footerY+54);ctx.fillText(v.receipt?'RECEIVED':'PAYMENT RECEIVED',125,footerY+96);ctx.textAlign='right';font(32,700);ctx.fillText(invoiceMoney(v.subtotal),w-125,footerY+52);ctx.fillText((!v.receipt&&v.paid>0?'-':'')+invoiceMoney(v.paid),w-125,footerY+96);ctx.strokeStyle='#4f697b';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(125,footerY+113);ctx.lineTo(w-125,footerY+113);ctx.stroke();
- ctx.fillStyle='#46e2b3';ctx.textAlign='left';font(29,700);ctx.fillText(v.receipt?'PAYMENT RECEIVED':v.due<0?'CREDIT':v.due===0?'PAID IN FULL':'BALANCE DUE',125,footerY+165);ctx.textAlign='right';ctx.fillStyle='#fff';font(62,700);ctx.fillText(invoiceMoney(v.receipt?v.paid:Math.abs(v.due)),w-125,footerY+173)
+ v.lines.forEach((l,i)=>{const y=top+headerH+i*rowH,mid=y+rowH/2+14;ctx.textAlign='left';ctx.fillStyle=muted;font(32,400);ctx.fillText(String(i+1).padStart(2,'0'),125,mid);ctx.fillStyle=ink;font(39,400);const words=l.description.split(/\s+/),wrapped=[];let current='';for(const word of words){if(current&&ctx.measureText(current+' '+word).width>860){wrapped.push(current);current=word}else current+=(current?' ':'')+word}if(current)wrapped.push(current);if(wrapped.length>3)wrapped.splice(2,wrapped.length-2,wrapped.slice(2).join(' '));wrapped.forEach((line,j)=>ctx.fillText(line,236,mid+(j-(wrapped.length-1)/2)*43,870));font(39,700);ctx.textAlign='right';ctx.fillText((v.pending&&l.kind==='payment'?'-':'')+invoiceMoney(l.amount),w-125,mid);ctx.strokeStyle=line;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(margin,y+rowH);ctx.lineTo(w-margin,y+rowH);ctx.stroke()});
+
+ ctx.fillStyle=ink;ctx.fillRect(margin,footerY,w-2*margin,footerH);ctx.fillStyle='#46e2b3';ctx.fillRect(margin,footerY,w-2*margin,7);ctx.textAlign='left';ctx.fillStyle='#fff';font(26,700);
+ ctx.fillText(v.receipt?'RECORDED PAYMENTS':v.pending?'TOTAL CHARGES':'INVOICE SUBTOTAL',125,footerY+54);
+ ctx.textAlign='right';font(32,700);ctx.fillText(v.receipt?String(v.lines.length):invoiceMoney(v.subtotal),w-125,footerY+52);
+ if(!v.receipt){ctx.textAlign='left';font(25,700);ctx.fillText(v.pending?'PAYMENTS RECEIVED':'DRAFT PAYMENT APPLIED',125,footerY+96);ctx.textAlign='right';font(32,700);ctx.fillText((v.paid>0?'-':'')+invoiceMoney(v.paid),w-125,footerY+96)}
+ ctx.strokeStyle='#4f697b';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(125,footerY+113);ctx.lineTo(w-125,footerY+113);ctx.stroke();
+ ctx.fillStyle='#46e2b3';ctx.textAlign='left';font(28,700);ctx.fillText(v.receipt?'PAYMENT RECEIVED':v.pending?(v.all?'OUTSTANDING':'SELECTED BALANCE'):'AMOUNT DUE ON INVOICE',125,footerY+165);ctx.textAlign='right';ctx.fillStyle='#fff';font(62,700);ctx.fillText(invoiceMoney(v.receipt?v.paid:v.due),w-125,footerY+173);
+
 }
-$('billDownload').onclick=()=>{const v=billValues();if(v.error){renderBill();return}drawBill(v,$('billPreview'));$('billPreview').toBlob(b=>{if(b)download(b,'Vapourwavers-'+safeName(v.name)+'-'+v.type+'-'+v.date+'.jpg')},'image/jpeg',.98)};
+$('billDownload').onclick=()=>{const v=billValues();if(v.error){renderBill();return}drawBill(v,$('billPreview'));$('billPreview').toBlob(b=>{if(b)download(b,'Vapourwavers-'+safeName(v.name)+'-'+safeName(v.type)+'-'+v.date+'.jpg')},'image/jpeg',.98)};
 $('billClose').onclick=()=>$('billDialog').close();
 $('billDialog').addEventListener('close',()=>{billDraft=null;cancelAnimationFrame(billRaf);$('billRows').replaceChildren();$('billTo').value='';$('billPaid').value='';$('billCustom').value='';$('billTotals').textContent='';$('billPreview').width=1});
 // WhatsApp bill drafts are calculated locally; nothing is sent until the user presses Send in WhatsApp.
@@ -390,25 +456,37 @@ function waPhone(input){
  else if(number.length<=10)return '';
  return /^[1-9]\d{7,14}$/.test(number)?number:''
 }
+
 function waBill(c){
  if(!c)return;
  const entries=order(active(ledger(c.id)).filter(e=>['sale','opening','payment'].includes(e.kind))).reverse();
- waDraft={id:c.id,ids:new Set(entries.map(e=>e.id)),entries};$('waCustomer').textContent=c.name;$('waPhone').textContent=waPhone(c.phone)?'+'+waPhone(c.phone):c.phone||'No WhatsApp number saved';
- $('waEntries').innerHTML=entries.length?entries.map(e=>'<label class="wa-entry"><input type="checkbox" data-wa-entry="'+esc(e.id)+'" checked><span><b>'+esc(e.title)+'</b><small>'+esc(waDate(e.date))+' · '+esc(kinds[e.kind])+(e.kind==='sale'?' · '+esc(e.qty)+' × '+esc(invoiceMoney(e.unit)):'')+'</small></span><strong class="'+(e.kind==='payment'?'green':'')+'">'+esc(invoiceMoney(e.amount))+'</strong></label>').join(''):empty('No billable entries or payments.');
- $('waDialog').showModal();renderWa()
+ waDraft={id:c.id,sourceEntries:entries,mode:'pending',ids:new Set(),entries:[]};
+ $('waCustomer').textContent=c.name;$('waPhone').textContent=waPhone(c.phone)?'+'+waPhone(c.phone):c.phone||'No WhatsApp number saved';
+ configureWaType('pending');$('waDialog').showModal();renderWa();
 }
-function waDocument(c,entries,all){
- const t=totals(entries),charges=entries.filter(e=>e.kind!=='payment'),payments=entries.filter(e=>e.kind==='payment'),receipt=!charges.length&&payments.length>0;
+function configureWaType(mode){
+ if(!waDraft||!documentModeNames[mode])return;
+ waDraft.mode=mode;waDraft.entries=modeRows(waDraft.sourceEntries,mode);waDraft.ids=new Set(waDraft.entries.map(e=>e.id));$('waType').value=mode;
+ $('waEntries').innerHTML=waDraft.entries.length?waDraft.entries.map(e=>'<label class="wa-entry"><input type="checkbox" data-wa-entry="'+esc(e.id)+'" checked><span><b>'+esc(e.title)+'</b><small>'+esc(waDate(e.date))+' · '+esc(kinds[e.kind])+(e.kind==='sale'?' · '+esc(e.qty)+' × '+esc(invoiceMoney(e.unit)):'')+'</small></span><strong class="'+(e.kind==='payment'?'green':'')+'">'+esc(invoiceMoney(e.amount))+'</strong></label>').join(''):empty(mode==='receipt'?'No recorded payments.':'No billable entries.');
+ renderWa();
+}
+$('waType').onchange=()=>configureWaType($('waType').value);
+function waDocument(c,entries,all,mode){
+ const t=totals(entries),charges=entries.filter(e=>e.kind!=='payment'),payments=entries.filter(e=>e.kind==='payment'),receipt=mode==='receipt',pending=mode==='pending';
+ if(!entries.length)return null;
+ if(pending&&(!charges.length||balance(t)<=0))return null;
+ if(receipt&&t.paid<=0)return null;
  const v=[];const add=(s,format='')=>v.push({s,format});const blank=()=>add('');
- add('VAPOURWAVERS','bold');add(receipt?'PAYMENT RECEIVED':'INVOICE','italic');blank();
- add('Customer: '+waSafe(c.name),'quote');add('Date: '+waDate(iso()),'quote');if(!all)add('Selected entries only','italic');blank();
+ add('VAPOURWAVERS','bold');add(receipt?'PAYMENT RECEIVED':pending?'PENDING BILL':'INVOICE','italic');blank();
+ add('Customer: '+waSafe(c.name),'quote');add('Date: '+waDate(iso()),'quote');if(!all)add(pending?'Selected entries only, not full account balance':'Selected entries only','italic');blank();
  charges.forEach((e,i)=>{const label=[waSafe(e.matter),waSafe(e.title)].filter(Boolean).join(' · ');add(String(i+1).padStart(2,'0')+'. '+label,'bold');
  if(e.kind==='sale'){let type=e.service==='video'?(workTypes[e.work_type]||'Video'):services[e.service]||'Other';add(waDate(e.date)+' · '+type,'italic');add(e.qty+' × '+invoiceMoney(e.unit)+' = '+invoiceMoney(e.amount));if(e.shoot_date)add('Shoot: '+waDate(e.shoot_date),'italic')}
  else {add(waDate(e.date)+' · Opening due','italic');add(invoiceMoney(e.amount))}
  blank()});
  if(payments.length){if(!receipt)add('PAYMENTS RECEIVED','italic');payments.forEach(e=>{add(waDate(e.date)+' · '+waSafe(e.title)+(e.method?' · '+waSafe(e.method):'')+' — '+invoiceMoney(e.amount))});blank()}
  if(receipt)add('Total received: '+invoiceMoney(t.paid),'bold');
- else {add('Subtotal: '+invoiceMoney(t.sales+t.opening),'bold');add('Payment received: '+invoiceMoney(t.paid));const due=balance(t);add((due<0?(all?'Credit: ':'Selected credit: '):(all?'Balance due: ':'Selected balance: '))+invoiceMoney(Math.abs(due)),'bold')}
+ else if(pending){add('Subtotal: '+invoiceMoney(t.sales+t.opening),'bold');add('Payment received: '+invoiceMoney(t.paid));add((all?'Balance due: ':'Selected balance: ')+invoiceMoney(balance(t)),'bold')}
+ else add('Invoice total: '+invoiceMoney(t.sales),'bold');
  blank();add('Thank you!','italic');
  const plain=v.map(({s,format})=>format==='bold'?'*'+s+'*':format==='italic'?'_'+s+'_':format==='quote'?'> '+s:s).join('\n');
  const preview=v.map(({s,format})=>s?format==='bold'?'<strong>'+esc(s)+'</strong>':format==='italic'?'<em>'+esc(s)+'</em>':format==='quote'?'<span class="wa-quote">'+esc(s)+'</span>':esc(s):'').join('\n');
@@ -416,14 +494,23 @@ function waDocument(c,entries,all){
 }
 function renderWa(){
  if(!waDraft)return;const c=customer(waDraft.id);if(!c){$('waDialog').close();return}
- const entries=waDraft.entries.filter(e=>waDraft.ids.has(e.id)),all=entries.length===waDraft.entries.length,phone=waPhone(c.phone),d=entries.length?waDocument(c,entries,all):null;
- waText=d?.plain||'';$('waRaw').value=waText;$('waPreview').innerHTML=d?.preview||'Select at least one entry to preview your message.';
+ const entries=waDraft.entries.filter(e=>waDraft.ids.has(e.id)),all=entries.length===waDraft.entries.length,phone=waPhone(c.phone),d=waDocument(c,entries,all,waDraft.mode);
+ const emptyMessage=!entries.length?'Select at least one entry.':waDraft.mode==='pending'?'No positive pending balance for these entries. Choose a receipt or invoice.':'Select a recorded payment.';
+ waText=d?.plain||'';$('waRaw').value=waText;$('waPreview').innerHTML=d?.preview||esc(emptyMessage);
  $('waCount').textContent=entries.length+' of '+waDraft.entries.length+' selected';
  const href=d&&phone?'https://wa.me/'+phone+'?text='+encodeURIComponent(waText):'';
  $('waSend').disabled=!href||href.length>8000;$('waCopy').disabled=!waText;
- $('waStatus').textContent=!entries.length?'Select at least one entry.':!phone?'Add a valid WhatsApp number in Edit customer. You can still copy the bill.':href.length>8000?'Message is too long for a WhatsApp link. Select fewer items or copy the bill.':!all?'Selected entries only. Include only the payments that apply to this bill.':'Review the bill before opening WhatsApp. No message is sent automatically.';
+ $('waStatus').textContent=!d?emptyMessage:!phone?'Add a valid WhatsApp number in Edit customer. You can still copy the bill.':href.length>8000?'Message is too long for a WhatsApp link. Select fewer items or copy the bill.':waDraft.mode==='pending'&&!all?'Selected balance only. Include just the payments that apply.':'Review the bill before opening WhatsApp. No message is sent automatically.';
 }
-$('waEntries').onchange=e=>{if(!waDraft||!e.target.matches('[data-wa-entry]'))return;const id=e.target.dataset.waEntry;if(e.target.checked)waDraft.ids.add(id);else waDraft.ids.delete(id);renderWa()};
+$('waEntries').onchange=e=>{
+ if(!waDraft||!e.target.matches('[data-wa-entry]'))return;const id=e.target.dataset.waEntry;
+ if(e.target.checked)waDraft.ids.add(id);else waDraft.ids.delete(id);
+ if(waDraft.mode==='pending'&&waDraft.entries.find(x=>x.id===id)?.kind!=='payment'){
+  for(const p of waDraft.entries.filter(x=>x.kind==='payment'))waDraft.ids.delete(p.id);
+  $('waEntries').querySelectorAll('[data-wa-entry]').forEach(x=>x.checked=waDraft.ids.has(x.dataset.waEntry));
+ }
+ renderWa();
+};
 function waSelectAll(include){if(!waDraft)return;waDraft.ids=new Set(include?waDraft.entries.map(e=>e.id):[]);$('waEntries').querySelectorAll('[data-wa-entry]').forEach(x=>x.checked=include);renderWa()}
 $('waAll').onclick=()=>waSelectAll(true);$('waNone').onclick=()=>waSelectAll(false);
 $('waCopy').onclick=async()=>{if(!waText)return;try{await navigator.clipboard.writeText(waText);$('waStatus').textContent='Bill copied.'}catch{const field=$('waRaw');field.hidden=false;field.value=waText;field.select();$('waStatus').textContent='Select and copy the bill text.'}};

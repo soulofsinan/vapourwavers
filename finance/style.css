@@ -329,3 +329,23 @@ dialog{width:min(580px,calc(100% - 20px));padding:18px}#modalFields{gap:9px;marg
 @media(min-width:1024px){.schedule-workspace{grid-template-columns:minmax(320px,410px) minmax(0,1fr);align-items:start;gap:14px}.schedule-calendar{position:sticky;top:78px}}
 @media(max-width:760px){#main .schedule-calendar{padding:8px 10px}.calendar-day{font-size:13px;min-height:43px}.calendar-days,.calendar-weekdays{gap:2px}.calendar-month-nav strong{font-size:13px}.calendar-selected{padding:6px 9px}}
 @media(max-width:360px){.calendar-days,.calendar-weekdays{gap:1px}.calendar-day{font-size:12px}.calendar-markers small{font-size:8px}}
+
+/* Explicit bill type and selection, with recorded receipts/pending rows locked. */
+.bill-line-actions{display:flex;gap:3px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#billTypeSelectField{min-width:0}
+.bill-payment-line input[data-amount]{color:var(--positive)}
+.bill-line input[readonly]{border-color:#4a402e;background:#211b13;color:var(--muted)}
+.bill-line.bill-payment-line input[data-amount][readonly]{color:var(--positive)}
+#billRows .empty{font-size:12px;margin:3px 0}
+#billRows{min-width:0}
+@media(max-width:400px){.bill-list-head h2{font-size:13px}.bill-line-actions .ghost,.bill-line-actions .pill{padding:4px 5px;font-size:11px;min-height:38px}.bill-line-actions{gap:1px}}
+
+#billRows.recorded .recorded-line,.bill-line-labels:has(+ #billRows.recorded){grid-template-columns:24px minmax(0,1fr) minmax(70px,auto);gap:7px}
+.bill-line-labels:has(+ #billRows.recorded)>span:last-child{text-align:right}
+#billRows.recorded .recorded-line{padding:7px 0;min-height:46px;border-bottom:1px solid var(--line);margin:0}
+.recorded-description{display:grid;gap:3px;overflow-wrap:anywhere;min-width:0}
+.recorded-description b{font-size:13px;line-height:1.3}
+.recorded-description small{font-size:11px;line-height:1.3;color:var(--muted)}
+.recorded-amount{font-size:13px;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.bill-payment-line .recorded-amount{color:var(--positive)}
+@media(max-width:500px){#billDialog .pair:has(#billTypeSelectField:not([hidden])){grid-template-columns:1fr}}
