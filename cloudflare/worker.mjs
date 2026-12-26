@@ -5,6 +5,11 @@ const ORIGIN='https://soulofsinan.github.io';
 const SUPABASE='https://hcxxcqytnkdvdztnonjw.supabase.co';
 const APIKEY='sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6';
 const KEY=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.mp4$/;
+const IMAGE_KEY=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(?:jpg|jpeg|png|webp)$/;
+const validMedia=key=>typeof key==='string'&&(KEY.test(key)||IMAGE_KEY.test(key));
+const mediaType=key=>KEY.test(key)?'video/mp4':key.endsWith('.png')?'image/png':key.endsWith('.webp')?'image/webp':'image/jpeg';
+const mediaCache=key=>KEY.test(key)?'public, max-age=3600':'public, max-age=31536000, immutable';
+const MAX_IMAGE_UPLOAD=5_000_000;
 const newOnly=()=>new Headers({'If-None-Match':'*'});
 const publicHeaders=()=>new Headers({'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'Content-Length,Content-Range,Accept-Ranges,ETag','X-Content-Type-Options':'nosniff'});
 const adminHeaders=()=>new Headers({'Access-Control-Allow-Origin':ORIGIN,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'});
@@ -64,9 +69,9 @@ function parseRange(value,total){
  if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(end)||offset>=total||end<offset)return false;
  return {offset,length:Math.min(end,total-1)-offset+1};
 }
-function mediaHeaders(obj,range){
+function mediaHeaders(obj,range,key){
  const h=publicHeaders();
- h.set('Content-Type','video/mp4');h.set('Cache-Control','public, max-age=3600');
+ h.set('Content-Type',mediaType(key));h.set('Cache-Control',mediaCache(key));
  h.set('Accept-Ranges','bytes');h.set('ETag',obj.httpEtag);
  h.set('Content-Length',String(range?range.length:obj.size));
  if(range)h.set('Content-Range','bytes '+range.offset+'-'+(range.offset+range.length-1)+'/'+obj.size);
@@ -74,7 +79,7 @@ function mediaHeaders(obj,range){
 }
 async function serve(request,bucket,key){
  if(request.method==='HEAD'){
-  const obj=await bucket.head(key);return obj?new Response(null,{headers:mediaHeaders(obj,null)}):publicProblem(404,'Not found');
+  const obj=await bucket.head(key);return obj?new Response(null,{headers:mediaHeaders(obj,null,key)}):publicProblem(404,'Not found');
  }
  const rangeHeader=request.headers.get('Range');let range=null;
  if(rangeHeader){
@@ -85,21 +90,23 @@ async function serve(request,bucket,key){
  }
  const object=await bucket.get(key,range?{range}:undefined);
  if(!object)return publicProblem(404,'Not found');
- return new Response(object.body,{status:range?206:200,headers:mediaHeaders(object,range)});
+ return new Response(object.body,{status:range?206:200,headers:mediaHeaders(object,range,key)});
 }
 async function upload(request,bucket,key){
+ const video=KEY.test(key),type=mediaType(key),max=video?MAX_UPLOAD:MAX_IMAGE_UPLOAD;
  const header=request.headers.get('Content-Length'),len=Number(header);
- if(header===null||!Number.isSafeInteger(len)||len<12||len>MAX_UPLOAD)return json(413,{error:'Choose an MP4 up to 50 MB.'});
- if(request.headers.get('Content-Type')?.toLowerCase().split(';')[0]!=='video/mp4')return json(415,{error:'MP4 required'});
+ if(header===null||!Number.isSafeInteger(len)||len<12||len>max)return json(413,{error:video?'Choose an MP4 up to 50 MB.':'Choose a JPEG, PNG or WebP up to 5 MB.'});
+ if(request.headers.get('Content-Type')?.toLowerCase().split(';')[0]!==type)return json(415,{error:video?'MP4 required':'Image type must match its file extension'});
  return locked(bucket,async()=>{
   const info=await usage(bucket);
   if(info.usedBytes+len>CAP)return json(507,{error:'8 GB upload ceiling reached.'});
   const body=await request.arrayBuffer();
   if(body.byteLength!==len)return json(400,{error:'Invalid upload size'});
-  const signature=new Uint8Array(body,4,4);
-  if(String.fromCharCode(...signature)!=='ftyp')return json(415,{error:'Invalid MP4 container'});
-  const object=await bucket.put(key,body,{onlyIf:newOnly(),storageClass:'Standard',httpMetadata:{contentType:'video/mp4',cacheControl:'public, max-age=3600'}});
-  if(!object)return json(409,{error:'Video already exists'});
+  const bytes=new Uint8Array(body),ascii=(start,end)=>String.fromCharCode(...bytes.subarray(start,end));
+  const signature=video?ascii(4,8)==='ftyp':type==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:type==='image/png'?[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v):ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP';
+  if(!signature)return json(415,{error:video?'Invalid MP4 container':'Invalid image signature'});
+  const object=await bucket.put(key,body,{onlyIf:newOnly(),storageClass:'Standard',httpMetadata:{contentType:type,cacheControl:mediaCache(key)}});
+  if(!object)return json(409,{error:video?'Video already exists':'Image already exists'});
   return json(201,{key,size:object.size});
  });
 }
@@ -121,12 +128,12 @@ export default {
   const route=/^\/(media|upload)\/([^/]+)$/.exec(path);
   const key=route?.[2],media=route?.[1]==='media';
   try{
-   if(media&&KEY.test(key)){
+   if(media&&validMedia(key)){
     if(request.method==='OPTIONS'){const h=publicHeaders();h.set('Access-Control-Allow-Methods','GET, HEAD, OPTIONS');h.set('Access-Control-Allow-Headers','Range, If-Range');return new Response(null,{status:204,headers:h})}
     if(request.method==='GET'||request.method==='HEAD')return await serve(request,env.MEDIA,key);
     return publicProblem(405,'Method not allowed');
    }
-   const isUsage=path==='/usage',isInventory=path==='/videos',isUpload=route?.[1]==='upload'&&KEY.test(key);
+   const isUsage=path==='/usage',isInventory=path==='/videos',isUpload=route?.[1]==='upload'&&validMedia(key);
    if(!isUsage&&!isInventory&&!isUpload)return json(404,{error:'Not found'});
    const origin=request.headers.get('Origin');
    if(origin&&origin!==ORIGIN)return json(403,{error:'Origin not permitted'});
@@ -136,6 +143,7 @@ export default {
    if((isUsage||isInventory)&&request.method!=='GET'||isUpload&&!['PUT','DELETE'].includes(request.method))return json(405,{error:'Method not allowed'});
    const token=await authorized(request);
    if(!token)return json(403,{error:'Approved editor required'});
+   if(isUpload&&request.method==='DELETE'&&!KEY.test(key))return json(405,{error:'Image removal requires a verified reference check'});
    if(isUsage)return json(200,await usage(env.MEDIA));
    if(isInventory)return await videoInventory(env.MEDIA,requestURL.searchParams.get('cursor'));
    return request.method==='PUT'?await upload(request,env.MEDIA,key):await remove(env.MEDIA,key,token);

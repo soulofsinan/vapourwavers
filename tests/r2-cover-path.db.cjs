@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'), fs=require('node:fs'),path=require('node:path');
+const {PGlite}=require('@electric-sql/pglite');
+(async()=>{const db=new PGlite();try{
+ await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb);alter table storage.objects enable row level security;grant usage on schema public to anon,authenticated;grant usage on schema storage to authenticated;grant select on storage.objects to authenticated;`);
+ await db.exec(fs.readFileSync(path.resolve(__dirname,'../src/schema.sql'),'utf8'));
+ const file='00000000-0000-4000-8000-000000000001';
+ await db.query('insert into public.reels(title,section,movie,cover) values($1,$2,$3,$4)',['old','Wedding',file+'.mp4',file+'.jpg']);
+ await db.exec(fs.readFileSync(path.resolve(__dirname,'../src/r2-cover-path.sql'),'utf8'));
+ assert.equal((await db.query('select cover_r2_path from public.reels')).rows[0].cover_r2_path,null);
+ await db.query('update public.reels set cover_r2_path=$1',[file+'.jpg']);
+ assert.equal((await db.query('select cover_r2_path from public.reels')).rows[0].cover_r2_path,file+'.jpg');
+ const replacement='00000000-0000-4000-8000-000000000002.jpg';
+ await db.query('update public.reels set cover=$1',[replacement]);
+ assert.equal((await db.query('select cover,cover_r2_path from public.reels')).rows[0].cover_r2_path,file+'.jpg');
+ for(const invalid of ['https://example.test/x.jpg','../'+file+'.jpg',file+'.mp4',file+'.svg'])await assert.rejects(db.query('update public.reels set cover_r2_path=$1',[invalid]));
+ await db.exec('set role anon');
+ assert.equal((await db.query('select * from public.reels')).rows.length,1);
+ await assert.rejects(db.query('update public.reels set cover_r2_path=null'));
+ await db.exec('reset role');
+ console.log('PASS additive nullable cover mirror, old updates allowed, invalid path rejected, public reads/no writes.');
+}finally{await db.close()}})().catch(e=>{console.error(e);process.exitCode=1});

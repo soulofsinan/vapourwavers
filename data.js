@@ -18,6 +18,13 @@ function r2MediaURL(path){
  return url.href.replace(/\/+$/,'')+'/media/'+encodeURIComponent(path);
 }
 const movieURL=row=>!row?.movie?null:movieProvider(row)==='r2'?r2MediaURL(row.movie):vapour.url+'/storage/v1/object/public/films/'+encodeURIComponent(row.movie);
+// A mirror marker must equal the current cover filename: an older Studio
+// can change cover without knowing this column, which safely reverts to the
+// Supabase image rather than pointing at a missing R2 object.
+const COVER_IMAGE_KEY=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(?:jpg|jpeg|png|webp)$/;
+const coverMirrored=row=>typeof row?.cover==='string'&&row.cover===row.cover_r2_path&&COVER_IMAGE_KEY.test(row.cover);
+const coverURL=row=>!row?.cover?null:(coverMirrored(row)?r2MediaURL(row.cover):null)||vapour.url+'/storage/v1/object/public/films/'+encodeURIComponent(row.cover);
+
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
 // Package rates apply to one video, not an entire multi-video booking.
 const videoPrice=n=>money(n)+' / video';
@@ -77,8 +84,7 @@ window.loadServiceTypes=async()=>{
 };
 const packageServiceType=(pkg,types)=>pkg?.service_type_id?(types||[]).find(t=>t.id===pkg.service_type_id)?.name||'':'';
 window.loadReels=async()=>{
- const root=vapour.url+'/storage/v1/object/public/films/';
- return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(({amount:legacyAmount,...r})=>({...r,cover:r.cover?root+encodeURIComponent(r.cover):null,movie:movieURL(r)}));
+ return (await readTable('reels','sort_order.asc,created_at.desc,id.asc')).map(({amount:legacyAmount,...r})=>({...r,cover:coverURL(r),movie:movieURL(r)}));
 };
 
 // Seasonal packages expire at the server-provided deadline. The public RLS

@@ -12,6 +12,7 @@ function showBookingInbox(){
 window.vwShowBookingInbox=showBookingInbox;
 void import('./bulk-sender.js?v=58').then(m=>{window.vwBulkSender=m.mountBulk($('#bulkSender'));window.addEventListener('pagehide',()=>window.vwBulkSender?.reset());}).catch(()=>{$('#bulkStatus').textContent='Bulk Sender could not start. Reload Studio.'});
 const storage=api.storage.from('films');
+const studioCoverURL=row=>!row?.cover?null:(coverMirrored(row)?r2MediaURL(row.cover):null)||storage.getPublicUrl(row.cover).data.publicUrl;
 const form=$('#upload'), access=$('#access'), fields=form.elements;
 const NEW_PLACE='__vapourwavers_create_new_place_in_catalog__'+String('x').repeat(121);
 // Keep the existing database section for compatibility, derived automatically from the selected package.
@@ -311,7 +312,7 @@ function syncStorageChoice(){
  if(keep)fields.storage_provider.value=movieProvider(editing);
  else if(!configured&&fields.storage_provider.value==='r2')fields.storage_provider.value='supabase';
  for(const radio of providerRadios)radio.disabled=!upload||!!keep||locked||(radio.value==='r2'&&!configured);
- $('#storageChoiceHint').textContent=keep?'Existing video stays in '+providerName(movieProvider(editing))+'. Select a replacement file to choose storage.':!configured?'R2 is not connected. Supabase is available. Thumbnail stays in Supabase.':'Thumbnail is always saved in Supabase.';
+ $('#storageChoiceHint').textContent=keep?'Existing video stays in '+providerName(movieProvider(editing))+'. Select a replacement file to choose storage.':!configured?'R2 is not connected. Supabase is available. Thumbnails are saved in Supabase.':'Thumbnails use R2 when available, with a Supabase compatibility copy.';
 }
 function selectedVideoProvider(){
  const choice=fields.storage_provider.value;
@@ -432,7 +433,7 @@ function applyThumbnailMode(){
  $('#customThumbnailField').hidden=!custom;fields.cover.disabled=!custom;
  if(!custom)stopCustomThumbnail();
  if(mode==='keep'){
-  resetManualThumbnail();preview($('.cover-preview img'),editing?storage.getPublicUrl(editing.cover).data.publicUrl:null);thumbnailMessage('The existing thumbnail will be kept.');
+  resetManualThumbnail();preview($('.cover-preview img'),editing?studioCoverURL(editing):null);thumbnailMessage('The existing thumbnail will be kept.');
  }else if(custom){
   resetManualThumbnail();
   const file=fields.cover.files[0];
@@ -686,6 +687,7 @@ form.onreset=()=>{
 function matching(request,row){
  let q=request.eq('id',row.id).eq('cover',row.cover).eq('title',row.title).eq('section',row.section);
  if(row.movie_provider)q=q.eq('movie_provider',row.movie_provider);
+ if(Object.prototype.hasOwnProperty.call(row,'cover_r2_path'))q=row.cover_r2_path==null?q.is('cover_r2_path',null):q.eq('cover_r2_path',row.cover_r2_path);
  for(const key of ['package_id','place','description']){q=row[key]==null?q.is(key,null):q.eq(key,row[key]);}
  return row.movie?q.eq('movie',row.movie):q.eq('youtube',row.youtube);
 }
@@ -1202,7 +1204,7 @@ function updateFeaturedPreview(){
  const reel=f.featured.value?reels.find(r=>r.id===f.featured.value):p?latestForPackage(p):null;
  const block=$('#featuredPreview');
  block.hidden=!reel;
- if(reel){block.querySelector('img').src=storage.getPublicUrl(reel.cover).data.publicUrl;block.querySelector('span').textContent=(f.featured.value?'Selected: ':'Automatic: ')+reel.title;}
+ if(reel){block.querySelector('img').src=studioCoverURL(reel);block.querySelector('span').textContent=(f.featured.value?'Selected: ':'Automatic: ')+reel.title;}
  else block.querySelector('img').removeAttribute('src');
 }
 packageForm.elements.featured.onchange=updateFeaturedPreview;
@@ -1540,7 +1542,7 @@ function drawPackages(){
   const reel=featuredForPackage(p);
   tag.textContent=(offerLive(p)&&p.special_price!=null?labelPrice(p.price)+' → ':'')+labelPrice(packagePrice(p))+' / video'+(offerLive(p)&&p.special_event?' · '+p.special_event:'')+' · '+(reel?(p.reel_id?'Featured: ':'Automatic: ')+reel.title:'No video yet');
   const thumb=reel?new Image():document.createElement('span');
-  if(reel){thumb.src=storage.getPublicUrl(reel.cover).data.publicUrl;thumb.alt='';thumb.loading='lazy';}else{thumb.className='reel-placeholder';thumb.textContent='◇';thumb.setAttribute('aria-hidden','true');}
+  if(reel){thumb.src=studioCoverURL(reel);thumb.alt='';thumb.loading='lazy';}else{thumb.className='reel-placeholder';thumb.textContent='◇';thumb.setAttribute('aria-hidden','true');}
   button.textContent='Edit';
   button.onclick=()=>{
    openPackageEditor(p);
@@ -1707,7 +1709,7 @@ function drawReels(){
  $('#empty').hidden=!!rows.length;
  for(const row of rows){
   const article=document.createElement('article'),img=new Image(),info=document.createElement('div');
-  img.alt='';img.src=storage.getPublicUrl(row.cover).data.publicUrl;
+  img.alt='';img.src=studioCoverURL(row);
   const name=document.createElement('b'),tag=document.createElement('small');
   name.textContent=row.title;const assignedPackage=packages.find(p=>p.id===row.package_id);tag.textContent=assignedPackage?packageLabel(assignedPackage):row.section;
   const details=document.createElement('div');details.className='reel-meta';
@@ -1831,7 +1833,8 @@ setInterval(()=>{if(!document.hidden&&!$('#studio').hidden&&!$('#reels').hidden&
 
 const mediaFile=(path,provider='supabase')=>path?{path,provider}:null;
 const ownedMovie=row=>mediaFile(row?.movie,movieProvider(row));
-const ownedCover=row=>mediaFile(row?.cover);
+// Keep both known mirrored sources for old links and fail-closed image deletion.
+const ownedCover=row=>coverMirrored(row)?null:mediaFile(row?.cover);
 const sameMedia=(a,b)=>a?.path===b?.path&&a?.provider===b?.provider;
 async function r2MediaRequest(method,path,blob){
  const endpoint=r2MediaURL(path);
@@ -1840,7 +1843,7 @@ async function r2MediaRequest(method,path,blob){
  if(!session?.access_token)throw Error('Sign in again to access Cloudflare R2.');
  const url=endpoint.replace('/media/','/upload/');
  const headers={Authorization:'Bearer '+session.access_token};
- if(blob)headers['Content-Type']='video/mp4';
+ if(blob)headers['Content-Type']=blob.type;
  const response=await fetch(url,{method,headers,body:blob,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
  const result=await response.json().catch(()=>null);
  if(!response.ok)throw Error(typeof result?.error==='string'?result.error:'Cloudflare media request failed.');
@@ -1848,7 +1851,7 @@ async function r2MediaRequest(method,path,blob){
 }
 async function cleanup(files){
  const supabase=files.filter(file=>file.provider==='supabase').map(file=>file.path);
- const r2=files.filter(file=>file.provider==='r2');
+ const r2=files.filter(file=>file.provider==='r2'&&/\.mp4$/.test(file.path));
  if(supabase.length){
   const {error}=await storage.remove(supabase);
   void refreshStorage();
@@ -1877,7 +1880,7 @@ async function mediaStillUsed(file){
  return false;
 }
 async function cleanupUnused(files){
- const candidates=files.filter(Boolean).filter((file,i,all)=>all.findIndex(f=>sameMedia(f,file))===i);
+ const candidates=files.filter(Boolean).filter(file=>file.provider!=='r2'||/\.mp4$/.test(file.path)).filter((file,i,all)=>all.findIndex(f=>sameMedia(f,file))===i);
  for(const file of candidates){
   if(!await mediaStillUsed(file))await cleanup([file]);
  }
@@ -2052,15 +2055,14 @@ form.onsubmit=e=>{
   if(image&&(!ext||!image.size||image.size>5000000))throw Error('Choose a JPG, PNG or WebP thumbnail up to 5 MB.');
   const chosenProvider=file?selectedVideoProvider():null;
   const added=[];
-  async function upload(blob,suffix,provider='supabase'){
-   const path=crypto.randomUUID()+'.'+suffix;
+  async function upload(blob,suffix,provider='supabase',path=crypto.randomUUID()+'.'+suffix){
    // Remember the candidate before network I/O: a lost response may still
    // have committed the object. Cleanup checks that no saved reel uses it.
    added.push(mediaFile(path,provider));
    if(provider==='r2'){
     try{
      const result=await r2MediaRequest('PUT',path,blob);
-     if(result?.key!==path||result.size!==blob.size)throw Error('Cloudflare did not confirm the entire video upload.');
+     if(result?.key!==path||result.size!==blob.size)throw Error('Cloudflare did not confirm the entire media upload.');
     }finally{void refreshR2Storage()}
    }else{
     try{await checked(storage.upload(path,blob,{contentType:blob.type,cacheControl:'31536000',upsert:false}));}
@@ -2073,10 +2075,18 @@ form.onsubmit=e=>{
   const editable=[...form.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];
   editable.forEach(el=>el.disabled=true);
   try{
-   let cover=prior?.cover,movie=prior?.movie??null,movie_provider=movieProvider(prior);
+   let cover=prior?.cover,cover_r2_path=coverMirrored(prior)?prior.cover:null,movie=prior?.movie??null,movie_provider=movieProvider(prior);
    if(image){
     publicationPhase('Uploading thumbnail…',mb(image.size)+' · Keep this tab open.');
-    cover=await upload(image,ext);publicationStepDone();
+    // Always keep the compatibility copy so an older cached website/share
+    // Worker still renders newly uploaded thumbnails. R2 is primary only
+    // after its upload has confirmed the exact same filename and byte size.
+    cover=await upload(image,ext);cover_r2_path=null;
+    if(window.VW_R2_ENDPOINT){
+     try{await upload(image,ext,'r2',cover);cover_r2_path=cover}
+     catch{publicationPhase('Thumbnail saved…','R2 unavailable; using the Supabase compatibility copy.')}
+    }
+    publicationStepDone();
    }
    if(file){
     movie_provider=chosenProvider;
@@ -2084,7 +2094,7 @@ form.onsubmit=e=>{
     movie=await upload(file,'mp4',movie_provider);publicationStepDone();
    }
    publicationPhase(prior?'Saving reel changes…':'Publishing reel…','Waiting for the gallery database.');
-   row={title,section,youtube,cover,movie,movie_provider,package_id,place,description};
+   row={title,section,youtube,cover,cover_r2_path,movie,movie_provider,package_id,place,description};
    if(!prior)row.sort_order=Math.max(-1,...reels.map(r=>r.sort_order||0))+1;
    const db=api.from('reels');
    const result=await (prior?matching(db.update(row),prior):db.insert(row)).select().single();

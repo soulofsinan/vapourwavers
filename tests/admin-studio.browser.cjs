@@ -85,18 +85,19 @@ const mock=String.raw`
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:process.env.DESKTOP_UPLOAD==='1'?{width:1440,height:900}:{width:390,height:844},reducedMotion:process.env.MOBILE_LAYOUT_ONLY==='1'?'no-preference':'reduce',...(process.env.MOBILE_LAYOUT_ONLY==='1'?{hasTouch:true,isMobile:true}:{})});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{const u=route.request().url();if(new URL(u).origin===origin&&new URL(u).pathname==='/admin/auth.js')return route.fulfill({contentType:'text/javascript',body:mock});if(new URL(u).origin===origin&&new URL(u).pathname==='/data.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'data.js'),'utf8').replace(/window\.VW_R2_ENDPOINT = '[^']*';/, "window.VW_R2_ENDPOINT = '';")});if(u===origin+'/admin/compressor.js')return route.fulfill({contentType:'text/javascript',body:'window.compressReel=async()=>{throw new Error("unexpected compression in test")};'});if(!u.startsWith(origin+'/'))return route.abort();return route.continue()});
-  let r2Requests=0,r2Response={usedBytes:2250000000,limitBytes:8000000000},r2HttpStatus=200;const r2Objects=new Map(),r2Operations=[];
+  let failImageOnce=false,r2Requests=0,r2Response={usedBytes:2250000000,limitBytes:8000000000},r2HttpStatus=200;const r2Objects=new Map(),r2Operations=[];
   await page.route('https://r2.example.invalid/**',async route=>{
    const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET, PUT, DELETE, OPTIONS','access-control-allow-headers':'authorization, accept, content-type','cache-control':'no-store'};
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
    const url=new URL(route.request().url()),method=route.request().method();
-   if(url.pathname.includes('/media/'))return route.fulfill({status:200,headers,contentType:'video/mp4',body:videoFixture});
+   if(url.pathname.includes('/media/')){const key=url.pathname.split('/').pop(),image=!key.endsWith('.mp4');return route.fulfill({status:200,headers,contentType:image?'image/jpeg':'video/mp4',body:image?(r2Objects.get(key)||Buffer.from([255,216,255,217])):videoFixture});}
    if(url.pathname.includes('/upload/')){
     assert.equal(route.request().headers().authorization,'Bearer synthetic-access-token');
     const key=url.pathname.split('/').pop();
     if(method==='PUT'){
-     assert.equal(route.request().headers()['content-type'],'video/mp4');
+     assert.equal(route.request().headers()['content-type'],key.endsWith('.mp4')?'video/mp4':'image/jpeg');
      const body=route.request().postDataBuffer();assert(body.length>0);
+     if(failImageOnce&&!key.endsWith('.mp4')){failImageOnce=false;return route.fulfill({status:503,headers,contentType:'application/json',body:'{"error":"Synthetic image unavailable"}'})}
      r2Objects.set(key,body);r2Operations.push(['PUT',key]);
      return route.fulfill({status:201,headers,contentType:'application/json',body:JSON.stringify({key,size:body.length})});
     }
@@ -109,7 +110,7 @@ const mock=String.raw`
    if(url.pathname.endsWith('/videos')){
     assert.equal(method,'GET');assert.equal(route.request().headers().authorization,'Bearer synthetic-access-token');
     if(r2HttpStatus!==200)return route.fulfill({status:r2HttpStatus,headers,contentType:'application/json',body:'{}'});
-    const files=[...r2Objects.entries()].map(([path,body])=>({path,size:body.length}));
+    const files=[...r2Objects.entries()].filter(([path])=>path.endsWith('.mp4')).map(([path,body])=>({path,size:body.length}));
     const offset=Number(url.searchParams.get('cursor')||0),page=files.slice(offset,offset+2);
     return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({files:page,nextCursor:offset+2<files.length?String(offset+2):null})});
    }
@@ -280,7 +281,7 @@ const mock=String.raw`
    await page.waitForFunction(()=>document.querySelector('#prepareVideo').textContent==='Video ready'&&document.querySelector('#thumbnailStatus').textContent.includes('Selected frame ready'));
    await publish();
    const uploaded=(await db()).reels.find(r=>r.title==='Upload-only fixture');
-   assert(uploaded.movie);assert.equal(uploaded.youtube,null);assert.equal(uploaded.movie_provider,'supabase');
+   assert(uploaded.movie);assert.equal(uploaded.youtube,null);assert.equal(uploaded.movie_provider,'supabase');assert.equal(uploaded.cover_r2_path,uploaded.cover);assert(r2Objects.has(uploaded.cover));assert.equal(await page.evaluate(key=>window.__mock.media[key],uploaded.cover),r2Objects.get(uploaded.cover).length);
    assert.equal(await step(),'Step 1 of 4');
    await page.locator('[data-view=reels]').click();await edit('Blue reel');
    assert(await page.locator('#legacyVideoHelp').isVisible());assert(await page.locator('#storageChoice').isHidden());assert.equal(await thumb.inputValue(),'keep');
@@ -291,7 +292,7 @@ const mock=String.raw`
    assert(await page.locator('#storageChoice').isVisible());await page.locator('[name=storage_provider][value=r2]').check({force:true});
    await next();await next();await chooseFrame(page);await next();await page.locator('#prepareVideo').click();
    await page.waitForFunction(()=>document.querySelector('#prepareVideo').textContent==='Video ready'&&document.querySelector('#thumbnailStatus').textContent.includes('Selected frame ready'));
-   await publish();const converted=(await db()).reels.find(r=>r.id===legacy.id);assert(converted.movie);assert.equal(converted.youtube,null);assert.equal(converted.movie_provider,'r2');assert(r2Objects.has(converted.movie));
+   await publish();const converted=(await db()).reels.find(r=>r.id===legacy.id);assert(converted.movie);assert.equal(converted.youtube,null);assert.equal(converted.movie_provider,'r2');assert(r2Objects.has(converted.movie));assert.equal(converted.cover_r2_path,converted.cover);assert(r2Objects.has(converted.cover));
    // Existing upload can keep its original thumbnail or explicitly use a custom image without fetching its video for frame selection.
    await page.locator('[data-view=reels]').click();await edit('Red reel');
    const original=(await db()).reels.find(r=>r.title==='Red reel');
@@ -302,7 +303,7 @@ const mock=String.raw`
    const image=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=260;c.height=400;const ctx=c.getContext('2d');ctx.fillStyle='#19a673';ctx.fillRect(0,0,260,400);return c.toDataURL().split(',')[1]}),'base64');
    await page.locator('[name=cover]').setInputFiles({name:'synthetic-custom.png',mimeType:'image/png',buffer:image});
    await page.waitForFunction(()=>document.querySelector('#thumbnailStatus').textContent.includes('Custom thumbnail ready'));
-   await next();await publish();const edited=(await db()).reels.find(r=>r.id===original.id);assert.equal(edited.movie,original.movie);assert.notEqual(edited.cover,original.cover);
+   await next();if(process.env.R2_COVER_FALLBACK==='1')failImageOnce=true;await publish();const edited=(await db()).reels.find(r=>r.id===original.id);assert.equal(edited.movie,original.movie);assert.notEqual(edited.cover,original.cover);if(process.env.R2_COVER_FALLBACK==='1'){assert.equal(edited.cover_r2_path,null);assert(!r2Objects.has(edited.cover));assert(await page.evaluate(key=>window.__mock.media[key]>0,edited.cover));}else{assert.equal(edited.cover_r2_path,edited.cover);assert(r2Objects.has(edited.cover));}
    assert.deepEqual(errors,[]);console.log('Upload-only wizard: 320/390/820/1100, required file, explicit red/blue timestamp frame selection and invalidation, 2% target compression, custom image alternative, no frame source for retained legacy/existing, mocked Supabase publish and R2 replacement passed.');return;
   }
   if(process.env.CAMPAIGN_ONLY==='1'){

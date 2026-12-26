@@ -3,6 +3,7 @@
 const SITE = 'https://soulofsinan.github.io/vapourwavers/';
 const PUBLIC = 'https://vapourwavers.pages.dev';
 const DB = 'https://hcxxcqytnkdvdztnonjw.supabase.co';
+const MEDIA='https://vapourwavers-media.m-sinu2005-3.workers.dev';
 const KEY = 'sb_publishable_4q2xwGO4aDCN3xZXa9Ru5A_tdsmHLn6'; // public anon key, RLS enforced
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,7 +42,7 @@ export default {async fetch(request,env){
  const dest=SITE+'reels.html?reel='+id;
  try{
   const endpoint=new URL(DB+'/rest/v1/reels');
-  endpoint.searchParams.set('select','id,title,description,cover');
+  endpoint.searchParams.set('select','id,title,description,cover,cover_r2_path');
   endpoint.searchParams.set('id','eq.'+id);
   endpoint.searchParams.set('limit','1');
   const res=await fetch(endpoint,{headers:{apikey:KEY},signal:AbortSignal.timeout(5000)});
@@ -49,11 +50,12 @@ export default {async fetch(request,env){
   const rows=await res.json();
   const reel=Array.isArray(rows)&&rows.find(r=>r.id===id);
   if(!reel)return html(request,'<!doctype html><title>Reel not found</title><h1>This reel is no longer available</h1><a href="'+SITE+'reels.html">Browse reels</a>',404);
-  const cover=/^[a-f0-9-]{36}\.(jpg|png|webp)$/i.test(reel.cover||'')?reel.cover:null;
-  const type=cover?.endsWith('.jpg')?'image/jpeg':cover?.endsWith('.webp')?'image/webp':'image/png';
+  const cover=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(?:jpg|jpeg|png|webp)$/.test(reel.cover||'')?reel.cover:null;
+  const mirrored=cover&&reel.cover_r2_path===cover;
+  const type=/\.jpe?g$/.test(cover||'')?'image/jpeg':cover?.endsWith('.webp')?'image/webp':'image/png';
   return html(request,card({title:String(reel.title||'Vapourwavers Reel').slice(0,80)+' | Vapourwavers',
    description:String(reel.description||'Watch this reel by Vapourwavers.').trim().slice(0,200)||'Watch this reel by Vapourwavers.',
-   image:cover?DB+'/storage/v1/object/public/films/'+encodeURIComponent(cover):fallbackImage,type,
+   image:cover?(mirrored?MEDIA+'/media/':DB+'/storage/v1/object/public/films/')+encodeURIComponent(cover):fallbackImage,type,
    url:PUBLIC+'/r/'+codeID(id),dest}));
  }catch{return Response.redirect(dest,302)}
 }};
