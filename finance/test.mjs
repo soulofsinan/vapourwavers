@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createServer} from 'node:http';
+import worker from './worker.mjs';
+const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',token='a'.repeat(32),otherToken='b'.repeat(32);
+const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
+const db={prepare(sql){const q=()=>sqlite.prepare(sql);const bound=(...args)=>({run:async()=>{let r=q().run(...args);return{meta:{changes:Number(r.changes)}}},first:async()=>q().get(...args)||null,all:async()=>({results:q().all(...args)})});return {...bound(),bind:bound}},async batch(stmts){sqlite.exec('BEGIN');try{const results=[];for(const s of stmts){results.push(await s.all())}sqlite.exec('COMMIT');return results}catch(e){sqlite.exec('ROLLBACK');throw e}}};
+globalThis.fetch=async(url,opt)=>{let auth=opt?.headers?.Authorization;if(String(url).endsWith('/auth/v1/user'))return Response.json({id:auth==='Bearer '+token?owner:other,email_confirmed_at:'2026-01-01'});if(String(url).endsWith('/rest/v1/rpc/is_editor'))return Response.json(true);throw Error('Unexpected outbound fetch')};
+const env={OWNER_ID:owner,DB:db};
+const request=(path,method='GET',data,auth=token)=>worker.fetch(new Request('https://finance.test'+path,{method,headers:{...(auth?{Authorization:'Bearer '+auth}:{}),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env);
+assert.equal((await request('/api/snapshot','GET',null,'')).status,401);assert.equal((await request('/api/snapshot','GET',null,otherToken)).status,401);assert.equal((await request('/api/snapshot')).status,200);
+assert.deepEqual(await (await request('/api/snapshot')).json(),{customers:[],entries:[]});
+const id='33333333-3333-4333-8333-333333333333';assert.equal((await request('/api/customers','POST',{id,name:'Synthetic customer',phone:'',email:'',notes:''})).status,200);
+const en={id:'44444444-4444-4444-8444-444444444444',kind:'sale',customer_id:id,date:'2026-12-26',title:'Two reels',service:'video',qty:2,unit:40000,method:'',note:''};assert.equal((await request('/api/entries','POST',en)).status,201);
+assert.equal((await request('/api/entries','POST',en)).status,409);
+assert.equal((await request('/api/entries','POST',{...en,id:crypto.randomUUID(),qty:-1})).status,400);
+assert.equal((await request('/api/entries','POST',{...en,id:crypto.randomUUID(),date:'2026-02-30'})).status,400);
+let snap=await (await request('/api/snapshot')).json();assert.equal(snap.entries[0].amount,80000);assert.equal((await request('/api/entries/'+en.id+'/void','POST',{})).status,200);
+assert.ok((await (await request('/api/snapshot')).json()).entries[0].voided_at);
+console.log('Private owner access, blank DB, customer and billing, double-submit protection, validation, void all passed.');
+if(process.env.SERVE){sqlite.exec('DELETE FROM entries; DELETE FROM customers');const server=createServer(async(req,res)=>{try{let chunks=[];for await(const x of req)chunks.push(x);const r=await worker.fetch(new Request('http://127.0.0.1:8897'+req.url,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(chunks)})}),env);res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}catch(e){console.error(e);res.writeHead(500);res.end('test server failed')}});server.listen(8897,'127.0.0.1',()=>console.log('Local fixture server ready'))}
