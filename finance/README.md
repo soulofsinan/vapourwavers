@@ -14,3 +14,6 @@ addition to its own origin. Owner validation remains mandatory for every request
 The standalone Worker link continues to support direct sign-in.
 
 Native-size golden PNG icons are provided for iOS/iPadOS Home Screen and installable desktop apps (180, 192 and 512 pixels).
+
+## Version 3
+Delete hides a mistaken entry from normal views and balances; deleted history remains viewable. No existing financial records are erased.
