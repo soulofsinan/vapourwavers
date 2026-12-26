@@ -283,3 +283,13 @@ dialog{width:min(580px,calc(100% - 20px));padding:18px}#modalFields{gap:9px;marg
  #main .overview-schedule .upcoming-list{grid-template-columns:1fr}
  #main .overview-schedule .upcoming-head h2{font-size:16px}
 }
+
+/* One explicit calendar export per planned event; no nested buttons. */
+.upcoming-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:3px;padding:3px;border:1px solid var(--line);border-radius:12px;background:#17140f;min-width:0}
+.upcoming-card.today{border-color:#9b773d;background:#37291a}
+.upcoming-card .upcoming-item{min-height:48px;border:0;background:transparent;padding:5px 6px;border-radius:8px}
+.calendar-action{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;white-space:nowrap;padding:5px 7px;font-size:11px;color:var(--gold);border:1px solid #80602f;background:#2d2316;border-radius:9px}
+.calendar-action svg{width:15px;height:15px;flex:0 0 auto}
+.upcoming-card .calendar-action{align-self:center;margin:3px 3px 3px 0}
+.calendar-help{font-size:11px;line-height:1.45;margin:8px 0 0}
+@media(max-width:360px){.upcoming-card .upcoming-item{grid-template-columns:60px minmax(0,1fr) 10px;gap:5px}.calendar-action{padding:5px;font-size:10px;gap:3px}.calendar-action svg{width:13px;height:13px}}

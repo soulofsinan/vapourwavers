@@ -148,18 +148,70 @@ function renderUpcomingSchedule(){
  $('upcomingScheduleList').innerHTML=shown.length?shown.map(s=>{
   const label=s.date===today?'Today':new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:s.date.slice(0,4)!==today.slice(0,4)?'numeric':undefined,timeZone:'UTC'}).format(new Date(s.date+'T12:00:00Z'));
   const context=[customer(s.customer_id)?.name||s.contact_name||'Other / no customer',s.location].filter(Boolean).join(' · ');
-  return '<button type="button" class="upcoming-item'+(s.date===today?' today':'')+'" data-action="edit-schedule" data-id="'+esc(s.id)+'"><span class="upcoming-when"><b>'+esc(label)+'</b><small>'+esc(s.time||'No time')+'</small></span><span class="upcoming-event"><strong>'+esc(s.title)+'</strong><small>'+esc(context)+'</small></span><span class="upcoming-chevron" aria-hidden="true">›</span></button>';
+  return '<div class="upcoming-card'+(s.date===today?' today':'')+'"><button type="button" class="upcoming-item" data-action="edit-schedule" data-id="'+esc(s.id)+'"><span class="upcoming-when"><b>'+esc(label)+'</b><small>'+esc(s.time||'No time')+'</small></span><span class="upcoming-event"><strong>'+esc(s.title)+'</strong><small>'+esc(context)+'</small></span><span class="upcoming-chevron" aria-hidden="true">›</span></button>'+calendarButton(s)+'</div>';
  }).join(''):empty('Add your next shoot, edit or meeting to stay on track.');
 }
 $('overviewViewSchedule').onclick=()=>{$('scheduleCustomer').value='';$('scheduleFilter').value='upcoming';renderSchedule();show('schedule')};
 $('overviewAddSchedule').onclick=()=>{$('scheduleCustomer').value='';scheduleForm()};
 
+
+// RFC 5545: escape text, fold each logical line at UTF-8 octet boundaries.
+function calendarText(value){
+ return String(value??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,'').replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+}
+function foldCalendarLine(line){
+ const encoder=new TextEncoder();let result='',width=0;
+ for(const char of line){const n=encoder.encode(char).length;if(width+n>75){result+='\r\n ';width=1}result+=char;width+=n}
+ return result;
+}
+function calendarStamp(date){return date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z')}
+function scheduleICS(schedule,contactName='',now=new Date()){
+ // Ledger stores date and optional HH:mm (no end time), in India local time.
+ const id=String(schedule.id),date=String(schedule.date),time=String(schedule.time||'');
+ if(!/^[A-Za-z0-9_-]{1,100}$/.test(id)||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Invalid schedule.');
+ const day=new Date(date+'T00:00:00Z');
+ if(!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==date)throw Error('Invalid schedule date.');
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//VapourLedger//Schedule//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:schedule-'+id+'@vapourledger.m-sinu2005-3.workers.dev','DTSTAMP:'+calendarStamp(now)];
+ if(time){
+  if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('Invalid schedule time.');
+  // Explicit offset (IST +05:30) then UTC works across Calendar devices and zones.
+  const start=new Date(date+'T'+time+':00+05:30');
+  lines.push('DTSTART:'+calendarStamp(start),'DTEND:'+calendarStamp(new Date(start.getTime()+3600000)));
+ }else{
+  const next=new Date(day.getTime()+86400000);
+  lines.push('DTSTART;VALUE=DATE:'+date.replace(/-/g,''),'DTEND;VALUE=DATE:'+next.toISOString().slice(0,10).replace(/-/g,''));
+ }
+ lines.push('SUMMARY:'+calendarText(schedule.title||'Scheduled work'),'CLASS:PRIVATE','STATUS:TENTATIVE');
+ // Only the visible contact name and location are exported, never phone/email,
+ // hidden notes, invoices, account details, login tokens, or other records.
+ if(contactName)lines.push('DESCRIPTION:'+calendarText(contactName));
+ if(schedule.location)lines.push('LOCATION:'+calendarText(schedule.location));
+ lines.push('END:VEVENT','END:VCALENDAR');
+ return lines.map(foldCalendarLine).join('\r\n')+'\r\n';
+}
+function calendarButton(schedule){
+ return schedule.status==='planned'?'<button type="button" class="ghost calendar-action" data-action="calendar-schedule" data-id="'+esc(schedule.id)+'" aria-label="Calendar: '+esc(schedule.title)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg><span>Calendar</span></button>':'';
+}
+async function exportScheduleCalendar(id){
+ const s=state.schedules.find(item=>item.id===id&&item.status==='planned');
+ if(!s){notify('This schedule is no longer planned.');return}
+ try{
+  const data=scheduleICS(s,customer(s.customer_id)?.name||s.contact_name||'');
+  const file=new File([data],'VapourLedger-'+s.date+'-'+safeName(s.title||'schedule')+'.ics',{type:'text/calendar;charset=utf-8'});
+  const payload={files:[file]};
+  let supportsShare=false;try{supportsShare=typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare(payload)}catch{}
+  if(supportsShare){
+   try{await navigator.share(payload);notify('Calendar file ready. Review and save in Calendar.');return}catch(error){if(error?.name==='AbortError')return}
+  }
+  download(file,file.name,60000);notify('Calendar file downloaded. Open it to review and save.');
+ }catch(error){notify(error.message||'Calendar file could not be created.')}
+}
 function renderSchedule(){
  const r=state.schedules||[],sel=$('scheduleCustomer'),before=sel.value;
  sel.innerHTML='<option value="">All schedules</option><option value="__other">Other / no customer</option>'+state.customers.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
  sel.value=before==='__other'||state.customers.some(c=>c.id===before)?before:'';
  const filter=$('scheduleFilter').value,chosen=sel.value,visible=r.filter(x=>(!chosen||(chosen==='__other'?!x.customer_id:x.customer_id===chosen))&&(filter==='all'||filter==='upcoming'&&x.status==='planned'&&x.date>=iso()||filter===x.status)).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.title.localeCompare(b.title));
- $('scheduleList').innerHTML=visible.length?visible.map(x=>'<div class="row schedule-row"><div><b>'+esc(x.title)+'</b><small>'+esc(x.date)+(x.time?' · '+esc(x.time):'')+' · '+esc(customer(x.customer_id)?.name||x.contact_name||'Other')+'</small>'+(x.location?'<small>'+esc(x.location)+'</small>':'')+(x.note?'<small>'+esc(x.note)+'</small>':'')+'</div><div class="schedule-actions"><span class="schedule-status '+esc(x.status)+'">'+esc(scheduleStatuses[x.status])+'</span><button class="ghost" data-action="edit-schedule" data-id="'+esc(x.id)+'">Edit</button><button class="ghost" data-action="delete-schedule" data-id="'+esc(x.id)+'">Delete</button></div></div>').join(''):empty('No schedules here. Add a customer schedule to get started.');
+ $('scheduleList').innerHTML=visible.length?visible.map(x=>'<div class="row schedule-row"><div><b>'+esc(x.title)+'</b><small>'+esc(x.date)+(x.time?' · '+esc(x.time):'')+' · '+esc(customer(x.customer_id)?.name||x.contact_name||'Other')+'</small>'+(x.location?'<small>'+esc(x.location)+'</small>':'')+(x.note?'<small>'+esc(x.note)+'</small>':'')+'</div><div class="schedule-actions"><span class="schedule-status '+esc(x.status)+'">'+esc(scheduleStatuses[x.status])+'</span>'+calendarButton(x)+'<button class="ghost" data-action="edit-schedule" data-id="'+esc(x.id)+'">Edit</button><button class="ghost" data-action="delete-schedule" data-id="'+esc(x.id)+'">Delete</button></div></div>').join(''):empty('No schedules here. Add a customer schedule to get started.');
 }
 function scheduleForm(existing=null,customerId=''){
  const x=existing||{},id=x.id||crypto.randomUUID(),newId=crypto.randomUUID(),chosen=x.customer_id||customerId||$('scheduleCustomer').value;
@@ -215,7 +267,7 @@ $('modalForm').onsubmit=async e=>{
 };
 $('modal').addEventListener('cancel',e=>{if(saving)e.preventDefault()});
 $('cancelModal').onclick=$('closeModal').onclick=()=>$('modal').close();
-function download(b,name){const url=URL.createObjectURL(b),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function download(b,name,revokeAfter=1000){const url=URL.createObjectURL(b),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),revokeAfter)}
 function safeName(s){return s.replace(/[^\p{L}\p{N}.-]+/gu,'-').slice(0,80)||'customer'}
 function csv(rows){const cols=['date','customer','entry','service','work type','shoot date','matter','description','qty','unit INR','amount INR','method','note','status'];const cell=x=>{let v=String(x??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};const lines=[cols,...order(rows).map(e=>[e.date,customer(e.customer_id)?.name||'',kinds[e.kind],e.service,workTypes[e.work_type]||'',e.shoot_date||'',e.matter||'',e.title,e.qty,(e.unit/100).toFixed(2),(e.amount/100).toFixed(2),e.method,e.note,e.voided_at?(e.replaced_by?'Edited':'Deleted'):'Active'])];return new Blob(['\ufeff'+lines.map(l=>l.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})}
 // The reference invoice layout uses white paper, navy text/table, and green accents.
@@ -317,7 +369,7 @@ $('waSend').onclick=()=>{if(!waDraft||!waText)return;const phone=waPhone(custome
 $('waClose').onclick=()=>$('waDialog').close();
 $('waDialog').addEventListener('close',()=>{waDraft=null;waText='';$('waEntries').replaceChildren();$('waPreview').replaceChildren();$('waCustomer').textContent='';$('waPhone').textContent='';$('waRaw').value='';$('waRaw').hidden=true;$('waStatus').textContent=''});
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-view],[data-action]');if(!b)return;if(b.dataset.view){show(b.dataset.view);return}const a=b.dataset.action,id=b.dataset.id;if(a==='new-loan')loanForm();if(a==='view-loan'){selectedLoan=id;show('loan-detail')}if(a==='edit-loan')loanForm(loanBy(selectedLoan));if(a==='loan-entry')loanEntryForm();if(a==='edit-loan-entry')loanEntryForm(state.loanEntries.find(x=>x.id===id));if(a==='delete-loan-entry'&&confirm('Delete this loan transaction?'))api('loan-entries/'+id+'/void',{method:'POST',body:'{}'}).then(sync).then(()=>notify('Transaction deleted')).catch(err=>notify(err.message));if(a==='invite-member')memberForm();if(a==='toggle-member'){const m=members.find(x=>x.email===id);if(m)api('members',{method:'POST',body:JSON.stringify({email:m.email,name:m.name,active:m.active?0:1})}).then(renderMembers).catch(err=>notify(err.message))}if(a==='new-customer')editCustomer();if(a==='edit-customer')editCustomer(customer(id));if(a==='view-customer'){selected=id;show('detail')}if(a==='new-entry')entryForm();if(a==='new-schedule')scheduleForm();if(a==='new-customer-schedule')scheduleForm(null,selected);if(a==='customer-schedule'){show('schedule');$('scheduleCustomer').value=selected;$('scheduleFilter').value='all';renderSchedule()}if(a==='edit-schedule'){const x=state.schedules.find(z=>z.id===id);if(x)scheduleForm(x)}if(a==='delete-schedule'&&confirm('Delete this schedule?'))api('schedules/'+id+'/delete',{method:'POST',body:'{}'}).then(sync).then(()=>notify('Schedule deleted')).catch(err=>notify(err.message));if(a==='edit-entry'){const entry=state.entries.find(x=>x.id===id&&!x.voided_at);if(entry)entryForm(entry.kind,entry.customer_id||'',entry)}if(a==='new-sale')entryForm('sale',selected);if(a==='new-payment')entryForm('payment',selected);if(a==='invoice')invoice(customer(selected));if(a==='wa-bill')waBill(customer(selected));if(a==='entry-bill'){const entry=state.entries.find(x=>x.id===id&&!x.voided_at);if(entry&&entry.customer_id)invoice(customer(entry.customer_id),entry)}if(a==='customer-csv')download(csv(ledger(selected)),'Ledger-'+safeName(customer(selected).name)+'.csv');if(a==='delete-entry'&&confirm('Delete this entry? It will be removed from balances and the normal list. You can still see it in deleted history.'))api('entries/'+id+'/void',{method:'POST',body:'{}'}).then(sync).then(()=>notify('Entry deleted')).catch(err=>notify(err.message))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-view],[data-action]');if(!b)return;if(b.dataset.view){show(b.dataset.view);return}const a=b.dataset.action,id=b.dataset.id;if(a==='new-loan')loanForm();if(a==='view-loan'){selectedLoan=id;show('loan-detail')}if(a==='edit-loan')loanForm(loanBy(selectedLoan));if(a==='loan-entry')loanEntryForm();if(a==='edit-loan-entry')loanEntryForm(state.loanEntries.find(x=>x.id===id));if(a==='delete-loan-entry'&&confirm('Delete this loan transaction?'))api('loan-entries/'+id+'/void',{method:'POST',body:'{}'}).then(sync).then(()=>notify('Transaction deleted')).catch(err=>notify(err.message));if(a==='invite-member')memberForm();if(a==='toggle-member'){const m=members.find(x=>x.email===id);if(m)api('members',{method:'POST',body:JSON.stringify({email:m.email,name:m.name,active:m.active?0:1})}).then(renderMembers).catch(err=>notify(err.message))}if(a==='new-customer')editCustomer();if(a==='edit-customer')editCustomer(customer(id));if(a==='view-customer'){selected=id;show('detail')}if(a==='new-entry')entryForm();if(a==='new-schedule')scheduleForm();if(a==='new-customer-schedule')scheduleForm(null,selected);if(a==='customer-schedule'){show('schedule');$('scheduleCustomer').value=selected;$('scheduleFilter').value='all';renderSchedule()}if(a==='calendar-schedule')void exportScheduleCalendar(id);if(a==='edit-schedule'){const x=state.schedules.find(z=>z.id===id);if(x)scheduleForm(x)}if(a==='delete-schedule'&&confirm('Delete this schedule?'))api('schedules/'+id+'/delete',{method:'POST',body:'{}'}).then(sync).then(()=>notify('Schedule deleted')).catch(err=>notify(err.message));if(a==='edit-entry'){const entry=state.entries.find(x=>x.id===id&&!x.voided_at);if(entry)entryForm(entry.kind,entry.customer_id||'',entry)}if(a==='new-sale')entryForm('sale',selected);if(a==='new-payment')entryForm('payment',selected);if(a==='invoice')invoice(customer(selected));if(a==='wa-bill')waBill(customer(selected));if(a==='entry-bill'){const entry=state.entries.find(x=>x.id===id&&!x.voided_at);if(entry&&entry.customer_id)invoice(customer(entry.customer_id),entry)}if(a==='customer-csv')download(csv(ledger(selected)),'Ledger-'+safeName(customer(selected).name)+'.csv');if(a==='delete-entry'&&confirm('Delete this entry? It will be removed from balances and the normal list. You can still see it in deleted history.'))api('entries/'+id+'/void',{method:'POST',body:'{}'}).then(sync).then(()=>notify('Entry deleted')).catch(err=>notify(err.message))});
 $('customerSearch').oninput=renderCustomers;['entryFrom','entryTo','entryFilter','showDeleted'].forEach(id=>$(id).onchange=renderEntries);['reportFrom','reportTo'].forEach(id=>$(id).onchange=renderReports);$('reportExport').onclick=()=>download(csv(reportRows()),'VapourLedger-report-'+iso()+'.csv');$('loanReportExport').onclick=()=>{const r=currentLoanReport();if(!r.invalid&&r.rows.length)download(loanReportCSV(r),'VapourLedger-loans-'+(r.to||'all-dates')+'.csv')};$('backup').onclick=()=>download(new Blob([JSON.stringify({version:1,exported_at:new Date().toISOString(),...state},null,2)],{type:'application/json'}),'VapourLedger-backup-'+iso()+'.json');$('refresh').onclick=()=>sync().then(()=>notify('Cloud data refreshed')).catch(err=>notify(err.message));$('reportFrom').value=iso().slice(0,7)+'-01';$('reportTo').value=iso();
 async function restore(){
  try{
