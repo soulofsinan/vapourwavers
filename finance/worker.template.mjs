@@ -20,7 +20,7 @@ const dateOk=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFin
 async function body(req){if(!req.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))throw Error('JSON required');const s=await req.text();if(s.length>16000)throw Error('Request too large');return JSON.parse(s)}
 async function handle(req,env){
  const url=new URL(req.url),p=url.pathname;
- if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[1],{headers:{...headers,'Content-Type':file[0]}})}
+ if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[2]==='base64'?Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)):file[1],{headers:{...headers,'Content-Type':file[0]}})}
  // The metadata endpoint exposes only availability and no user/customer information.
  if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:2,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
  if(!env.DB||!env.OWNER_ID)return json(503,{error:'Finance storage is not configured'});

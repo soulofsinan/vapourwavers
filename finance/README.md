@@ -12,3 +12,5 @@ loads the existing studio auth client and uses the same local session. The Worke
 allows authenticated API requests from the exact GitHub Pages origin only, in
 addition to its own origin. Owner validation remains mandatory for every request.
 The standalone Worker link continues to support direct sign-in.
+
+Native-size golden PNG icons are provided for iOS/iPadOS Home Screen and installable desktop apps (180, 192 and 512 pixels).
