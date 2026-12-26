@@ -39,11 +39,12 @@ async function handle(req,env){
  const url=new URL(req.url),p=url.pathname;
  if(!p.startsWith('/api/')){const file=ASSETS[p==='/'?'/index.html':p];if(!file||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404,headers});return new Response(req.method==='HEAD'?null:file[2]==='base64'?Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)):file[1],{headers:{...headers,'Content-Type':file[0]}})}
  // The metadata endpoint exposes only availability and no user/customer information.
- if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:8,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
+ if(p==='/api/health'&&req.method==='GET')return json(200,{app:'VapourLedger',version:9,configured:Boolean(env.DB&&env.OWNER_ID&&ID.test(env.OWNER_ID))});
  if(!env.DB||!env.OWNER_ID)return json(503,{error:'Finance storage is not configured'});
  if(req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin)return json(403,{error:'Origin not allowed'});
  const identityUser=await identity(req,env);if(!identityUser)return json(401,{error:'Private finance access required'});
  await init(env.DB,env.OWNER_ID);const db=env.DB,u=await authorizeUser(identityUser,db);if(!u)return json(403,{error:'This account has not been approved for VapourLedger.'});const w=u.id;
+ if(p==='/api/account-access'&&req.method==='GET')return json(200,{ok:true});
  if(p==='/api/snapshot'&&req.method==='GET'){
   const [c,e,s,l,le,other]=await db.batch([db.prepare('SELECT * FROM customers WHERE workspace_id=? ORDER BY name,id LIMIT 2001').bind(w),db.prepare('SELECT * FROM entries WHERE workspace_id=? ORDER BY date DESC,created_at DESC,id DESC LIMIT 10001').bind(w),db.prepare('SELECT * FROM schedules WHERE workspace_id=? ORDER BY date,time,id LIMIT 10001').bind(w),db.prepare('SELECT * FROM loan_accounts WHERE workspace_id=? ORDER BY name LIMIT 2001').bind(w),db.prepare('SELECT * FROM loan_entries WHERE workspace_id=? ORDER BY date DESC,created_at DESC LIMIT 10001').bind(w),db.prepare('SELECT *,NULL AS customer_id FROM independent_schedules WHERE workspace_id=? ORDER BY date,time,id LIMIT 10001').bind(w)]);
   if(c.results.length>2000||e.results.length>10000||s.results.length+other.results.length>10000||l.results.length>2000||le.results.length>10000)return json(507,{error:'Ledger size exceeds current export limit; contact support'});
