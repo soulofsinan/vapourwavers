@@ -144,7 +144,7 @@ const mock=String.raw`
     await page.locator('#newPackage').click();await page.locator('#packageEditor').waitFor({state:'visible'});await page.locator('#closePackageEditor').click();
     await page.locator('nav [data-view=bookings]').click();await visit('bookings',rail,w,h);
     await page.locator('#accountToggle').click();await visit('settings',rail,w,h);
-    const finance=page.getByRole('link',{name:'VapourLedger Finance'});assert(await finance.isVisible());assert.equal(await finance.getAttribute('href'),'https://vapourledger.m-sinu2005-3.workers.dev/');await finance.scrollIntoViewIfNeeded();assert(await finance.evaluate(e=>{const r=e.getBoundingClientRect(),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!target&&e.contains(target)}));
+    const finance=page.getByRole('link',{name:'VapourLedger Finance'});assert(await finance.isVisible());assert.equal(await finance.getAttribute('href'),'./finance/');await finance.scrollIntoViewIfNeeded();assert(await finance.evaluate(e=>{const r=e.getBoundingClientRect(),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!target&&e.contains(target)}));
     for(const name of ['home','content','seasons','analytics','places']){await page.locator('[data-settings-view='+name+']').click();await visit(name,rail,w,h);await page.locator('[data-settings-back]:visible').click();}
     await page.locator('#settingsBack').click();await visit('bookings',rail,w,h);
     console.log('PASS '+(rail?'desktop rail':'mobile floating glass dock')+' and all 10 Studio routes '+w+'×'+h);
